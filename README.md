@@ -1,54 +1,48 @@
-# Memora 0.4.0 · 内测版
+<p align="center">
+  <strong>简体中文</strong> · <a href="README.en.md">English</a>
+</p>
 
-让复制拥有记忆。Memora 是用 SwiftUI 和 AppKit 开发的 macOS 菜单栏剪贴板工具。可搜索文字、链接、图片、文件和颜色，收藏常用内容，整理工作分组。
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/wordmark-dark.png">
+    <img src="docs/assets/wordmark.png" width="224" alt="Memora">
+  </picture>
+</h1>
 
-支持 Apple 芯片 Mac，macOS 14 或更高版本。当前构建使用本地临时签名，未经 Apple 公证。尚未公开发布。
+<p align="center">
+  <strong>让复制拥有记忆。</strong><br>
+  在 Mac 上按 <kbd>⇧⌘V</kbd>，找回被下一次复制覆盖的文字、图片和链接。
+</p>
 
-## 快速上手
+<p align="center">
+  <a href="docs/guide.md">使用指南</a> ·
+  <a href="docs/privacy.md">隐私与存储</a> ·
+  <a href="docs/development.md">从源码构建</a> ·
+  <a href="https://github.com/chingz0509/Memora/issues/new">反馈问题</a>
+</p>
 
-1. 将 Memora.app 放入「应用程序」，双击打开。首次是示例模式，不读写通用剪贴板。点击菜单栏的 M 图标可重新打开。
-2. 点「开启记录」，在其他应用复制两段普通文字，中间隔一秒。如果系统询问是否允许粘贴，允许后才能读取内容。
-3. 按 ⇧⌘V 从屏幕底部打开历史，或点击菜单栏图标。从内容、来源或类型中搜索，用方向键选择。回车或双击将选中项放回剪贴板，按 ⌘V 粘贴。Esc 收起。
-4. ⌘D 收藏，⇧⌘D 加入「工作」，⌘⌫ 删除。点绿点暂停，点「继续记录」恢复。点「…」退出或清空。
-5. 按 ⌘, 或点「… → 设置」打开设置。启动时默认暂停，不会自动注册登录项。可更换四种呼出组合。主动暂停会同时关闭下次自动记录。
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/history-dark.png">
+  <img src="docs/assets/history.png" width="100%" alt="Memora 示例面板，依次展示富士山照片、东京旅行清单、链接、色值和 PDF 文件">
+</picture>
 
-## V0.4 的设置与隐私
+<details>
+<summary>观看 8 秒演示 · 搜索、收藏、再次找回</summary>
 
-- **保存**默认关闭。退出时丢弃本次历史、收藏和工作分组。开启「历史记录 → 加密保存到这台 Mac」并确认后，会保存本次已有和之后新增的记录。普通记录默认保留 7 天，也可选 1 或 30 天。运行中约每分钟、打开面板或恢复存档时清理。应用退出期间不会定时删除文件。
-- **容量**默认 100 条，可选 50、100、200、500 条，内容数据预算约 64 MiB。收藏和工作分组不按时间过期，优先淘汰普通记录。受保护条目占满时无法新增。调低上限会清理旧记录。
-- **本机存档**在 `~/Library/Application Support/Memora/history-v1.enc`，使用 AES-GCM，密钥在登录钥匙串中。设置偏好和排除应用列表由 UserDefaults 单独保存。密钥不可用或存档认证失败时不覆盖原文件。关闭保存并确认后移除本地存档，本次内容留在内存直到退出。清空全部会同时清除历史、收藏和工作分组。两者均不清除系统剪贴板、备份或其他应用已保存的副本。
-- **隐私**可排除指定应用。会跳过部分密码管理器和标记为保密或临时的条目。来源根据前台应用估计，快速切换可能误判。普通聊天中的密码、验证码也可能被记录，请提前暂停。Memora 不主动联网，无使用追踪。系统通用剪贴板由 macOS 管理。
-- **直接粘贴**默认关闭。打开后需单独授权辅助功能，回车或双击时向原应用请求 ⌘V。无权限、目标应用改变或不接受模拟按键时，请手动粘贴。右键「复制到剪贴板」始终只复制。
-- **限制**约每 0.48 秒检查一次，过快复制可能漏记。文本保留纯文本，最多 512 KiB。支持 HTTP(S) 链接、#RRGGBB、PNG/TIFF 图片（最多 16 MiB、2400 万像素）。优先文件、文本、图片。文件仅保存位置，每条最多 100 个，移动或删除后可能失效。真实链接只显示域名和网址，示例图为内置资源。暂无同步和自动更新。
+![在示例中搜索「东京」，按 ⌘D 收藏旅行清单，再切换到收藏查看](docs/assets/demo.gif)
 
-## 构建与测试
+</details>
 
-需要 Swift 和 macOS SDK。在项目根目录执行以下命令。
+## 试试找回上一条
 
-```sh
-zsh build.command build/v04
-zsh test.command --panel
-```
+**0.4.0 内测版** · Apple 芯片 Mac · macOS 14 及以上。当前版本尚未通过 Apple 公证，暂未开放公开下载。
 
-产物为 `build/v04/Memora.app`。测试使用模拟数据、隔离存档与独立剪贴板。需要已登录的图形会话，会短暂显示测试面板并在 build 下生成预览。可选执行 `build/test-archive --test-keychain`，创建、读取并删除一个随机命名的临时钥匙串条目。系统登录项和跨应用粘贴请在用户授权后手测。
+1. 打开 Memora，点「开启记录」。先复制「周六看展」，等一秒，再复制「下午三点」。
+2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
+3. 常用内容按 <kbd>⌘D</kbd> 收藏。还可以按来源应用、文件名或内容类型搜索。
 
-## 图标和演示
+## 由你决定记多久
 
-`Sources/Brand.swift` 定义面板、宣传片和图标共用的叠卡标志。重新生成图标后再构建。
+默认退出即清空，包括收藏。开启本机加密保存后，普通记录默认保留 7 天，收藏和工作分组不过期。Memora 不上传剪贴板内容，不收集使用统计。复制敏感信息前，请点绿点暂停记录。
 
-```sh
-mkdir -p build
-swiftc Sources/Brand.swift Tools/Icon.swift -o build/icon
-build/icon
-iconutil -c icns build/Memora.iconset -o Resources/Memora.icns
-```
-
-宣传片脚本 `zsh Tools/Promo/Render.command` 需要 FFmpeg。招募图使用内置示例数据，可在图形会话中重新生成。
-
-```sh
-mkdir -p build Launch/v0.4/小红书
-swiftc -D PREVIEW -swift-version 5 -target arm64-apple-macosx14.0 Sources/*.swift Tools/Recruit.swift -o build/recruit
-build/recruit
-```
-
-请勿提交剪贴板原文、密钥、个人反馈或带私人信息的截屏。当前仓库为私有，尚未选定开源许可。
+由 [@chingz0509](https://github.com/chingz0509) 维护。反馈时请用示例内容复现问题，避免分享私人数据。

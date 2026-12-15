@@ -1,0 +1,32 @@
+[Memora](../README.en.md) · [简体中文](privacy.md)
+
+# Privacy and storage
+
+Memora makes no network requests, uploads no clips and collects no usage analytics. macOS manages Universal Clipboard separately.
+
+## When Memora reads the clipboard
+
+On first launch, the panel shows built-in samples. Recording starts only when you opt in. You can exclude apps under **设置 → 隐私** (Settings → Privacy). Memora estimates the source by checking the foreground app. Switching apps quickly can lead to mistakes. Adding an exclusion does not remove existing clips.
+
+Memora skips some password managers and entries marked confidential or temporary. Passwords and verification codes copied from websites, chats or documents can still be captured. **Click the green dot to pause before copying sensitive information.**
+
+## Retention
+
+| Mode | Regular history | Favorites and Work |
+| --- | --- | --- |
+| Session only (default) | Cleared on quit | Cleared on quit |
+| Encrypted local storage | Seven days by default, with one- and 30-day options | No time limit |
+
+To save both existing and new clips, turn on **加密保存到这台 Mac** under **设置 → 历史记录** (Settings → History) and confirm. Memora checks for expired clips when restoring the archive, opening the panel and about once per minute while running. Cleanup does not run while the app is closed.
+
+The default limit is 100 clips. You can also choose 50, 200 or 500. The content budget is approximately 64 MiB. Older regular clips are evicted first, sometimes before their expiration date. If protected clips fill the available space, new clips cannot be added. Lowering limits may remove regular clips immediately.
+
+## Archive and deletion
+
+The AES-GCM encrypted archive lives at `~/Library/Application Support/Memora/history-v1.enc`. The login keychain holds the key. If the key is unavailable or authentication fails, Memora leaves the original archive untouched. UserDefaults stores preferences and app exclusions separately.
+
+- **Turn off encrypted storage** and confirm to remove the archive. Current clips remain available in memory until you quit.
+- **Clear all records** to remove history, favorites, Work clips and the archive. Recording continues if it was enabled.
+- Neither action clears the current system clipboard, backups or copies held by other apps.
+
+Direct paste is optional. It requires Accessibility access to send ⌘V to the original app. You can always paste manually.

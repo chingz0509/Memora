@@ -1,0 +1,35 @@
+[Memora](../README.en.md) · [简体中文](development.md)
+
+# Build from source
+
+Memora uses SwiftUI and AppKit. You need an Apple silicon Mac running macOS 14 or later, a Swift compiler and the macOS SDK. Run these commands from the repository root.
+
+```sh
+zsh build.command build/v04
+zsh test.command --panel
+```
+
+The ad hoc signed app is built at `build/v04/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The test panel appears briefly and previews are saved under `build/`.
+
+Optionally run `build/test-archive --test-keychain` to create, read and delete a temporary keychain entry with a random name. Verify login items and cross-app paste manually with the user's consent.
+
+## Icons and campaign assets
+
+The panel, promo and icon share the stacked mark defined in `Sources/Brand.swift`. Rebuild the app after regenerating the icon.
+
+```sh
+mkdir -p build
+swiftc Sources/Brand.swift Tools/Icon.swift -o build/icon
+build/icon
+iconutil -c icns build/Memora.iconset -o Resources/Memora.icns
+```
+
+The promo script `zsh Tools/Promo/Render.command` requires FFmpeg. To render recruitment artwork from the built-in samples, run these commands in a graphical session.
+
+```sh
+mkdir -p build Launch/v0.4/小红书
+swiftc -D PREVIEW -swift-version 5 -target arm64-apple-macosx14.0 Sources/*.swift Tools/Recruit.swift -o build/recruit
+build/recruit
+```
+
+Keep actual clipboard data, keys, personal feedback and private screenshots out of commits. This repository is private. An open-source license has not been chosen.
