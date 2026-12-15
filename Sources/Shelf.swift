@@ -134,7 +134,7 @@ struct Shelf: View {
                         }
                     }.padding(.horizontal, 15)
                 }
-                .onChange(of: model.selected?.id) { _, id in if let id { reader.scrollTo(id) } }
+                .onChange(of: model.selected?.id) { id in if let id { reader.scrollTo(id) } }
             }
         }
     }
@@ -168,7 +168,7 @@ struct Shelf: View {
             }
         }
         .onAppear { focused = true }
-        .onChange(of: model.focus) { _, _ in focused = true }
+        .onChange(of: model.focus) { _ in focused = true }
         .alert("清空所有记录、收藏和工作分组？", isPresented: $model.clear) {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearHistory() }

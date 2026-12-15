@@ -4,7 +4,7 @@
 
 ## First launch
 
-Memora 0.4.0 is a private beta for Apple silicon Macs running macOS 14 or later. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and contact the person who invited you. Developers can [build from source](development.en.md).
+Memora 0.4.1 is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
@@ -35,4 +35,4 @@ Memora saves plain text up to 512 KiB, HTTP(S) links, six-digit hex colors and P
 
 Polling runs about every 0.48 seconds and may miss copies made in quick succession. There is no device sync or automatic update mechanism in this beta.
 
-[Report an issue](https://github.com/chingz0509/Memora/issues/new) with your macOS version, steps, expected behavior and actual result. If you don't have repository access, contact the person who invited you. Use sample data only.
+[Report an issue](https://github.com/chingz0509/Memora/issues/new) with your macOS version, steps, expected behavior and actual result. Use sample data only.

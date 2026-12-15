@@ -15,6 +15,12 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.4.1/Memora-0.4.1-Universal.zip">Download Memora 0.4.1 for Mac</a></strong> · ZIP · 6.6 MB<br>
+  macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple<br>
+  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.4.1">Release notes and checksum</a>
+</p>
+
+<p align="center">
   <a href="docs/guide.en.md">User guide</a> ·
   <a href="docs/privacy.en.md">Privacy &amp; storage</a> ·
   <a href="docs/development.en.md">Build from source</a> ·
@@ -35,7 +41,7 @@
 
 ## Get your previous clip back
 
-**0.4.0 private beta** · Apple silicon · macOS 14 or later. The interface is in Simplified Chinese. This build has not been notarized by Apple and is not available for public download.
+Unzip the download and drag Memora to Applications. The beta targets Apple silicon and Intel Macs running macOS 13.0 or later. The interface is in Simplified Chinese. Testing on macOS 13 and physical Intel hardware is pending. **This build is not notarized by Apple** and macOS may block it.
 
 1. Open Memora and click **开启记录** (Start recording). Copy “Saturday exhibition”, wait a second, then copy “3 PM”.
 2. Press <kbd>⇧⌘V</kbd> and search for “exhibition”. Select the first clip, press <kbd>Return</kbd> to copy it, then <kbd>⌘V</kbd> to paste.
@@ -46,3 +52,5 @@
 By default, quitting clears every clip, including favorites. Opt in to encrypted local storage to keep regular clips for seven days by default. Favorites and Work clips then stay until you remove them. Memora does not upload clips or collect usage analytics. Click the green dot to pause before copying sensitive information.
 
 Maintained by [@chingz0509](https://github.com/chingz0509). Please use sample data when reporting issues.
+
+The beta is free to use. The source is public. No open-source license has been granted.

@@ -2,14 +2,14 @@
 
 # Build from source
 
-Memora uses SwiftUI and AppKit. You need an Apple silicon Mac running macOS 14 or later, a Swift compiler and the macOS SDK. Run these commands from the repository root.
+Memora uses SwiftUI and AppKit. The Swift compiler and macOS SDK must support arm64 and x86_64. The build reads the minimum OS from Info.plist and combines both slices before signing. Run these commands from the repository root.
 
 ```sh
-zsh build.command build/v04
+zsh build.command build/v041
 zsh test.command --panel
 ```
 
-The ad hoc signed app is built at `build/v04/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The test panel appears briefly and previews are saved under `build/`.
+The ad hoc signed app is built at `build/v041/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The test panel appears briefly and previews are saved under `build/`.
 
 Optionally run `build/test-archive --test-keychain` to create, read and delete a temporary keychain entry with a random name. Verify login items and cross-app paste manually with the user's consent.
 
@@ -28,8 +28,8 @@ The promo script `zsh Tools/Promo/Render.command` requires FFmpeg. To render rec
 
 ```sh
 mkdir -p build Launch/v0.4/小红书
-swiftc -D PREVIEW -swift-version 5 -target arm64-apple-macosx14.0 Sources/*.swift Tools/Recruit.swift -o build/recruit
+swiftc -D PREVIEW -swift-version 5 -target "$(uname -m)-apple-macosx13.0" Sources/*.swift Tools/Recruit.swift -o build/recruit
 build/recruit
 ```
 
-Keep actual clipboard data, keys, personal feedback and private screenshots out of commits. This repository is private. An open-source license has not been chosen.
+Keep actual clipboard data, keys, personal feedback and private screenshots out of commits. The source is public. No open-source license has been granted.

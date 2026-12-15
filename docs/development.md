@@ -2,14 +2,14 @@
 
 # 从源码构建
 
-项目使用 SwiftUI 和 AppKit。需要 Apple 芯片 Mac、macOS 14 或更高版本、Swift 编译器和 macOS SDK。在仓库根目录运行以下命令。
+项目使用 SwiftUI 和 AppKit。构建需要支持 arm64 和 x86_64 目标的 Swift 编译器及 macOS SDK。最低版本读取自 Info.plist，两种架构分别编译后合并为一个应用。在仓库根目录运行以下命令。
 
 ```sh
-zsh build.command build/v04
+zsh build.command build/v041
 zsh test.command --panel
 ```
 
-产物为 `build/v04/Memora.app`。测试使用模拟数据、隔离存档与独立剪贴板。需要已登录的图形会话，会短暂显示测试面板并在 build 下生成预览。可选执行 `build/test-archive --test-keychain`，创建、读取并删除一个随机命名的临时钥匙串条目。系统登录项和跨应用粘贴请在用户授权后手测。
+产物为 `build/v041/Memora.app`。测试使用模拟数据、隔离存档与独立剪贴板。需要已登录的图形会话，会短暂显示测试面板并在 build 下生成预览。可选执行 `build/test-archive --test-keychain`，创建、读取并删除一个随机命名的临时钥匙串条目。系统登录项和跨应用粘贴请在用户授权后手测。
 
 ## 图标和演示
 
@@ -26,8 +26,8 @@ iconutil -c icns build/Memora.iconset -o Resources/Memora.icns
 
 ```sh
 mkdir -p build Launch/v0.4/小红书
-swiftc -D PREVIEW -swift-version 5 -target arm64-apple-macosx14.0 Sources/*.swift Tools/Recruit.swift -o build/recruit
+swiftc -D PREVIEW -swift-version 5 -target "$(uname -m)-apple-macosx13.0" Sources/*.swift Tools/Recruit.swift -o build/recruit
 build/recruit
 ```
 
-请勿提交剪贴板原文、密钥、个人反馈或带私人信息的截屏。当前仓库为私有，尚未选定开源许可。
+请勿提交剪贴板原文、密钥、个人反馈或带私人信息的截屏。本仓库公开可见，暂未授予开源许可。

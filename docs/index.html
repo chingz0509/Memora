@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Memora for Mac · 免费下载</title>
+<meta name="description" content="按 ⇧⌘V 找回之前复制的文字、图片与链接。Memora for Mac 免费测试版，面向 macOS 13 及以上的 Apple 芯片与 Intel Mac。">
+<link rel="canonical" href="https://chingz0509.github.io/Memora/">
+<meta name="theme-color" content="#f7faff">
+<link rel="icon" type="image/png" sizes="16x16" href="assets/favicon-16.png">
+<link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
+<link rel="icon" type="image/png" sizes="128x128" href="assets/favicon-128.png">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:light dark;--ink:#102040;--muted:#43526a;--line:#dce4f2;--base:#f9fbff;--card:#ffffffca;--brand:#1954d8;--wash:#cfe4ff;--violet:#e8e1ff}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei",sans-serif;color:var(--ink);background:var(--base);line-height:1.7;overflow-wrap:anywhere}
+body:before{content:"";position:absolute;z-index:-1;inset:0 0 auto;height:900px;background:radial-gradient(ellipse at 20% 42%,var(--wash),transparent 55%),radial-gradient(ellipse at 84% 57%,var(--violet),transparent 55%)}
+a{color:var(--brand);text-underline-offset:4px}
+a:hover{text-decoration:underline}
+a:focus-visible,summary:focus-visible{outline:3px solid var(--brand);outline-offset:5px}
+header,footer,main{max-width:1100px;width:91%;margin:auto}
+header,footer,nav,.button{display:flex;align-items:center}
+header,footer{justify-content:space-between;gap:16px;flex-wrap:wrap}
+header{padding:26px 0}
+nav{gap:clamp(13px,3vw,29px);font-size:15px}
+nav a,footer a{color:inherit;text-decoration:none}
+img{max-width:100%;height:auto;display:block}
+.hero{text-align:center;padding:42px 0 0}
+.version{font-weight:600;font-size:15px;letter-spacing:.04em;color:var(--brand);margin:0}
+h1{font-size:clamp(32px,6vw,67px);line-height:1.26;letter-spacing:-.045em;margin:12px 0 14px}
+h1 span{color:var(--brand)}
+.sub{font-size:clamp(16px,2vw,21px);margin:0 auto 25px;color:var(--muted)}
+kbd{font:600 1em -apple-system,BlinkMacSystemFont,sans-serif;white-space:nowrap}
+.button{background:#164fd5;color:white;gap:4px 12px;justify-content:center;flex-wrap:wrap;border-radius:15px;min-height:56px;width:fit-content;max-width:100%;line-height:1.35;white-space:nowrap;font-size:18px;font-weight:600;text-decoration:none;box-shadow:0 8px 24px #285bcd30;margin:0 auto 14px;padding:12px 22px}
+.button span{display:inline-flex;align-items:center;gap:9px}
+.button:hover{background:#103eb0;text-decoration:none}
+.button small{font-weight:400;font-size:13px;opacity:.92}
+.require,.notice,footer{font-size:14px;color:var(--muted)}
+.require,.notice{margin:4px auto}
+.preview{display:block;margin:34px auto 0;max-width:1024px}
+.preview img{width:100%;border-radius:2.4vw;box-shadow:0 26px 62px -28px #1d3e8e55}
+.demo{text-align:center;font-size:15px;margin:18px 0 0}
+.guide{max-width:810px;margin:60px auto 70px}
+h2{font-size:30px;letter-spacing:-.02em;margin:0 0 20px}
+ol{padding:0;list-style:none;counter-reset:item;margin-bottom:36px}
+li{padding:18px 0 18px 56px;border-top:1px solid var(--line);counter-increment:item;position:relative}
+li:before{content:"0" counter(item);color:var(--brand);position:absolute;left:0;top:15px;font-size:20px;font-weight:600}
+li p,details p{margin:4px 0;color:var(--muted)}
+details{padding:16px 20px;background:var(--card);border:1px solid var(--line);margin:10px 0;border-radius:15px}
+summary{cursor:pointer;font-weight:600}
+details p{padding-top:8px}
+footer{border-top:1px solid var(--line);padding:28px 0 40px}
+@media(max-width:620px){header{padding:20px 0}header img{width:107px}nav{font-size:13px}.hero{padding-top:31px}.preview{margin:26px auto 0}.sub{max-width:300px}.require,.notice{font-size:13px}.guide{margin:38px auto}h2{font-size:25px}li{padding-left:40px}details{padding:15px}.button{font-size:17px;padding-inline:16px;column-gap:10px}.version{font-size:13px}}
+@media(max-width:360px){.button{font-size:16px;padding-inline:12px;column-gap:8px}.button small{font-size:12px}}
+@media(prefers-color-scheme:dark){:root{--ink:#f2f6ff;--muted:#b5c5df;--base:#0b1020;--line:#303d58;--card:#141e33;--brand:#90bcff;--wash:#102c57;--violet:#211d47}}
+</style>
+</head>
+<body>
+<header>
+<picture><source media="(prefers-color-scheme:dark)" srcset="assets/wordmark-dark.png"><img src="assets/wordmark.png" width="136" alt="Memora"></picture>
+<nav aria-label="导航"><a href="#install">安装</a><a href="https://github.com/chingz0509/Memora/issues/new">反馈</a><a href="https://github.com/chingz0509/Memora/blob/main/README.en.md" lang="en">English</a></nav>
+</header>
+<main>
+<section class="hero">
+<p class="version">Memora for Mac　·　0.4.1 通用测试版</p>
+<h1>让复制<span>拥有记忆。</span></h1>
+<p class="sub">按 <kbd>⇧⌘V</kbd>，找回之前复制的文字、图片和链接。</p>
+<a class="button" href="https://github.com/chingz0509/Memora/releases/download/v0.4.1/Memora-0.4.1-Universal.zip"><span><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>免费下载 Mac 通用版</span> <small>ZIP · 6.6 MB</small></a>
+<p class="require">macOS 13.0 及以上 · M 系列和 Intel Mac 共用一个包</p>
+<p class="notice">macOS 13 与 Intel 真机兼容性待验证。<strong>未经 Apple 公证</strong>，首次打开可能被拦截。<a href="#security">查看说明</a></p>
+<picture class="preview"><source media="(prefers-color-scheme:dark)" srcset="assets/history-dark.png"><img src="assets/history.png" alt="内置示例展示照片、旅行清单、链接、颜色与文件" width="2600" height="860"></picture>
+<p class="demo"><a href="assets/demo.gif">看 8 秒演示</a>　·　<a href="https://github.com/chingz0509/Memora/releases/tag/v0.4.1">版本说明与校验值</a></p>
+</section>
+<section class="guide" id="install">
+<h2>第一次用，试着找回上一句</h2>
+<ol>
+<li><strong>解压并打开 Memora</strong><p>在 Mac 上解压 ZIP，把 Memora 拖入「应用程序」，双击打开。看到安全提示时，请先阅读下方说明。</p></li>
+<li><strong>点击「开启记录」</strong><p>刚打开时看到的是示例。开启记录后，在备忘录里复制「周六看展」，等一秒，再复制「下午三点」。</p></li>
+<li><strong>按 <kbd>⇧⌘V</kbd>，搜索「看展」</strong><p>选中第一句，按回车复制，回到备忘录按 <kbd>⌘V</kbd> 粘贴。也可以点菜单栏的 M 图标打开历史。</p></li>
+</ol>
+<details><summary>macOS 13 和 Intel Mac 要下哪个版本？</summary><p>点击上方的通用版即可。0.4.1 包含 Apple 芯片和 Intel 两种架构，均以 macOS 13.0 为最低目标，已在较新系统的 Apple 芯片 Mac 上测试。macOS 13 与 Intel 真机仍待验证。若需反馈，只写系统版本和芯片类型即可，无需提供序列号。</p><p>升级前请先保留需要的内容并退出旧版。<a href="https://github.com/chingz0509/Memora/releases/tag/v0.4.0">旧版 0.4.0</a> 仅适用于 Apple 芯片 Mac 与 macOS 14 及以上。</p></details>
+<details id="security" open><summary>为什么 Mac 提示无法验证开发者？</summary><p>这个测试版使用本地临时签名，尚未通过 Apple 公证。macOS 无法验证开发者身份或确认软件安全。请先阅读 <a href="https://support.apple.com/zh-cn/102445">Apple 官方安全说明</a>。如果不确定文件来源或完整性，或系统提示文件损坏、存在恶意软件，请停止安装。无需关闭系统安全保护。</p></details>
+<details><summary>剪贴板内容会保存多久？</summary><p>默认退出即清空，收藏也一样。开启本机加密保存后，本次已有和后续记录都会保存，普通记录默认保留 7 天，可能因容量限制提前清理。收藏和工作分组不过期。</p><p>Memora 不上传剪贴板内容，不收集使用统计。部分敏感内容仍可能被记录，复制密码和验证码前请点绿点暂停。直接粘贴是可选功能，手动粘贴无需辅助功能授权。</p></details>
+<details><summary>试用中遇到问题，怎么反馈？</summary><p>欢迎在 <a href="https://github.com/chingz0509/Memora/issues/new">GitHub 提交反馈</a>。只需写明 macOS 版本、操作步骤和结果。反馈公开可见，切勿提供真实剪贴板内容或含个人信息的截图。</p></details>
+</section>
+</main>
+<footer><span>Memora 0.4.1 · 免费使用 · 源码公开</span><a href="https://github.com/chingz0509/Memora">GitHub 源码 ↗</a></footer>
+</body>
+</html>

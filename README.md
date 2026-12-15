@@ -15,6 +15,12 @@
 </p>
 
 <p align="center">
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.4.1/Memora-0.4.1-Universal.zip">免费下载 Memora 0.4.1 通用测试版</a></strong> · ZIP · 6.6 MB<br>
+  macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证<br>
+  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.4.1">版本说明与校验值</a>
+</p>
+
+<p align="center">
   <a href="docs/guide.md">使用指南</a> ·
   <a href="docs/privacy.md">隐私与存储</a> ·
   <a href="docs/development.md">从源码构建</a> ·
@@ -35,7 +41,7 @@
 
 ## 试试找回上一条
 
-**0.4.0 内测版** · Apple 芯片 Mac · macOS 14 及以上。当前版本尚未通过 Apple 公证，暂未开放公开下载。
+解压 ZIP，把 Memora 拖到「应用程序」。目标系统为 macOS 13.0 及以上，M 系列与 Intel Mac 共用一个包。尚未在 macOS 13 或 Intel 真机验证。**未经 Apple 公证**，首次打开可能被拦截。
 
 1. 打开 Memora，点「开启记录」。先复制「周六看展」，等一秒，再复制「下午三点」。
 2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
@@ -46,3 +52,5 @@
 默认退出即清空，包括收藏。开启本机加密保存后，普通记录默认保留 7 天，收藏和工作分组不过期。Memora 不上传剪贴板内容，不收集使用统计。复制敏感信息前，请点绿点暂停记录。
 
 由 [@chingz0509](https://github.com/chingz0509) 维护。反馈时请用示例内容复现问题，避免分享私人数据。
+
+测试版免费使用。源码公开可查，暂未授予开源许可。

@@ -32,6 +32,9 @@ struct SettingsView: View {
     @FlagState private var login = false
     @NoteState private var loginNote = ""
     @FlagState private var trusted = false
+    private var version: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.1"
+    }
     private let sections = ["通用", "历史记录", "隐私", "关于"]
     private let symbols = ["gearshape", "clock.arrow.circlepath", "hand.raised", "info.circle"]
 
@@ -72,7 +75,7 @@ struct SettingsView: View {
                     ForEach(Preferences.keys.indices, id: \.self) { i in
                         Text(Preferences.keys[i].0).tag(i)
                     }
-                }.onChange(of: model.prefs.shortcut) { _, _ in if !model.demo { model.installKey() } }
+                }.onChange(of: model.prefs.shortcut) { _ in if !model.demo { model.installKey() } }
                 if !model.demo && !model.shortcut {
                     Text("快捷键不可用，请更换组合。").foregroundStyle(.orange)
                 }
@@ -101,11 +104,11 @@ struct SettingsView: View {
                 if model.prefs.persist {
                     Picker("普通记录保留", selection: $model.prefs.days) {
                         ForEach([1,7,30], id: \.self) { days in Text(String(days) + " 天").tag(days) }
-                    }.onChange(of: model.prefs.days) { _, _ in model.pruneHistory() }
+                    }.onChange(of: model.prefs.days) { _ in model.pruneHistory() }
                 }
                 Picker("历史条数上限", selection: $model.prefs.limit) {
                     ForEach([50,100,200,500], id: \.self) { n in Text(String(n) + " 条").tag(n) }
-                }.onChange(of: model.prefs.limit) { _, _ in model.pruneHistory() }
+                }.onChange(of: model.prefs.limit) { _ in model.pruneHistory() }
                 Text("总容量约 64 MB。调低上限会立即清理较早的普通记录，优先保留收藏和工作。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
@@ -153,7 +156,7 @@ struct SettingsView: View {
                     }.buttonStyle(.plain)
                 }
                 Spacer()
-                Text("版本 0.4.0  ·  内测").font(.caption).foregroundStyle(.secondary).padding(.leading, 10)
+                Text("版本 \(version)  ·  测试版").font(.caption).foregroundStyle(.secondary).padding(.leading, 10)
             }.padding(.horizontal, 14).padding(.vertical, 24).frame(width: 178).background(.thinMaterial)
             Divider()
             VStack(alignment: .leading, spacing: 0) {
@@ -165,7 +168,7 @@ struct SettingsView: View {
                     case 1: history
                     case 2: privacy
                     default:
-                        SettingsGroup("Memora 0.4.0") {
+                        SettingsGroup("Memora \(version)") {
                             Text("让复制拥有记忆。").font(.headline)
                             Text("本地运行，不上传剪贴板内容，不收集使用统计。")
                             Text("欢迎向邀请你的人反馈使用场景、操作步骤和 macOS 版本。请勿提供剪贴板原文，截图请打码。")

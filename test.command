@@ -2,7 +2,8 @@
 set -eu
 cd "${0:a:h}"
 mkdir -p build
-flags=(-swift-version 5 -target arm64-apple-macosx14.0 -module-cache-path "$PWD/build/cache")
+minimum=$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)
+flags=(-swift-version 5 -target "$(uname -m)-apple-macosx$minimum" -module-cache-path "$PWD/build/cache")
 swiftc "${flags[@]}" Sources/History.swift Sources/Vault.swift Tests/ArchiveTest.swift -o build/test-archive
 build/test-archive
 swiftc "${flags[@]}" Sources/History.swift Tests/Test.swift -o build/test-history
