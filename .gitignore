@@ -1,0 +1,14 @@
+.DS_Store
+/build/
+/Design/
+/Promo/
+/Launch/
+/.swiftpm/
+*.xcuserstate
+*.xcuserdata/
+.env*
+*.p12
+*.mobileprovision
+*.enc
+*.zip
+*.app

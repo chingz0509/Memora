@@ -1,0 +1,104 @@
+import SwiftUI
+import CryptoKit
+
+@main struct Preview {
+    @MainActor static func testRestore() throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let key = SymmetricKey(size: .bits256)
+        let store = Archive(url: folder.appendingPathComponent("mock.enc")) { _ in key }
+        let live = Controller(archive: store)
+        live.restore(Preferences(started: true))
+        let sample = Clip.plain("RESTART_TEST", from: "test")
+        live.history.insert(sample)
+        live.favorite(sample)
+        live.toggleWork(sample)
+        precondition(!FileManager.default.fileExists(atPath: store.url.path))
+        live.setPersistence(true)
+        precondition(live.writer.flush())
+        let saved = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(live.prefs))
+        let next = Controller(archive: store)
+        next.restore(saved)
+        precondition(!next.demo && !next.recording && next.visible.count == 1)
+        precondition(next.selected?.star == true && next.selected?.work == true && next.selected?.id == sample.id)
+        let original = try Data(contentsOf: store.url)
+        let locked = Controller(archive: Archive(url: store.url) { _ in throw VaultError.unavailable })
+        locked.restore(saved)
+        locked.history.insert(.plain("temporary", from: "test"))
+        locked.persistHistory()
+        precondition(locked.locked && locked.writer.flush())
+        let unchanged = try Data(contentsOf: store.url)
+        precondition(unchanged == original)
+        next.setPersistence(false)
+        precondition(!next.prefs.persist && !FileManager.default.fileExists(atPath: store.url.path))
+        print("Opt-in, restart, protected restore, locked archive and disable passed")
+    }
+
+    @MainActor static func main() throws {
+        let _ = NSApplication.shared
+        try testRestore()
+        let model = Controller()
+        precondition(model.demo && !model.recording && model.timer == nil)
+        precondition(Set(model.visible.map(\.kind)) == Set(Kind.allCases))
+        precondition(model.visible[0].image != nil)
+        model.choose(model.visible[0])
+        precondition(!model.note.isEmpty)
+        model.query = "Safari 链接"
+        precondition(model.visible.count == 1)
+        model.query = ""
+        model.tab = .favorites
+        precondition(model.visible.count == 1)
+        model.tab = .work
+        precondition(model.visible.count == 1)
+        model.tab = .history
+        precondition(model.visible[2].linkPreview != nil)
+        for (width, dark, suffix) in [(1190.0, false, ""), (1190, true, "-dark"), (640, false, "-compact"), (420, false, "-mini"), (1190, false, "-offline")] {
+            if suffix == "-offline" {
+                model.demo = false
+                model.recording = true
+                model.shortcut = true
+                model.history = History()
+                model.history.insert(.plain("https://example.org/notes", from: "浏览器"))
+                model.history.insert(.plain("#FFFFEE", from: "示例"))
+                model.history.insert(.plain("这是一段较长的普通文本，用于检查用户复制的内容是否可以在预览中自然换行并且保持可读性。", from: "示例"))
+                model.history.insert(Clip(kind: .files, content: "多文件示例.txt", files: [URL(fileURLWithPath: "/项目笔记.txt"), URL(fileURLWithPath: "/清单.txt")]))
+            }
+            let root = Shelf(model: model)
+                .frame(width: width, height: 324).padding(10)
+                .background(Color(white: dark ? 0.12 : 0.91))
+                .environment(\.locale, Locale(identifier: "zh_CN"))
+                .environment(\.colorScheme, dark ? .dark : .light)
+            let host = NSHostingView(rootView: root)
+            host.frame = NSRect(x: 0, y: 0, width: width+20, height: 344)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            let path = "build/Memora" + suffix + ".png"
+            try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+        }
+        model.prefs.persist = true
+        for page in 0...3 {
+            let host = NSHostingView(rootView: SettingsView(model: model, page: page))
+            host.frame = NSRect(x: 0, y: 0, width: 620, height: 470)
+            let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.appearance = NSAppearance(named: page == 2 ? .darkAqua : .aqua)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            let bitmap = host.bitmapImageRepForCachingDisplay(in: host.bounds)!
+            host.cacheDisplay(in: host.bounds, to: bitmap)
+            try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "build/settings-\(page).png"))
+        }
+        for filled in [false, true] {
+            let icon = Brand.statusImage(side: 19, filled: filled)
+            let path = filled ? "build/recording.png" : "build/paused.png"
+            let rep = NSBitmapImageRep(data: icon.tiffRepresentation!)!
+            try rep.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
+        }
+        print("Demo and preview passed")
+    }
+}
