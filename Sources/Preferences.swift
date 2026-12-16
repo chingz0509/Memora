@@ -117,6 +117,10 @@ struct Preferences: Codable {
         // Drop pending file callbacks along with the cleared history.
         if systemShots != nil { refreshSystemShots(restart: true) }
     }
+    func showUpdates() {
+        settingsPage = 3
+        openSettings()
+    }
     func openSettings() {
         dismiss()
         if settingsWindow == nil {

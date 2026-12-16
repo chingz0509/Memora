@@ -2,7 +2,13 @@
 
 # Privacy and storage
 
-Memora makes no network requests, uploads no clips and collects no usage analytics. macOS manages Universal Clipboard separately.
+Clipboard history, screenshots, search and OCR run locally. Memora uploads no clips and collects no usage analytics. macOS manages Universal Clipboard separately.
+
+## Update checks
+
+Starting with 0.5.1, Memora requests the public GitHub release list, including prereleases, when you check manually or opt into automatic checks. Automatic checks are off by default. The fixed HTTPS request sends no clips, screenshots, search terms or device identifiers. GitHub receives normal request metadata such as your IP address. Downloads and release details open in your browser.
+
+Memora stores your update preference, last successful check time, latest release information and skipped build locally. Turn off automatic checks to stop future background requests.
 
 ## When Memora reads the clipboard
 

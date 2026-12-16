@@ -95,6 +95,10 @@ import AppKit
                 await settle()
             }
             @MainActor func key(_ code: UInt16, _ chars: String, _ mods: NSEvent.ModifierFlags = []) {
+                // A nonactivating panel may lose focus while a UI test is running.
+                // Never send synthetic keys to another window.
+                if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+                precondition(panel.isKeyWindow, "Cannot target the test panel")
                 app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods,
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                     context: nil, characters: chars, charactersIgnoringModifiers: chars,
@@ -139,8 +143,11 @@ import AppKit
             editor.insertText("s", replacementRange: editor.selectedRange())
             await settle()
             precondition(model.query == "s")
+            precondition(panel.firstResponder === editor && !editor.hasMarkedText())
+            print("Search cursor", editor.selectedRange(), "key window", panel.isKeyWindow)
             key(49, " ")
             await settle()
+            print("Committed search", editor.string.debugDescription, model.query.debugDescription)
             precondition(model.query == "s " && !model.previewing, "Search lost whitespace: \(model.query)")
             key(125, "\u{F701}")
             precondition(model.navigating && model.selected != nil,
@@ -231,8 +238,10 @@ import AppKit
             precondition(model.history.clips.first?.identity == photo.identity)
             model.show()
             await settle()
+            precondition(model.visible.first?.identity == photo.identity)
             key(18, "1", .command)
-            precondition(board.data(forType: .png) == photo.image)
+            precondition(board.data(forType: .png) == photo.image,
+                         "Original image shortcut: key=\(panel.isKeyWindow), visible=\(panel.isVisible), results=\(model.visible.count)")
             model.clearHistory()
             model.history.insert(photo)
             model.recognizeNextImage()
@@ -246,6 +255,10 @@ import AppKit
             await settle()
             precondition(!panel.isVisible && model.settingsWindow?.isVisible == true)
             precondition(!model.prefs.persist && !model.prefs.resume && !model.prefs.paste)
+            model.showUpdates()
+            await settle()
+            precondition(model.settingsPage == 3 && model.settingsWindow?.isVisible == true)
+            precondition(!model.updates.automatic && !model.updates.checking)
             model.settingsWindow?.close()
             print("Settings window and privacy defaults passed")
             board.releaseGlobally()

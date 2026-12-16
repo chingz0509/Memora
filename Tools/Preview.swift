@@ -83,7 +83,8 @@ import CryptoKit
         }
         model.prefs.persist = true
         for page in 0...3 {
-            let host = NSHostingView(rootView: SettingsView(model: model, page: page))
+            model.settingsPage = page
+            let host = NSHostingView(rootView: SettingsView(model: model))
             host.frame = NSRect(x: 0, y: 0, width: 620, height: 470)
             let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: page == 2 ? .darkAqua : .aqua)

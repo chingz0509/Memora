@@ -22,22 +22,16 @@ private struct SettingsGroup<Content: View>: View {
 
 struct SettingsView: View {
     @ObservedObject var model: Controller
-    typealias PageState = State<Int>
     private typealias FlagState = State<Bool>
     private typealias NoteState = State<String>
-    @PageState var page = 0
+    private var page: Int { model.settingsPage }
     @FlagState private var confirmSave = false
     @FlagState private var confirmErase = false
     @FlagState private var confirmClear = false
     @FlagState private var login = false
     @NoteState private var loginNote = ""
     @FlagState private var trusted = false
-    private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.0"
-    }
-    private var buildNumber: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "10"
-    }
+    private var version: String { AppVersion.current.version }
     private let sections = ["通用", "历史记录", "隐私", "关于"]
     private let symbols = ["gearshape", "clock.arrow.circlepath", "hand.raised", "info.circle"]
 
@@ -191,7 +185,7 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 5) {
                 MemoraWordmark().padding(.leading, 8).padding(.bottom, 22)
                 ForEach(sections.indices, id: \.self) { i in
-                    Button { page = i } label: {
+                    Button { model.settingsPage = i } label: {
                         HStack(spacing: 10) {
                             Image(systemName: symbols[i]).frame(width: 20)
                             Text(sections[i])
@@ -214,14 +208,10 @@ struct SettingsView: View {
                     case 1: history
                     case 2: privacy
                     default:
-                    SettingsGroup("Memora \(version) · 构建 \(buildNumber)") {
-                            Text("让复制拥有记忆。").font(.headline)
-                            Text("本地运行，不上传剪贴板内容，不收集使用统计。")
-                            Text("欢迎向邀请你的人反馈使用场景、操作步骤和 macOS 版本。请勿提供剪贴板原文，截图请打码。")
-                        }
+                        UpdateSettings(checker: model.updates)
                     }
                     }.padding(20)
-                }.toggleStyle(.switch).pickerStyle(.menu)
+                }.id(page).toggleStyle(.switch).pickerStyle(.menu)
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }.frame(width: 620, height: 470).background(Color(nsColor: .windowBackgroundColor))
         .onAppear(perform: refresh)
@@ -240,5 +230,68 @@ struct SettingsView: View {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearHistory() }
         } message: { Text("本地存档也将删除。不会清空系统剪贴板。") }
+    }
+}
+
+private struct UpdateSettings: View {
+    @ObservedObject var checker: UpdateChecker
+    private typealias Expansion = State<Bool>
+    @Expansion private var expanded = false
+
+    var body: some View {
+        SettingsGroup("软件更新") {
+            HStack {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text("Memora " + AppVersion.current.label).font(.headline)
+                    if checker.checking {
+                        Text("正在检查更新…").foregroundStyle(.secondary)
+                    } else if let date = checker.lastChecked {
+                        Text("上次检查 " + date.formatted(date: .abbreviated, time: .shortened))
+                            .font(.callout).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                if checker.checking { ProgressView().controlSize(.small) }
+                Button("检查更新", action: checker.check).disabled(checker.checking)
+            }
+            if let failure = checker.failure {
+                Text(failure).foregroundStyle(.orange)
+                Link("前往官网下载", destination: URL(string: "https://chingz0509.github.io/Memora/")!)
+            }
+            if let release = checker.available {
+                Divider()
+                Text("可用更新  " + release.version.label).font(.headline).foregroundStyle(Color.accentColor)
+                if !release.notes.isEmpty {
+                    Text(verbatim: release.notes).font(.callout).lineSpacing(3)
+                        .lineLimit(expanded ? nil : 3).fixedSize(horizontal: false, vertical: true)
+                    if release.notes.count > 55 || release.notes.components(separatedBy: .newlines).count > 3 {
+                        Button(expanded ? "收起" : "展开更新说明") { expanded.toggle() }.buttonStyle(.link)
+                    }
+                }
+                HStack {
+                    Link("立即下载", destination: release.download).buttonStyle(.borderedProminent)
+                    if checker.skipped == release.id {
+                        Text("已跳过此构建").foregroundStyle(.secondary)
+                    } else {
+                        Button("跳过此构建", action: checker.skip)
+                    }
+                    Spacer()
+                    Link("发布详情", destination: release.details)
+                }
+                Text("浏览器下载后需手动安装。退出前请保留所需记录，默认退出即清空。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            } else if checker.latest != nil && checker.failure == nil && !checker.checking {
+                Label("未发现更新", systemImage: "checkmark.circle.fill").foregroundStyle(.secondary)
+            }
+            Divider()
+            Toggle("自动检查更新", isOn: Binding(get: { checker.automatic }, set: checker.setAutomatic))
+            Text("检查时联网读取 GitHub 公开发布信息。开启后每天检查一次，包含测试版，不会自动下载安装。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        SettingsGroup {
+            Text("让复制拥有记忆。").font(.headline)
+            Text("不上传剪贴板内容，不收集使用统计。反馈问题时请勿提供剪贴板原文，截图请打码。")
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }

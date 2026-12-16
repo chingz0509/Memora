@@ -62,6 +62,9 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var nextFolderCheck = Date.distantPast
     var monitor: Any?
     var settingsWindow: NSWindow?
+    @Published var settingsPage = 0
+    let updates = UpdateChecker()
+    private var updateTimer: Timer?
     var destination: NSRunningApplication?
     var expiry: Timer?
     var installedHandler = false
@@ -164,6 +167,12 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                 return nil
         }
         loadState()
+        #if !PREVIEW
+        updates.checkIfDue()
+        updateTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.updates.checkIfDue() }
+        }
+        #endif
         expiry = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pruneHistory() }
         }

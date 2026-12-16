@@ -13,6 +13,7 @@ struct Shelf: View {
         Menu {
             Button(model.captureKeyAvailable ? "区域截图　" + model.prefs.captureKey.0 : "区域截图",
                    action: model.captureRegion).disabled(model.demo)
+            Button("软件更新…", action: model.showUpdates)
             Button("设置…", action: model.openSettings).keyboardShortcut(",")
             Button(recordLabel, action: model.record)
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
@@ -198,6 +199,8 @@ struct Shelf: View {
                         try? await Task.sleep(for: .seconds(3))
                         if !Task.isCancelled { model.note = "" }
                     }
+            } else if !model.previewing {
+                UpdateReminder(checker: model.updates, show: model.showUpdates)
             }
         }
         .onChange(of: model.previewing) { if $0 { focused = false } }
@@ -214,6 +217,25 @@ struct Shelf: View {
         .alert("清空所有记录、收藏和工作分组？", isPresented: $model.clear) {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearHistory() }
+        }
+    }
+}
+
+private struct UpdateReminder: View {
+    @ObservedObject var checker: UpdateChecker
+    let show: () -> Void
+
+    var body: some View {
+        if let release = checker.reminder {
+            HStack(spacing: 12) {
+                Button(action: show) {
+                    Label("发现新版本 " + release.version.label, systemImage: "arrow.down.circle")
+                }
+                Button(action: checker.skip) { Image(systemName: "xmark") }
+                    .help("跳过此构建").accessibilityLabel("跳过此构建")
+            }
+            .buttonStyle(.plain).font(.callout).padding(.horizontal, 14).padding(.vertical, 8)
+            .background(.thickMaterial, in: Capsule()).shadow(radius: 4).padding(.bottom, 10)
         }
     }
 }
