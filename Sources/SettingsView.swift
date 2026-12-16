@@ -65,7 +65,14 @@ struct SettingsView: View {
                 }
                 LabeledContent("下次启动时自动记录") { Toggle("", isOn: $model.prefs.resume).labelsHidden() }
                     .disabled(!model.recording)
-                Text("先开启记录才能启用。暂停记录时会关闭自动记录。").font(.callout).foregroundStyle(.secondary)
+                Text("先开启记录才能启用。手动暂停会关闭自动记录，定时暂停会保留此设置。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                LabeledContent("静默启动") {
+                    Toggle("", isOn: Binding(get: { model.prefs.silentLaunch == true },
+                                             set: { model.prefs.silentLaunch = $0 })).labelsHidden()
+                }
+                Text("启动时只显示菜单栏图标。首次使用或存档无法解锁时仍会打开面板。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             SettingsGroup("快捷键与粘贴") {
                 Picker("呼出面板", selection: $model.prefs.shortcut) {
@@ -146,7 +153,12 @@ struct SettingsView: View {
     private var privacy: some View {
         Group {
             SettingsGroup("暂停与恢复") {
-                Button(model.locked ? "解锁历史…" : model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)
+                HStack {
+                    Button(model.locked ? "解锁历史…" : model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)
+                    if model.recording || model.pauseHint != nil {
+                        Menu(model.pauseHint ?? "定时暂停") { PauseOptions(model: model) }.fixedSize()
+                    }
+                }
                 Text("会跳过部分密码管理器与标为保密的内容。复制密码、验证码等信息前，建议先暂停。")
                     .font(.callout).foregroundStyle(.secondary)
             }

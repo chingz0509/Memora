@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.2/Memora-0.5.2-Build12-Universal.zip">免费下载 Memora 0.5.2 通用测试版（构建 12）</a></strong> · ZIP · 7.0 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.3/Memora-0.5.3-Build13-Universal.zip">免费下载 Memora 0.5.3 通用测试版（构建 13）</a></strong> · ZIP · 7.1 MB<br>
   macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证<br>
-  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.2">版本说明与校验值</a>
+  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.3">版本说明与校验值</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,13 @@
 1. 打开 Memora，点「开启记录」。先复制「周六看展」，等一秒，再复制「下午三点」。
 2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
 3. 常用内容按 <kbd>⌘D</kbd> 收藏。还可以按来源应用、文件名或内容类型搜索。
+
+## 0.5.3 构建 13 · 日常操作
+
+- 按 ⌘E 编辑文字、链接、色值或已识别的图片文字，⌘ 回车复制修改后的内容，原记录保留。
+- 点搜索框左侧的筛选图标按类型查找。按住 ⌘ 点选或 Shift 连选，⌘⌫ 确认后批量删除。
+- 右键文件可打开单个文件、在访达中显示或复制路径。图片支持复制为 PNG、另存为 PNG 和预览放大。
+- 右键绿点可暂停 5 分钟、30 分钟或 1 小时。可在「设置 → 通用」开启静默启动。
 
 ## 0.5.2 构建 12 · 剪贴板可靠性改进
 

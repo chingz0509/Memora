@@ -16,6 +16,8 @@ struct Preferences: Codable {
     var captureShortcut: Int?
     var collectScreenshots: Bool?
     var screenshotDirectory: String?
+    var silentLaunch: Bool?
+    var pauseUntil: Date?
     static let captureKeys: [(String, Int, Int)] = [
         ("⌥⌘A", kVK_ANSI_A, optionKey | cmdKey),
         ("⇧⌘A", kVK_ANSI_A, shiftKey | cmdKey),
@@ -55,7 +57,7 @@ struct Preferences: Codable {
         restore(Preferences.read())
         if !demo {
             installKey()
-            if prefs.resume && !locked { record() }
+            restoreRecording()
         }
         #endif
     }
@@ -102,6 +104,7 @@ struct Preferences: Codable {
         history.limit = prefs.limit
         history.prune(days: prefs.persist ? prefs.days : 0)
         if count != history.clips.count {
+            reconcileSelection()
             if let selection, let position = visible.firstIndex(where: { $0.id == selection }) {
                 index = position
             } else {
@@ -135,6 +138,9 @@ struct Preferences: Codable {
             storageMessage = ""
         }
         closePreview()
+        endSelection()
+        draft = nil
+        kind = nil
         if let boundary { lastChange = boundary }
         pendingPaste = nil
         capacityWarning = ""

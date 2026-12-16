@@ -16,10 +16,17 @@ struct Shelf: View {
             Button("软件更新…", action: model.showUpdates)
             Button("设置…", action: model.openSettings).keyboardShortcut(",")
             Button(recordLabel, action: model.record)
+            if model.recording || model.pauseHint != nil {
+                Menu(model.pauseHint ?? "定时暂停") { PauseOptions(model: model) }
+            }
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
             Divider()
             if let clip = model.selected {
+                Button("多选…", action: model.beginSelection)
                 Button("预览") { model.togglePreview() }.keyboardShortcut("y")
+                if !model.demo && clip.editableText != nil {
+                    Button("编辑后复制…") { model.startEditing(clip) }.keyboardShortcut("e")
+                }
                 Button(clip.star ? "取消收藏" : "收藏") { model.favorite(clip) }.keyboardShortcut("d")
                 Button(clip.work ? "移出工作" : "加入工作") { model.toggleWork(clip) }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
@@ -34,15 +41,34 @@ struct Shelf: View {
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("更多操作")
     }
 
+    private var typeFilter: some View {
+        Menu {
+            Picker("类型", selection: $model.kind) {
+                Text("全部类型").tag(Kind?.none)
+                ForEach(Kind.allCases, id: \.self) { kind in
+                    Label(kind.rawValue, systemImage: kind.icon).tag(Optional(kind))
+                }
+            }.pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 4) {
+                Image(systemName: model.kind == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                if let kind = model.kind { Text(kind.rawValue).font(.callout) }
+            }
+            .foregroundStyle(model.kind == nil ? Color.secondary : Color.accentColor)
+        }
+        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel("筛选类型").help(model.kind?.rawValue ?? "全部类型")
+    }
+
     private func toolbar(width: CGFloat) -> some View {
         let compact = width < 780
         let mini = width < 550
-        return HStack(spacing: mini ? 6 : compact ? 12 : 24) {
+        return HStack(spacing: mini ? 6 : compact ? 12 : 18) {
             if !mini {
                 MemoraWordmark(compact: compact)
             }
             HStack(spacing: 9) {
-                Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
+                typeFilter
                 TextField("搜索", text: $model.query).textFieldStyle(.plain).focused($focused)
                     .onAppear { focused = true }
                     .onChange(of: model.focus) { _ in focused = true }
@@ -79,10 +105,16 @@ struct Shelf: View {
             .fixedSize()
             Spacer(minLength: 0)
             HStack(spacing: 10) {
-                if width >= 980, model.selected != nil {
+                if width >= 1070, model.selected != nil {
                     Button(action: model.togglePreview) {
                         Label(model.query.isEmpty ? "空格预览" : "⌘Y 预览", systemImage: "eye").font(.callout)
                     }.buttonStyle(.plain).foregroundStyle(.secondary).help("预览选中卡片  ⌘Y")
+                }
+                if width >= 850, !model.visible.isEmpty {
+                    Button(action: model.beginSelection) {
+                        Image(systemName: "checklist").font(.system(size: 17, weight: .medium))
+                            .frame(width: 26, height: 28).contentShape(Rectangle())
+                    }.buttonStyle(.plain).help("多选 · ⌘ 点选或 ⇧ 连选").accessibilityLabel("多选")
                 }
                 if !mini {
                     Button(action: model.captureRegion) {
@@ -98,13 +130,17 @@ struct Shelf: View {
                     HStack(spacing: 6) {
                         Circle().fill(model.recording ? Color.green : Color.orange).frame(width: 10, height: 10)
                         if !model.recording {
-                            Text(model.demo && !compact ? "示例 · 开启记录" : recordLabel)
+                            Text(model.demo && !compact ? "示例 · 开启记录" : (!compact ? model.pauseHint : nil) ?? recordLabel)
                                 .font(.system(size: 13, weight: .medium))
                         }
                     }.frame(minWidth: 24, minHeight: 30).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityLabel(recordLabel)
-                .help(recordLabel + " · " + model.retentionHint)
+                .help((model.pauseHint ?? recordLabel) + " · " + model.retentionHint + " · 右键定时暂停")
+                .contextMenu {
+                    Button(recordLabel, action: model.record)
+                    PauseOptions(model: model)
+                }
                 if !compact {
                     Button(action: model.openSettings) { Image(systemName: "gearshape").font(.system(size: 16)) }
                         .buttonStyle(.plain).help("设置  ⌘,")
@@ -116,6 +152,7 @@ struct Shelf: View {
     }
 
     private var emptyHint: String {
+        if let kind = model.kind { return "当前条件下没有匹配的" + kind.rawValue }
         if !model.query.isEmpty {
             return model.recognizing ? "正在本机识别图片文字，结果会自动更新" : "没有匹配的内容，试试其他关键词"
         }
@@ -136,7 +173,9 @@ struct Shelf: View {
                 Image(systemName: model.query.isEmpty ? "square.on.square.dashed" : "magnifyingglass")
                     .font(.system(size: 30)).foregroundStyle(.secondary)
                 Text(emptyHint).font(.headline)
-                if model.query.isEmpty {
+                if model.kind != nil {
+                    Button("显示全部类型") { model.kind = nil }.buttonStyle(.link)
+                } else if model.query.isEmpty {
                     Button(model.retentionHint + " · 设置…", action: model.showHistorySettings).buttonStyle(.link)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -145,22 +184,25 @@ struct Shelf: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 10) {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, clip in
-                            Tile(item: clip, active: model.index == i, pin: { model.favorite(clip) },
-                                 shortcut: i < 9 ? i + 1 : nil)
-                                .contentShape(Rectangle())
-                                .onTapGesture(count: 2) { model.choose(clip) }
-                                .onTapGesture { model.select(i) }
-                                .contextMenu {
-                                    Button("预览") { model.select(i); model.togglePreview() }
-                                    Button("复制到剪贴板") { model.choose(clip, copyOnly: true) }.disabled(model.demo)
-                                    if clip.recognizedText != nil {
-                                        Button("复制图片文字") { model.copyRecognizedText(clip) }.disabled(model.demo)
+                            Tile(item: clip, active: model.selecting ? model.markedIDs.contains(clip.id) : model.index == i,
+                                 pin: { model.favorite(clip) }, shortcut: !model.selecting && i < 9 ? i + 1 : nil,
+                                 selecting: model.selecting)
+                                .overlay {
+                                    if model.selecting && model.index == i {
+                                        RoundedRectangle(cornerRadius: 14).strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [4]))
                                     }
-                                    Button(clip.star ? "取消收藏" : "收藏") { model.favorite(clip) }
-                                    Button(clip.work ? "移出工作" : "加入工作") { model.toggleWork(clip) }
-                                    Divider()
-                                    Button("删除") { model.delete(clip) }
-                                }.id(clip.id)
+                                }
+                                .contentShape(Rectangle())
+                                .onTapGesture(count: 2) { if !model.selecting { model.choose(clip) } }
+                                .onTapGesture { model.click(clip, modifiers: NSEvent.modifierFlags) }
+                                .highPriorityGesture(TapGesture().modifiers(.command).onEnded {
+                                    model.click(clip, modifiers: .command)
+                                })
+                                .highPriorityGesture(TapGesture().modifiers(.shift).onEnded {
+                                    model.click(clip, modifiers: .shift)
+                                })
+                                .contextMenu { ClipMenu(model: model, clip: clip) }
+                                .id(clip.id)
                         }
                     }.padding(.horizontal, 15)
                 }
@@ -174,11 +216,17 @@ struct Shelf: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
         GeometryReader { geometry in
-            if model.previewing, let clip = model.selected {
+            if model.draft != nil {
+                ClipEditor(model: model)
+            } else if model.previewing, let clip = model.selected {
                 ClipPreview(model: model, clip: clip).id(clip.id)
             } else {
                 VStack(spacing: 0) {
-                    toolbar(width: geometry.size.width)
+                    if model.selecting {
+                        SelectionBar(model: model)
+                    } else {
+                        toolbar(width: geometry.size.width)
+                    }
                     Divider().padding(.horizontal, 14).opacity(0.55)
                     cards.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
@@ -198,6 +246,8 @@ struct Shelf: View {
                         try? await Task.sleep(for: .seconds(3))
                         if !Task.isCancelled { model.note = "" }
                     }
+            } else if model.selecting || model.draft != nil {
+                EmptyView()
             } else if !model.storageMessage.isEmpty {
                 Button(model.storageMessage, action: model.showHistorySettings)
                     .padding(10).background(.regularMaterial, in: Capsule())
@@ -212,6 +262,13 @@ struct Shelf: View {
             }
         }
         .onChange(of: model.previewing) { if $0 { focused = false } }
+        .alert(item: $model.deletion) { request in
+            let protected = request.protectedCount > 0 ? "其中 \(request.protectedCount) 条在收藏或工作分组中。" : ""
+            return Alert(title: Text("删除选中的 \(request.ids.count) 条记录？"),
+                         message: Text(protected + "记录将从所有分组中移除，无法撤销。原文件不受影响。"),
+                         primaryButton: .destructive(Text("删除")) { model.confirmDeletion(request) },
+                         secondaryButton: .cancel(Text("取消")))
+        }
         .alert("允许 Memora 截取屏幕区域", isPresented: $model.needsCapturePermission) {
             Button("取消", role: .cancel) {}
             Button("打开系统设置") {

@@ -12,9 +12,12 @@ swiftc "${flags[@]}" Sources/History.swift Tests/Test.swift -o build/test-histor
 swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tools/Preview.swift -o build/preview
 build/test-history --private-board
 build/preview
+swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/Daily.swift -o build/test-daily
+build/test-daily
 if [[ "${1:-}" == "--panel" ]]; then
     swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/SystemShotTests.swift -o build/test-system-shots
     build/test-system-shots
     swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/Panel.swift -o build/test-panel
+    build/test-panel --daily-only
     build/test-panel
 fi

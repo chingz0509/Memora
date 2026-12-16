@@ -152,6 +152,10 @@ struct History {
         clips.removeAll { $0.id == id }
         keys.removeValue(forKey: id)
     }
+    mutating func removeAll(in ids: Set<UUID>) {
+        clips.removeAll { ids.contains($0.id) }
+        for id in ids { keys.removeValue(forKey: id) }
+    }
     @discardableResult
     mutating func toggle(_ id: UUID, now: Date = Date()) -> Bool {
         toggleProtection(id, flag: \.star, now: now)
@@ -170,9 +174,10 @@ struct History {
         clips[i] = item
         return true
     }
-    func search(_ q: String, tab: ShelfTab) -> [Clip] {
+    func search(_ q: String, tab: ShelfTab, kind: Kind? = nil) -> [Clip] {
         let terms = q.split(whereSeparator: \.isWhitespace)
         return clips.filter { item in
+            if let kind, item.kind != kind { return false }
             if tab == .favorites && !item.star { return false }
             if tab == .work && !item.work { return false }
             return terms.allSatisfy { term in

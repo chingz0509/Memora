@@ -1,0 +1,142 @@
+import AppKit
+import CryptoKit
+
+@main struct DailyTests {
+    @MainActor static func main() async throws {
+        _ = NSApplication.shared
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let key = SymmetricKey(size: .bits256)
+        let archive = Archive(url: folder.appendingPathComponent("mock.enc")) { _ in key }
+        let model = Controller(archive: archive)
+        model.pasteboard = board
+        model.panel = Tray(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+        let old = Data(#"{"started":true,"persist":false,"days":7,"limit":100,"resume":false,"paste":false,"shortcut":0,"excluded":{}}"#.utf8)
+        let prefs = try JSONDecoder().decode(Preferences.self, from: old)
+        precondition(prefs.silentLaunch == nil && prefs.pauseUntil == nil)
+        let initial = board.changeCount
+        model.prefs.silentLaunch = true
+        model.startEditing(model.visible[1])
+        model.copyPNG(model.visible[0])
+        model.pause(until: Date().addingTimeInterval(100))
+        precondition(model.shouldRevealAtLaunch && model.draft == nil && board.changeCount == initial && model.resumeTimer == nil)
+        model.restore(prefs)
+        precondition(model.shouldRevealAtLaunch)
+        model.prefs.silentLaunch = true
+        precondition(!model.shouldRevealAtLaunch)
+        model.locked = true
+        precondition(model.shouldRevealAtLaunch)
+        model.locked = false
+
+        let a = Clip(kind: .text, content: "sample A", star: true)
+        let b = Clip(kind: .text, content: "sample B", work: true)
+        let c = Clip.plain("sample C", from: "Example")
+        let link = Clip.plain("https://example.org/sample", from: "Example")
+        for item in [link,c,b,a] { model.insertClip(item) }
+        model.kind = .text
+        model.query = "sample"
+        model.tab = .favorites
+        precondition(model.visible.map(\.id) == [a.id])
+        model.tab = .work
+        precondition(model.visible.map(\.id) == [b.id])
+        model.tab = .history
+        precondition(model.visible.map(\.id) == [a.id, b.id, c.id])
+        model.click(a, modifiers: [])
+        model.click(c, modifiers: .command)
+        precondition(model.markedIDs == [a.id,c.id])
+        model.click(c, modifiers: .command)
+        precondition(model.markedIDs == [a.id])
+        model.endSelection()
+        model.click(a, modifiers: [])
+        model.click(c, modifiers: .shift)
+        precondition(model.markedIDs.count == 3)
+        model.requestDeletion()
+        precondition(model.deletion?.protectedCount == 2)
+        model.deletion = nil
+        precondition(model.history.clips.count == 4)
+        model.query = "sample A"
+        precondition(!model.selecting && model.markedIDs.isEmpty)
+        model.query = "sample"
+        model.setPersistence(true)
+        model.beginSelection()
+        model.markAll()
+        model.requestDeletion()
+        let confirmed = model.deletion!
+        let incoming = Clip.plain("sample D", from: "Example")
+        model.insertClip(incoming)
+        model.confirmDeletion(confirmed)
+        precondition(model.history.clips.map(\.id) == [incoming.id,link.id])
+        precondition(!model.selecting && model.writer.flush())
+        let stored = try archive.load()
+        precondition(stored.map(\.id) == [incoming.id,link.id])
+        model.setPersistence(false)
+        print("Filtered groups, command and shift selection, cancel, protected count and persisted deletion passed")
+
+        model.prefs.paste = true
+        model.startEditing(incoming)
+        precondition(model.draft == incoming.content)
+        model.draft = "edited\nsecond line"
+        model.copyDraft()
+        precondition(model.draft == nil && board.string(forType: .string) == "edited\nsecond line")
+        precondition(model.history.clips.first?.content == incoming.content && model.feedback.message == "已复制")
+        let urls = ["one file", "两行"].map { folder.appendingPathComponent($0) }
+        let files = Clip(kind: .files, content: "missing", files: urls)
+        model.copyPaths(files)
+        precondition(board.string(forType: .string) == urls.map(\.path).joined(separator: "\n"))
+        model.accessFiles(files, reveal: true)
+        precondition(model.note.contains("找不到"))
+        let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        bitmap.bitmapData?.initialize(repeating: 255, count: bitmap.bytesPerRow * 2)
+        let tiff = bitmap.representation(using: .tiff, properties: [:])!
+        let photo = Clip(kind: .picture, content: "2 × 2", image: tiff, recognition: .finished("OCR"))
+        precondition(photo.editableText == "OCR")
+        model.copyPNG(photo)
+        let png = board.data(forType: .png)!
+        precondition(png.starts(with: [137,80,78,71]) && NSBitmapImageRep(data: png)?.pixelsWide == 2)
+        precondition(Clip(kind: .picture, content: "", image: png).pngData == png)
+        let exported = folder.appendingPathComponent("test.png")
+        let change = board.changeCount
+        model.exportPNG(photo, to: exported)
+        let savedPNG = try Data(contentsOf: exported)
+        precondition(savedPNG == png && board.changeCount == change)
+        model.exportPNG(photo, to: folder.appendingPathComponent("missing/test.png"))
+        precondition(model.feedback.message?.contains("保存失败") == true)
+        model.feedback.hideMessage()
+        print("Demo isolation, draft copy, path copy, missing originals, OCR and TIFF to PNG passed")
+
+        model.prefs.resume = true
+        model.restoreRecording()
+        precondition(model.recording)
+        model.pause(until: Date().addingTimeInterval(0.35))
+        precondition(!model.recording && model.timer == nil && model.resumeTimer != nil && model.prefs.resume)
+        precondition(!model.canRecordScreenshot(from: "example"))
+        precondition(Clip.plain("paused", from: "test").write(board))
+        for _ in 0..<100 where !model.recording { try await Task.sleep(for: .milliseconds(20)) }
+        model.poll()
+        precondition(model.recording && model.resumeTimer == nil && model.prefs.pauseUntil == nil)
+        precondition(model.history.clips.count == 2)
+        model.feedback.hideMessage()
+        model.pause(until: Date().addingTimeInterval(300))
+        let saved = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(model.prefs))
+        model.record()
+        precondition(model.recording && model.resumeTimer == nil && model.prefs.resume)
+        model.record()
+        precondition(!model.recording && !model.prefs.resume)
+        let next = Controller(archive: archive)
+        next.pasteboard = board
+        next.restore(saved)
+        next.restoreRecording()
+        precondition(!next.shouldRevealAtLaunch && next.resumeTimer != nil && !next.recording)
+        next.remainPaused()
+        precondition(!next.recording && !next.prefs.resume && next.resumeTimer == nil)
+        var noResume = saved
+        noResume.resume = false
+        next.restore(noResume)
+        next.restoreRecording()
+        precondition(!next.recording && next.resumeTimer == nil && next.prefs.pauseUntil == nil)
+        print("Legacy settings, silent launch, timed pause, early resume, restart and privacy boundary passed")
+    }
+}

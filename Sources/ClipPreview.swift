@@ -21,6 +21,8 @@ struct ClipPreview: View {
     let clip: Clip
     private typealias FileIndex = State<Int>
     @FileIndex private var fileIndex = 0
+    private typealias ZoomState = State<Bool>
+    @ZoomState private var zoomed = false
 
     private var header: some View {
         HStack(spacing: 12) {
@@ -36,6 +38,14 @@ struct ClipPreview: View {
                 EmptyView()
             }
             Spacer(minLength: 0)
+            if !model.demo, clip.editableText != nil {
+                Button { model.startEditing(clip) } label: { Image(systemName: "square.and.pencil") }
+                    .help("编辑后复制  ⌘E").accessibilityLabel("编辑后复制")
+            }
+            if clip.kind == .picture {
+                Button { zoomed.toggle() } label: { Image(systemName: zoomed ? "minus.magnifyingglass" : "plus.magnifyingglass") }
+                    .help(zoomed ? "适应窗口" : "放大查看").accessibilityLabel(zoomed ? "适应窗口" : "放大查看")
+            }
             let count = model.visible.count
             Button { model.select(model.index - 1) } label: { Image(systemName: "chevron.left") }
                 .disabled(model.index == 0).help("上一条")
@@ -87,9 +97,17 @@ struct ClipPreview: View {
                 let wide = proxy.size.width >= 680
                 let layout = wide ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 16))
                 layout {
-                    Image(nsImage: image).resizable().scaledToFit()
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .accessibilityLabel(clip.content)
+                    if zoomed {
+                        ScrollView([.horizontal, .vertical]) {
+                            Image(nsImage: image).resizable().scaledToFit()
+                                .frame(width: max(image.size.width, proxy.size.width * 1.5))
+                                .accessibilityLabel(clip.content)
+                        }
+                    } else {
+                        Image(nsImage: image).resizable().scaledToFit()
+                            .frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .accessibilityLabel(clip.content)
+                    }
                     if !model.demo && clip.recognition != .finished("") {
                         recognition.frame(width: wide ? proxy.size.width * 0.35 : nil,
                                           height: wide ? nil : proxy.size.height * 0.4)

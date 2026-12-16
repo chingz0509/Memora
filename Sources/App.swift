@@ -27,12 +27,20 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         didSet {
             // Reattaching the field after preview may write back the same string.
             guard query != oldValue else { return }
+            endSelection()
             index = 0
             note = ""
             navigating = false
         }
     }
-    @Published var tab: ShelfTab = .history { didSet { index = 0; note = ""; navigating = true } }
+    @Published var tab: ShelfTab = .history { didSet { resetResults() } }
+    @Published var kind: Kind? { didSet { resetResults() } }
+    @Published var selecting = false
+    @Published var markedIDs: Set<UUID> = []
+    @Published var deletion: DeletionRequest?
+    var anchorID: UUID?
+    @Published var draft: String?
+    var resumeTimer: Timer?
     @Published var index = 0
     @Published private(set) var previewing = false
     private var shelfFrame = NSRect.zero
@@ -44,7 +52,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @Published var focus = 0
     @Published var note = ""
     @Published var shortcut = false
-    var visible: [Clip] { history.search(query, tab: tab) }
+    var visible: [Clip] { history.search(query, tab: tab, kind: kind) }
     var selected: Clip? {visible.indices.contains(index) ? visible[index] : nil}
     var status: NSStatusItem!
     var panel: Tray!
@@ -130,6 +138,29 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                 guard let self, self.panel.isKeyWindow, self.panel.attachedSheet == nil,
                      (self.panel.firstResponder as? NSTextView)?.hasMarkedText() != true else {return event}
                 let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                if self.draft != nil { return self.handleEditorKey(event) }
+                if self.selecting {
+                    if mods.contains(.command) {
+                        switch event.keyCode {
+                        case 0: self.markAll()
+                        case 51: if !event.isARepeat { self.requestDeletion() }
+                        case 13: self.dismiss()
+                        case 12: NSApp.terminate(nil)
+                        default: return nil
+                        }
+                    } else {
+                        switch event.keyCode {
+                        case 53: self.endSelection(); self.focus += 1
+                        case 49: if !event.isARepeat, let item = self.selected { self.mark(item) }
+                        case 123,124,125,126:
+                            let delta = (event.keyCode == 123 || event.keyCode == 126) ? -1 : 1
+                            self.select(self.index + delta)
+                            if mods.contains(.shift), let item = self.selected { self.mark(item, range: true) }
+                        default: break
+                        }
+                    }
+                    return nil
+                }
                 if mods.contains(.command) {
                     if mods.intersection([.command,.shift,.option,.control]) == .command,
                        let i = Self.shortcutIndex(event.keyCode) {
@@ -137,6 +168,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                         return nil
                     }
                     switch event.keyCode {
+                    case UInt16(kVK_ANSI_E):
+                        if !event.isARepeat, let clip = self.selected { self.startEditing(clip) }
                     case 43: self.openSettings()
                     case 3:
                         self.closePreview()
@@ -148,7 +181,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                             if mods.contains(.shift) { self.toggleWork(item) }
                             else { self.favorite(item) }
                         }
-                    case 51: if let item = self.selected {self.delete(item)}
+                    case 51: if !event.isARepeat, let item = self.selected {self.delete(item)}
                     case 13: self.dismiss()
                     case 12: NSApp.terminate(nil)
                     default: return event
@@ -183,7 +216,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         expiry = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pruneHistory() }
         }
-        show()
+        if shouldRevealAtLaunch { show() }
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         screenshot.cancel()
@@ -196,8 +229,9 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         return alert.runModal() == .alertSecondButtonReturn ? .terminateNow : .terminateCancel
     }
     func refreshStatus() {
+        guard status != nil else { return }
         status.button?.image = Brand.statusImage(side: 19, filled: recording)
-        status.button?.toolTip = recording ? "打开 Memora · 正在记录" : "打开 Memora · 未记录"
+        status.button?.toolTip = "打开 Memora · " + (recording ? "正在记录" : pauseHint ?? "未记录")
         status.button?.setAccessibilityLabel("打开 Memora")
     }
     func installKey() {
@@ -223,22 +257,28 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             if panel != nil { showHistorySettings() }
             return
         }
+        cancelResume()
+        setRecording(!recording)
+    }
+    func setRecording(_ enabled: Bool) {
+        guard enabled != recording, !locked else { return }
         let firstRun = demo
         if demo {
             demo = false
             prefs.started = true
             history = History(limit: prefs.limit)
+            kind = nil
             query = ""
             tab = .history
             installKey()
         }
         timer?.invalidate()
         timer = nil
-        recording.toggle()
+        recording = enabled
         note = ""
         refreshStatus()
         if firstRun && !prefs.persist { note = "退出即清空。需要跨天找回？到设置 → 历史记录开启本机加密保存。" }
-        if !recording && prefs.resume { prefs.resume = false }
+        if !recording && prefs.resume && prefs.pauseUntil == nil { prefs.resume = false }
         refreshSystemShots()
         if recording {
             lastChange = pasteboard.changeCount
@@ -303,6 +343,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return false
         }
         capacityWarning = ""
+        reconcileSelection()
         if let previous, let position = visible.firstIndex(where: { $0.id == previous.id }) {
             index = position
         } else {
@@ -356,6 +397,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         panel.setFrame(Self.panelFrame(in: screen.visibleFrame, under: point), display: true)
         if !panel.isVisible {
             query = ""
+            kind = nil
             tab = .history
             navigating = false
             note = ""
@@ -368,6 +410,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
     func dismiss() {
         panel.orderOut(nil)
+        draft = nil
+        endSelection()
         closePreview()
     }
     static func shortcutIndex(_ key: UInt16) -> Int? {
@@ -383,6 +427,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     func select(_ i: Int) {
         navigating = true
         index = max(0, min(visible.count - 1, i))
+        if !selecting { anchorID = selected?.id }
     }
     func togglePreview() {
         if previewing { closePreview(); return }

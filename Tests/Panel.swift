@@ -207,6 +207,68 @@ import CryptoKit
                 guard visible, panel.isKeyWindow, model.demo, !model.recording else { exit(1) }
             }
             checkPanel("Launch")
+            if CommandLine.arguments.contains("--daily-only") {
+                model.demo = false
+                model.history = History()
+                let text = Clip.plain("Original", from: "Example")
+                model.insertClip(text)
+                model.insertClip(.plain("https://example.org/", from: "Test"))
+                model.kind = .text
+                await settle()
+                let before = board.changeCount
+                key(14, "e", .command)
+                await settle()
+                guard let field = panel.firstResponder as? NSTextView, field.string == text.content else {
+                    fatalError("Editing did not focus the original text")
+                }
+                key(0, "a", .command)
+                field.insertText("Edited\ncopy", replacementRange: field.selectedRange())
+                await settle()
+                precondition(model.draft == "Edited\ncopy" && model.history.clips.last?.content == "Original")
+                key(53, "\u{1b}")
+                await settle()
+                precondition(model.draft == nil && panel.isVisible && board.changeCount == before)
+                key(14, "e", .command)
+                await settle()
+                model.draft = "Confirmed"
+                key(36, "\r", .command)
+                precondition(board.string(forType: .string) == "Confirmed" && !panel.isVisible)
+                model.feedback.hideMessage()
+                model.show()
+                await settle()
+                precondition(model.kind == nil)
+                @MainActor func clickCard(_ number: Int, flags: NSEvent.ModifierFlags) async {
+                    let point = NSPoint(x: 100 + number * 234, y: 125)
+                    for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                        let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags,
+                            timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
+                            context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+                        app.postEvent(event, atStart: false)
+                    }
+                    try? await Task.sleep(for: .milliseconds(650))
+                }
+                await clickCard(0, flags: .command)
+                precondition(model.selecting && model.markedIDs.count == 1, "Cmd-click failed")
+                await clickCard(1, flags: .shift)
+                precondition(model.markedIDs.count == 2, "Shift-click failed")
+                await clickCard(1, flags: [])
+                precondition(model.markedIDs.count == 1, "Multi-select toggle failed")
+                print("Cmd-click, shift-click and ordinary multi-select click passed")
+                await settle()
+                key(0, "a", .command)
+                precondition(model.markedIDs.count == 2)
+                key(51, "\u{7f}", .command)
+                await settle()
+                precondition(model.deletion?.ids.count == 2 && model.history.clips.count == 2)
+                precondition(panel.attachedSheet != nil, "Missing confirmation sheet")
+                model.deletion = nil
+                await settle()
+                precondition(model.history.clips.count == 2)
+                print("Editor focus, selection, cancellation, copy shortcut and batch confirmation passed")
+                board.releaseGlobally()
+                app.terminate(nil)
+                return
+            }
             model.beginRegionCapture { fatalError("Demo must never capture") }
             precondition(!model.screenshot.active)
             if CommandLine.arguments.contains("--capture-only") {

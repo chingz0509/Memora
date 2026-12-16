@@ -63,7 +63,9 @@ import CryptoKit
         precondition(model.visible.count == 1)
         model.tab = .history
         precondition(model.visible[2].linkPreview != nil)
-        for (width, dark, suffix) in [(1190.0, false, ""), (1190, true, "-dark"), (640, false, "-compact"), (420, false, "-mini"), (1190, false, "-offline")] {
+        for (width, dark, suffix) in [(1190.0, false, ""), (1190, true, "-dark"), (640, false, "-compact"),
+                                      (420, false, "-mini"), (1190, false, "-offline"), (960, false, "-multi"),
+                                      (420, false, "-filter"), (640, true, "-editor")] {
             if suffix == "-offline" {
                 model.demo = false
                 model.recording = true
@@ -74,6 +76,16 @@ import CryptoKit
                 model.history.insert(.plain("#FFFFEE", from: "示例"))
                 model.history.insert(.plain("这是一段较长的普通文本，用于检查用户复制的内容是否可以在预览中自然换行并且保持可读性。", from: "示例"))
                 model.history.insert(Clip(kind: .files, content: "多文件示例.txt", files: [URL(fileURLWithPath: "/项目笔记.txt"), URL(fileURLWithPath: "/清单.txt")]))
+            }
+            if suffix == "-multi" {
+                model.beginSelection()
+                model.mark(model.visible[0])
+                model.mark(model.visible[2])
+            } else if suffix == "-filter" {
+                model.kind = .text
+                model.query = "普通"
+            } else if suffix == "-editor" {
+                model.startEditing(model.visible[0])
             }
             let root = Shelf(model: model)
                 .frame(width: width, height: 324).padding(10)
@@ -92,6 +104,7 @@ import CryptoKit
             let path = "build/Memora" + suffix + ".png"
             try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
         }
+        model.draft = nil
         model.prefs.persist = true
         for page in 0...3 {
             model.settingsPage = page

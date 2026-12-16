@@ -16,6 +16,10 @@ On first launch, the panel shows built-in samples. Recording starts only when yo
 
 Memora skips some password managers and entries marked confidential or temporary. Passwords and verification codes copied from websites, chats or documents can still be captured. **Click the green dot to pause before copying sensitive information.**
 
+Timed pauses store a local deadline and resume automatically. To stay paused, cancel automatic resumption before the deadline. Silent launch only affects panel visibility.
+
+Drafts are excluded from the history archive. The Copy button sends the edited result to the system clipboard. Saving a PNG creates a separate, unencrypted image at the chosen location. Clearing history leaves that file intact.
+
 ## Region capture
 
 Starting with 0.5.0 build 9, Memora requests screen recording permission and opens the macOS region selector only when you invoke capture. Releasing the mouse copies the image to the system clipboard without creating a desktop file. When recording is paused or the foreground app is excluded, the image stays out of history and OCR. Exclusions rely on the foreground app and cannot mask other windows in a selection. Check the area before releasing the mouse.

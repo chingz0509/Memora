@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.2/Memora-0.5.2-Build12-Universal.zip">Download Memora 0.5.2 for Mac (build 12)</a></strong> · ZIP · 7.0 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.3/Memora-0.5.3-Build13-Universal.zip">Download Memora 0.5.3 for Mac (build 13)</a></strong> · ZIP · 7.1 MB<br>
   macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple<br>
-  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.2">Release notes and checksum</a>
+  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.3">Release notes and checksum</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,13 @@ Unzip the download and drag Memora to Applications. The beta targets Apple silic
 1. Open Memora and click **开启记录** (Start recording). Copy “Saturday exhibition”, wait a second, then copy “3 PM”.
 2. Press <kbd>⇧⌘V</kbd> and search for “exhibition”. Select the first clip, press <kbd>Return</kbd> to copy it, then <kbd>⌘V</kbd> to paste.
 3. Press <kbd>⌘D</kbd> to star a clip. You can also search by source app, file name or content type.
+
+## 0.5.3 build 13 · Everyday actions
+
+- Press ⌘E to edit a copy of text, a link, a color or recognized image text. ⌘Return copies the result and leaves the original intact.
+- Filter by type beside the search field. Command-click individual clips or Shift-click a range, then press ⌘Delete to review and confirm removal.
+- Right-click files to open a single file, reveal files in Finder or copy paths. Copy or save images as PNG and zoom in during preview.
+- Right-click the green dot to pause for 5, 30 or 60 minutes. Enable silent launch in General settings.
 
 ## 0.5.2 build 12 · Clipboard reliability improvements
 

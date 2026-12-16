@@ -4,12 +4,22 @@
 
 ## First launch
 
-Memora 0.5.2 (build 12) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.5.3 (build 13) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+
+## Everyday actions (0.5.3 and later)
+
+**Edit before copying.** Press ⌘E on text, a link, a color or an image with recognized text. Return inserts a line break. ⌘Return copies the edited text without invoking direct paste. The original stays intact. Esc or hiding the panel discards the draft.
+
+**Filter by type.** Use the filter icon in the search field for text, links, images, files or colors. Combine it with keywords and tabs. Number shortcuts use the filtered order. Choose **全部类型** or reopen the panel to reset.
+
+**Multiple selection.** Command-click individual cards, Shift-click a range, or use **… → 多选**. Click or press Space to toggle, use arrows to move and ⌘A to select all current results. Press ⌘Delete to review the count before confirming. Removal applies across all groups, including Favorites and Work, and cannot be undone. Original files are untouched. Esc or **完成** exits selection mode.
+
+**File and image actions.** Right-click to open a single file, reveal files in Finder, or copy paths separated by line breaks. Stored paths remain available after files move. Copy an image as PNG, save a PNG to a chosen location or zoom in with the magnifier in preview.
 
 ### Copy and paste feedback (0.5.2 and later)
 
@@ -60,13 +70,20 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 | ⌘1–9 | Use the corresponding clip in the current results |
 | ⌘D | Star or unstar the selection |
 | ⇧⌘D | Add to or remove from Work |
-| ⌘⌫ | Delete the selected clip |
+| ⌘E / ⌘Return | Edit a copy / copy the edited text |
+| Command-click / Shift-click | Select individual clips / a range |
+| ⌘A | Select all results in selection mode |
+| ⌘⌫ | Delete a single clip or confirm removal in selection mode |
 | ⌘, | Open settings |
 | Esc / ⌘W | Esc closes preview first, then hides the panel. ⌘W hides the panel immediately |
 
 ## Recording and startup
 
-Launch at login and automatic recording are separate options in General. Both are off by default. Click the green dot to pause and **继续记录** to resume. Pausing also turns off automatic recording on the next launch.
+Launch at login and automatic recording are separate options in General. Both are off by default. Click the green dot to pause and **继续记录** to resume. An indefinite pause also turns off automatic recording on the next launch.
+
+Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60 minutes. Recording and screenshot collection stop until the deadline. Click the orange dot to resume early or right-click to stay paused. Timed pauses keep the automatic recording preference. After quitting, the schedule continues on relaunch only when automatic recording is enabled.
+
+Silent launch (**设置 → 通用 → 静默启动**) is off by default. It starts with just the menu bar icon except on first use or when the archive cannot be unlocked. Login and recording preferences are independent.
 
 Quitting clears all clips by default, including favorites. See [privacy and storage](privacy.en.md) to keep clips across sessions.
 

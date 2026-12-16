@@ -123,6 +123,7 @@ struct Tile: View {
     let active: Bool
     let pin: () -> Void
     var shortcut: Int? = nil
+    var selecting = false
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -144,7 +145,14 @@ struct Tile: View {
                     .fixedSize()
             }
             Spacer(minLength: 0)
-            if hovering || item.star {
+            if selecting {
+                if item.star {
+                    Image(systemName: "star.fill").foregroundStyle(.orange)
+                }
+                Image(systemName: active ? "checkmark.circle.fill" : "circle")
+                    .font(.title2).foregroundStyle(active ? Color.accentColor : Color.secondary)
+                    .accessibilityLabel(active ? "已选中" : "未选中")
+            } else if hovering || item.star {
                 Button(action: pin) {
                     Image(systemName: item.star ? "star.fill" : "star")
                         .foregroundStyle(item.star ? Color.orange : .secondary)
