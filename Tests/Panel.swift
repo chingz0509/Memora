@@ -26,6 +26,7 @@ import AppKit
         let oldData = Data(#"{"started":true,"persist":true,"days":7,"limit":100,"resume":false,"paste":false,"shortcut":1,"excluded":{}}"#.utf8)
         let prefs = try! JSONDecoder().decode(Preferences.self, from: oldData)
         precondition(prefs.captureKey.0 == "⌥⌘A" && prefs.persist && prefs.shortcut == 1)
+        precondition(prefs.collectScreenshots != true && prefs.screenshotDirectory == nil)
         precondition(Preferences(captureShortcut: 3).captureKey.2 == 0)
         precondition(Preferences(captureShortcut: 99).captureKey.0 == "⌥⌘A")
         model.clearHistory()

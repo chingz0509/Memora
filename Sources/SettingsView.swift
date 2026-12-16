@@ -36,7 +36,7 @@ struct SettingsView: View {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.0"
     }
     private var buildNumber: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "9"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "10"
     }
     private let sections = ["通用", "历史记录", "隐私", "关于"]
     private let symbols = ["gearshape", "clock.arrow.circlepath", "hand.raised", "info.circle"]
@@ -141,6 +141,36 @@ struct SettingsView: View {
                 Button(model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)
                 Text("会跳过部分密码管理器与标为保密的内容。复制密码、验证码等信息前，建议先暂停。")
                     .font(.callout).foregroundStyle(.secondary)
+            }
+            SettingsGroup("系统截图") {
+                Toggle("自动收录系统截图", isOn: Binding(
+                    get: { model.prefs.collectScreenshots == true },
+                    set: { model.prefs.collectScreenshots = $0; model.refreshSystemShots() }
+                )).disabled(model.demo)
+                Text(model.demo ? "先在面板上开启记录，再选择是否收录系统截图。" :
+                        "只在记录期间收录新保存的系统截图，自动识别文字。保留原文件，不改变剪贴板。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if model.prefs.collectScreenshots == true {
+                    HStack {
+                        let folder = model.screenshotFolder ?? model.systemShotDirectory
+                        Label(folder.path(percentEncoded: false), systemImage: "folder")
+                            .lineLimit(1).truncationMode(.middle).help(folder.path)
+                        Spacer()
+                        Button("选择…", action: model.pickScreenshotDirectory)
+                        if model.prefs.screenshotDirectory != nil {
+                            Button("跟随系统") {
+                                model.prefs.screenshotDirectory = nil
+                                model.refreshSystemShots(restart: true)
+                            }
+                        }
+                    }
+                    if !model.screenshotWarning.isEmpty {
+                        Text(model.screenshotWarning).font(.callout).foregroundStyle(.orange)
+                        Button("重试") { model.refreshSystemShots(restart: true) }
+                    } else if !model.recording {
+                        Text("已暂停，继续记录后生效。").font(.callout).foregroundStyle(.secondary)
+                    }
+                }
             }
             SettingsGroup("不记录这些应用") {
                 ForEach(model.prefs.excluded.keys.sorted(), id: \.self) { id in

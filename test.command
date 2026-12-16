@@ -11,6 +11,8 @@ swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tools/Preview.swift -o build/pre
 build/test-history --private-board
 build/preview
 if [[ "${1:-}" == "--panel" ]]; then
+    swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/SystemShotTests.swift -o build/test-system-shots
+    build/test-system-shots
     swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/Panel.swift -o build/test-panel
     build/test-panel
 fi

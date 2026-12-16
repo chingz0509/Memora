@@ -14,6 +14,8 @@ struct Preferences: Codable {
     var excluded: [String: String] = [:]
     // An absent value in older archives selects the default shortcut.
     var captureShortcut: Int?
+    var collectScreenshots: Bool?
+    var screenshotDirectory: String?
     static let captureKeys: [(String, Int, Int)] = [
         ("⌥⌘A", kVK_ANSI_A, optionKey | cmdKey),
         ("⇧⌘A", kVK_ANSI_A, shiftKey | cmdKey),
@@ -112,6 +114,8 @@ struct Preferences: Codable {
         history = History(limit: prefs.limit)
         index = 0
         query = ""
+        // Drop pending file callbacks along with the cleared history.
+        if systemShots != nil { refreshSystemShots(restart: true) }
     }
     func openSettings() {
         dismiss()

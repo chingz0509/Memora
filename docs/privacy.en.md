@@ -14,6 +14,12 @@ Memora skips some password managers and entries marked confidential or temporary
 
 Starting with 0.5.0 build 9, Memora requests screen recording permission and opens the macOS region selector only when you invoke capture. Releasing the mouse copies the image to the system clipboard without creating a desktop file. When recording is paused or the foreground app is excluded, the image stays out of history and OCR. Exclusions rely on the foreground app and cannot mask other windows in a selection. Check the area before releasing the mouse.
 
+## Automatic collection of Mac screenshots
+
+This option is off by default. While enabled and recording, Memora watches for changes in the screenshot folder and checks new files for the system screenshot marker. Eligible images are copied into history for local text recognition. Memora reads saved files without taking a new screen capture. A manually chosen folder path is stored in local preferences.
+
+App exclusions use the foreground app when the file event arrives. Delayed saves and switching windows can affect that estimate. Pause recording before taking sensitive screenshots and wait for the file to save before resuming. Deleting a clip leaves the original file intact. Deleting the file leaves its history copy in place.
+
 ## Image text
 
 Memora uses Apple Vision on the Mac to recognize text in recorded images. The results are available for search and copying and stay in memory. The archive contains no separate OCR text. Memora processes images again when restoring the encrypted archive. Sensitive text in screenshots can appear in searches.

@@ -25,7 +25,15 @@ After starting recording for the first time, press ⌥⌘A or click the camera o
 
 With recording on, search for **区域截图** or words in the image after recognition finishes. When paused or when the foreground app is excluded, the screenshot goes only to the clipboard. Oversized images and images that cannot fit in history are still available to paste. Change or disable the shortcut in General. The **…** menu also provides access on narrow screens.
 
-### Try a Mac screenshot
+### Automatically collect Mac screenshots (0.5.0 build 10)
+
+1. Start recording and enable **自动收录系统截图** under **设置 → 隐私** (Settings → Privacy). This option is off by default. Allow access to the screenshot folder if prompted.
+2. Press ⇧⌘4 to select a region or ⇧⌘3 for a full screen. Once macOS saves the file, press ⇧⌘V and search for **系统截图** or, after recognition finishes, for words in the picture. The clipboard and original file stay unchanged.
+3. If the folder is incorrect, use **选择…** to pick the actual destination or **跟随系统** to restore automatic detection. These controls do not change the Mac's screenshot settings.
+
+Only newly saved images with the system screenshot marker in the selected folder are eligible. Older files and subfolders are skipped. PNG, TIFF, JPEG and HEIF are supported within the image limits below. JPEG and HEIF are converted to PNG. Pausing recording stops collection. Turning this option off leaves existing history subject to its usual retention rules.
+
+### Copy a Mac screenshot to the clipboard
 
 With recording on, press Control + Shift + Command + 4 and drag over some sample text. [macOS copies the screenshot to the clipboard](https://support.apple.com/en-us/102646). Once recognition finishes, press ⇧⌘V, search for the words, preview the image and choose **复制文字**.
 

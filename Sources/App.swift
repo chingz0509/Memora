@@ -56,6 +56,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @Published var captureKeyAvailable = false
     @Published var needsCapturePermission = false
     let screenshot = RegionCapture()
+    var systemShots: SystemShotMonitor?
+    @Published var screenshotFolder: URL?
+    @Published var screenshotWarning = ""
+    var nextFolderCheck = Date.distantPast
     var monitor: Any?
     var settingsWindow: NSWindow?
     var destination: NSRunningApplication?
@@ -214,6 +218,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         refreshStatus()
         if firstRun && !prefs.persist { note = "退出即清空。需要跨天找回？到设置 → 历史记录开启本机加密保存。" }
         if !recording && prefs.resume { prefs.resume = false }
+        refreshSystemShots()
         if recording {
             lastChange = pasteboard.changeCount
             let t = Timer(timeInterval:0.48,repeats:true) { [weak self] _ in
@@ -226,6 +231,9 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
     func poll() {
         guard recording, !screenshot.active else {return}
+        if prefs.collectScreenshots == true && prefs.screenshotDirectory == nil && Date() >= nextFolderCheck {
+            refreshSystemShots()
+        }
         let pb = pasteboard
         let count = pb.changeCount
         guard count != lastChange else {return}

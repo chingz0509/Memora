@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.0/Memora-0.5.0-Build9-Universal.zip">Download Memora 0.5.0 for Mac (build 9)</a></strong> · ZIP · 6.8 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.0/Memora-0.5.0-Build10-Universal.zip">Download Memora 0.5.0 for Mac (build 10)</a></strong> · ZIP · 6.8 MB<br>
   macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple<br>
   <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.0">Release notes and checksum</a>
 </p>
@@ -49,6 +49,7 @@ Unzip the download and drag Memora to Applications. The beta targets Apple silic
 
 ## New in 0.5.0
 
+- **Collect Mac screenshots**　In Settings → Privacy, enable **自动收录系统截图** to include new screenshots saved with ⇧⌘3 or ⇧⌘4 while recording. Your original files and clipboard stay unchanged. Added in build 10 and off by default.
 - **Region capture**　Press ⌥⌘A and drag to copy a region. Esc cancels. Added in build 9, this feature requires screen recording permission.
 - **On-device OCR**　Find English or Chinese text in screenshots and copy it from the preview.
 - **Space to preview**　View complete text, images and files, then use the arrow keys to move between clips.
