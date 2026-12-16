@@ -27,6 +27,16 @@ import AppKit
         precondition(!Clip.allowed(types:["org.nspasteboard.ConcealedType"],app:"x"))
         precondition(!Clip.allowed(types:["public.plain-text"],app:"com.agilebits.onepassword"))
         precondition(Clip.allowed(types:["public.plain-text"],app:"com.apple.Safari"))
+        var pictures = History()
+        let image = Clip(kind: .picture, content: "mock", image: Data([1]), source: "相机")
+        var result = image
+        result.recognition = .finished("MEMORA 东京旅行")
+        result.star = true
+        pictures.insert(result)
+        pictures.insert(image)
+        precondition(pictures.clips.count == 1 && result.identity == image.identity)
+        precondition(pictures.search("相机 图片 memora 东京", tab: .favorites).count == 1)
+        precondition(pictures.search("东京", tab: .work).isEmpty)
         print("History tests passed")
         if CommandLine.arguments.contains("--private-board") {
             let board = NSPasteboard.withUniqueName()

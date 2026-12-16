@@ -16,6 +16,7 @@ struct Shelf: View {
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
             Divider()
             if let clip = model.selected {
+                Button("预览") { model.togglePreview() }.keyboardShortcut("y")
                 Button(clip.star ? "取消收藏" : "收藏") { model.favorite(clip) }.keyboardShortcut("d")
                 Button(clip.work ? "移出工作" : "加入工作") { model.toggleWork(clip) }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
@@ -40,6 +41,9 @@ struct Shelf: View {
             HStack(spacing: 9) {
                 Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                 TextField("搜索", text: $model.query).textFieldStyle(.plain).focused($focused)
+                    .onAppear { focused = true }
+                    .onChange(of: model.focus) { _ in focused = true }
+                    .simultaneousGesture(TapGesture().onEnded { model.navigating = false })
                 if !model.query.isEmpty {
                     Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).accessibilityLabel("清除搜索")
@@ -48,7 +52,7 @@ struct Shelf: View {
             .font(.system(size: 15)).padding(.horizontal, 13).frame(maxWidth: 236, minHeight: 34)
             .background(.primary.opacity(0.045), in: Capsule())
             .overlay(Capsule().strokeBorder(.primary.opacity(0.065)))
-            .help("搜索内容、来源或类型  ⌘F")
+            .help("搜索内容、图片文字、来源或类型  ⌘F")
             .padding(.trailing, width > 960 ? 24 : 0)
 
             HStack(spacing: 0) {
@@ -72,6 +76,11 @@ struct Shelf: View {
             .fixedSize()
             Spacer(minLength: 0)
             HStack(spacing: 10) {
+                if width >= 900, model.selected != nil {
+                    Button(action: model.togglePreview) {
+                        Label(model.query.isEmpty ? "空格预览" : "⌘Y 预览", systemImage: "eye").font(.callout)
+                    }.buttonStyle(.plain).foregroundStyle(.secondary).help("预览选中卡片  ⌘Y")
+                }
                 Button(action: model.record) {
                     HStack(spacing: 6) {
                         Circle().fill(model.recording ? Color.green : Color.orange).frame(width: 10, height: 10)
@@ -94,7 +103,9 @@ struct Shelf: View {
     }
 
     private var emptyHint: String {
-        if !model.query.isEmpty { return "没有匹配的内容，试试其他关键词" }
+        if !model.query.isEmpty {
+            return model.recognizing ? "正在本机识别图片文字，结果会自动更新" : "没有匹配的内容，试试其他关键词"
+        }
         switch model.tab {
         case .favorites: return "按 ⌘D 或点卡片上的星标来收藏"
         case .work: return "右键点击卡片，选择「加入工作」"
@@ -120,12 +131,17 @@ struct Shelf: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 10) {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, clip in
-                            Tile(item: clip, active: model.index == i, pin: { model.favorite(clip) })
+                            Tile(item: clip, active: model.index == i, pin: { model.favorite(clip) },
+                                 shortcut: i < 9 ? i + 1 : nil)
                                 .contentShape(Rectangle())
                                 .onTapGesture(count: 2) { model.choose(clip) }
-                                .onTapGesture { model.index = i }
+                                .onTapGesture { model.select(i) }
                                 .contextMenu {
+                                    Button("预览") { model.select(i); model.togglePreview() }
                                     Button("复制到剪贴板") { model.choose(clip, copyOnly: true) }.disabled(model.demo)
+                                    if clip.recognizedText != nil {
+                                        Button("复制图片文字") { model.copyRecognizedText(clip) }.disabled(model.demo)
+                                    }
                                     Button(clip.star ? "取消收藏" : "收藏") { model.favorite(clip) }
                                     Button(clip.work ? "移出工作" : "加入工作") { model.toggleWork(clip) }
                                     Divider()
@@ -134,6 +150,7 @@ struct Shelf: View {
                         }
                     }.padding(.horizontal, 15)
                 }
+                .onAppear { if let id = model.selected?.id { reader.scrollTo(id) } }
                 .onChange(of: model.selected?.id) { id in if let id { reader.scrollTo(id) } }
             }
         }
@@ -142,13 +159,17 @@ struct Shelf: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
         GeometryReader { geometry in
-            VStack(spacing: 0) {
-                toolbar(width: geometry.size.width)
-                Divider().padding(.horizontal, 14).opacity(0.55)
-                cards.frame(maxWidth: .infinity, maxHeight: .infinity)
+            if model.previewing, let clip = model.selected {
+                ClipPreview(model: model, clip: clip).id(clip.id)
+            } else {
+                VStack(spacing: 0) {
+                    toolbar(width: geometry.size.width)
+                    Divider().padding(.horizontal, 14).opacity(0.55)
+                    cards.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
             }
         }
-        .frame(height: 324)
+        .frame(height: model.previewing ? nil : 324)
         .background(LinearGradient(colors: [.indigo.opacity(0.10), .white.opacity(0.04), .pink.opacity(0.08)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing), in: shape)
         .background(.regularMaterial, in: shape)
@@ -167,8 +188,7 @@ struct Shelf: View {
                     }
             }
         }
-        .onAppear { focused = true }
-        .onChange(of: model.focus) { _ in focused = true }
+        .onChange(of: model.previewing) { if $0 { focused = false } }
         .alert("清空所有记录、收藏和工作分组？", isPresented: $model.clear) {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearHistory() }

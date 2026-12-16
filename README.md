@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.4.1/Memora-0.4.1-Universal.zip">免费下载 Memora 0.4.1 通用测试版</a></strong> · ZIP · 6.6 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.0/Memora-0.5.0-Universal.zip">免费下载 Memora 0.5.0 通用测试版</a></strong> · ZIP · 6.7 MB<br>
   macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证<br>
-  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.4.1">版本说明与校验值</a>
+  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.0">版本说明与校验值</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,10 @@
 1. 打开 Memora，点「开启记录」。先复制「周六看展」，等一秒，再复制「下午三点」。
 2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
 3. 常用内容按 <kbd>⌘D</kbd> 收藏。还可以按来源应用、文件名或内容类型搜索。
+
+## 0.5.0 新功能
+
+按空格预览整条内容，按 ⌘1–9 使用当前结果的前九张卡片。图片文字也可以搜了。Memora 在 Mac 上识别文字，打开图片预览即可复制识别结果。
 
 ## 由你决定记多久
 

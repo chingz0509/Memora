@@ -32,7 +32,8 @@ import Security
         let clips = [
             Clip(kind: .text, content: marker, source: "Test", time: now),
             Clip(kind: .files, content: "mock.txt", files: [folder.appendingPathComponent("mock.txt")], time: old, work: true),
-            Clip(kind: .picture, content: "mock image", image: Data([0,1,2,3]), time: old, star: true),
+            Clip(kind: .picture, content: "mock image", image: Data([0,1,2,3]), time: old, star: true,
+                 recognition: .finished("private search text")),
             Clip(kind: .link, content: "https://example.org", time: old)
         ]
         try store.save(clips)
@@ -41,6 +42,7 @@ import Security
         let restored = try store.load()
         precondition(restored.map(\.identity) == clips.map(\.identity))
         precondition(restored.map(\.id) == clips.map(\.id))
+        precondition(restored[2].recognition == .pending)
         var history = History()
         for clip in restored.reversed() { history.insert(clip) }
         history.prune(days: 7, now: now)

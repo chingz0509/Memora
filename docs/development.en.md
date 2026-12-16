@@ -5,11 +5,11 @@
 Memora uses SwiftUI and AppKit. The Swift compiler and macOS SDK must support arm64 and x86_64. The build reads the minimum OS from Info.plist and combines both slices before signing. Run these commands from the repository root.
 
 ```sh
-zsh build.command build/v041
+zsh build.command build/v050
 zsh test.command --panel
 ```
 
-The ad hoc signed app is built at `build/v041/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The test panel appears briefly and previews are saved under `build/`.
+The ad hoc signed app is built at `build/v050/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The test panel appears briefly and previews are saved under `build/`.
 
 Optionally run `build/test-archive --test-keychain` to create, read and delete a temporary keychain entry with a random name. Verify login items and cross-app paste manually with the user's consent.
 

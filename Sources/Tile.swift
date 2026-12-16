@@ -20,7 +20,7 @@ private struct ClipTime: View {
     }
 }
 
-private struct Swatch: View {
+struct Swatch: View {
     let hex: String
 
     var body: some View {
@@ -122,6 +122,7 @@ struct Tile: View {
     let item: Clip
     let active: Bool
     let pin: () -> Void
+    var shortcut: Int? = nil
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -135,6 +136,13 @@ struct Tile: View {
             }
             .frame(width: 30, height: 30).help(item.source)
             Text(item.kind.rawValue).font(.system(size: 16, weight: .semibold))
+            if let shortcut {
+                Text("⌘\(shortcut)").font(.system(size: 11, weight: .medium).monospacedDigit())
+                    .foregroundStyle(active ? Color.accentColor : .secondary)
+                    .padding(.horizontal, 4).padding(.vertical, 2)
+                    .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 4))
+                    .fixedSize()
+            }
             Spacer(minLength: 0)
             if hovering || item.star {
                 Button(action: pin) {
@@ -155,6 +163,13 @@ struct Tile: View {
             if let data = item.image, let image = NSImage(data: data) {
                 Color.clear.overlay {
                     Image(nsImage: image).resizable().scaledToFill()
+                }.overlay(alignment: .bottomTrailing) {
+                    if item.recognizedText != nil {
+                        Image(systemName: "text.viewfinder")
+                            .font(.system(size: 15, weight: .medium)).padding(6)
+                            .background(.regularMaterial, in: Circle()).padding(7)
+                            .help("已识别图片文字，按空格查看")
+                    }
                 }.accessibilityLabel(item.content)
             } else {
                 Image(systemName: "photo").font(.largeTitle)
@@ -183,6 +198,6 @@ struct Tile: View {
         .overlay(shape.strokeBorder(active ? Color.blue : Color.primary.opacity(hovering ? 0.23 : 0.09),
                                     lineWidth: active ? 2.5 : 1))
         .onHover { hovering = $0 }
-        .help("\(item.source) · \(item.kind.rawValue)\(item.work ? " · 工作" : "")\n双击使用，右键查看更多操作")
+        .help("\(item.source) · \(item.kind.rawValue)\(item.work ? " · 工作" : "")\n空格预览，双击使用，右键查看更多操作")
     }
 }

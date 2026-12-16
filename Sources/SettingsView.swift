@@ -33,7 +33,7 @@ struct SettingsView: View {
     @NoteState private var loginNote = ""
     @FlagState private var trusted = false
     private var version: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.4.1"
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.0"
     }
     private let sections = ["通用", "历史记录", "隐私", "关于"]
     private let symbols = ["gearshape", "clock.arrow.circlepath", "hand.raised", "info.circle"]
@@ -79,7 +79,7 @@ struct SettingsView: View {
                 if !model.demo && !model.shortcut {
                     Text("快捷键不可用，请更换组合。").foregroundStyle(.orange)
                 }
-                LabeledContent("回车或双击直接粘贴") { Toggle("", isOn: $model.prefs.paste).labelsHidden() }
+                LabeledContent("回车、双击或 ⌘1–9 直接粘贴") { Toggle("", isOn: $model.prefs.paste).labelsHidden() }
                 if model.prefs.paste && !trusted {
                     Text("需要辅助功能权限。未授权时仅复制，请按 ⌘V 粘贴。").foregroundStyle(.secondary)
                     Button("申请辅助功能权限") {
@@ -87,7 +87,7 @@ struct SettingsView: View {
                         trusted = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
                     }
                 } else {
-                    Text(model.prefs.paste ? "将向原应用发送 ⌘V。右键可单独复制。" : "回车或双击复制后，按 ⌘V 粘贴。")
+                    Text(model.prefs.paste ? "将向原应用发送 ⌘V。右键可单独复制。" : "回车、双击或按 ⌘1–9 复制后，按 ⌘V 粘贴。")
                         .font(.callout).foregroundStyle(.secondary)
                 }
             }

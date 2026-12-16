@@ -4,12 +4,24 @@
 
 ## First launch
 
-Memora 0.4.1 is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.5.0 is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
-4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车或双击直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+
+## Preview, numbered shortcuts and image text
+
+Press Space to see full text, a larger image or a file. Use the arrow keys to move between clips. Space or Esc returns to the selected card. While typing a search, Space still separates keywords. Press ⌘Y to preview directly, or select a card with ↑ or ↓ before pressing Space. For a group of files, choose a file to preview. Copying still uses the entire group.
+
+Press ⌘1 through ⌘9 to use one of the first nine results in the current tab and search. Press ⌘V to paste by default. With direct paste enabled and Accessibility access granted, numbered shortcuts attempt to paste into the original app just like Return.
+
+Copy an image containing text. Once local recognition finishes, you can search for words in the image. Press Space and choose **复制文字**, or right-click the card and choose **复制图片文字**. Both actions copy only the text. Return still uses the original image. Check the result against the image for errors. File paths do not trigger recognition.
+
+### Try a Mac screenshot
+
+With recording on, press Control + Shift + Command + 4 and drag over some sample text. [macOS copies the screenshot to the clipboard](https://support.apple.com/en-us/102646). Once recognition finishes, press ⇧⌘V, search for the words, preview the image and choose **复制文字**. This version has no built-in screenshot button.
 
 ## Keyboard shortcuts
 
@@ -17,11 +29,13 @@ Memora 0.4.1 is a universal beta targeting Apple silicon and Intel Macs running 
 | --- | --- |
 | ⇧⌘V | Toggle the panel after starting recording. Three alternate shortcuts are available in General |
 | ⌘F | Focus search. Separate keywords with spaces |
+| Space or ⌘Y | Toggle preview for the selected clip |
+| ⌘1–9 | Use the corresponding clip in the current results |
 | ⌘D | Star or unstar the selection |
 | ⇧⌘D | Add to or remove from Work |
 | ⌘⌫ | Delete the selected clip |
 | ⌘, | Open settings |
-| Esc or ⌘W | Hide the panel |
+| Esc / ⌘W | Esc closes preview first, then hides the panel. ⌘W hides the panel immediately |
 
 ## Recording and startup
 

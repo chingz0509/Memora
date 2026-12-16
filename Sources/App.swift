@@ -15,9 +15,21 @@ private let pressed: EventHandlerUPP = { _, event, _ in
 
 @MainActor final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSWindowDelegate {
     @Published var history = History()
-    @Published var query = "" { didSet { index = 0; note = "" } }
-    @Published var tab: ShelfTab = .history { didSet { index = 0; note = "" } }
+    @Published var query = "" {
+        didSet {
+            // Reattaching the field after preview may write back the same string.
+            guard query != oldValue else { return }
+            index = 0
+            note = ""
+            navigating = false
+        }
+    }
+    @Published var tab: ShelfTab = .history { didSet { index = 0; note = ""; navigating = true } }
     @Published var index = 0
+    @Published private(set) var previewing = false
+    private var shelfFrame = NSRect.zero
+    var navigating = false
+    @Published var recognizing = false
     @Published var demo = true
     @Published var clear = false
     @Published var recording = false
@@ -28,6 +40,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var selected: Clip? {visible.indices.contains(index) ? visible[index] : nil}
     var status: NSStatusItem!
     var panel: Tray!
+    lazy var pasteboard = NSPasteboard.general
     var lastChange = 0
     var timer: Timer?
     var hotKey: EventHotKeyRef?
@@ -82,6 +95,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         backdrop.layer?.cornerCurve = .continuous
         backdrop.layer?.masksToBounds = true
         let host = NSHostingView(rootView: Shelf(model: self))
+        host.sizingOptions = []
         host.frame = backdrop.bounds
         host.autoresizingMask = [.width, .height]
         backdrop.addSubview(host)
@@ -91,9 +105,18 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                      (self.panel.firstResponder as? NSTextView)?.hasMarkedText() != true else {return event}
                 let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
                 if mods.contains(.command) {
+                    if mods.intersection([.command,.shift,.option,.control]) == .command,
+                       let i = Self.shortcutIndex(event.keyCode) {
+                        if !event.isARepeat { self.chooseNumber(i) }
+                        return nil
+                    }
                     switch event.keyCode {
                     case 43: self.openSettings()
-                    case 3: self.focus += 1
+                    case 3:
+                        self.closePreview()
+                        self.navigating = false
+                        self.focus += 1
+                    case UInt16(kVK_ANSI_Y): if !event.isARepeat { self.togglePreview() }
                     case 2:
                         if let item = self.selected {
                             if mods.contains(.shift) { self.toggleWork(item) }
@@ -107,12 +130,19 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                     return nil
                 }
                 switch event.keyCode {
-                case 53: self.dismiss()
+                case 53: self.previewing ? self.closePreview() : self.dismiss()
+                case UInt16(kVK_Space):
+                    guard mods.intersection([.shift,.option,.control]).isEmpty,
+                          self.previewing || self.query.isEmpty || self.navigating else { return event }
+                    if !event.isARepeat { self.togglePreview() }
                 case 36,76: if let item = self.selected { self.choose(item) }
                 case 123,124,125,126:
-                    if !self.query.isEmpty && (event.keyCode == 123 || event.keyCode == 124) {return event}
+                    if !self.previewing && !self.query.isEmpty && (event.keyCode == 123 || event.keyCode == 124) {
+                        self.navigating = false
+                        return event
+                    }
                     let delta = (event.keyCode == 123 || event.keyCode == 126) ? -1 : 1
-                    self.index = max(0,min(self.visible.count - 1,self.index+delta))
+                    self.select(self.index + delta)
                 default: return event
                 }
                 return nil
@@ -163,7 +193,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if firstRun && !prefs.persist { note = "退出即清空。需要跨天找回？到设置 → 历史记录开启本机加密保存。" }
         if !recording && prefs.resume { prefs.resume = false }
         if recording {
-            lastChange = NSPasteboard.general.changeCount
+            lastChange = pasteboard.changeCount
             let t = Timer(timeInterval:0.48,repeats:true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.poll() }
             }
@@ -174,7 +204,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
     func poll() {
         guard recording else {return}
-        let pb = NSPasteboard.general
+        let pb = pasteboard
         let count = pb.changeCount
         guard count != lastChange else {return}
         lastChange = count
@@ -182,10 +212,13 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if let id = app?.bundleIdentifier, prefs.excluded[id] != nil { return }
         guard var clip = Clip.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用"), pb.changeCount == count else {return}
         clip.sourceIcon = app?.icon
+        let previewID = previewing ? selected?.id : nil
         history.insert(clip)
-        index = 0
+        index = previewID.flatMap { id in visible.firstIndex { $0.id == id } } ?? 0
+        if previewing && selected?.id != previewID { closePreview() }
         note = history.clips.first?.id == clip.id ? "" : "空间已满，请移除部分收藏或工作卡片"
         persistHistory()
+        recognizeNextImage()
     }
     func windowDidResignKey(_ n: Notification) {
         // Finish the current focus change before hiding. Menu tracking can
@@ -193,7 +226,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         DispatchQueue.main.async { [weak self] in
             guard let panel = self?.panel, panel.isVisible, !panel.isKeyWindow,
                   panel.attachedSheet == nil else { return }
-            panel.orderOut(nil)
+            self?.dismiss()
         }
     }
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -221,6 +254,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
 
     func show(under point: NSPoint? = nil) {
         guard panel.attachedSheet == nil else { return }
+        closePreview()
         destination = targetApp
         pruneHistory()
         let pointer = point ?? NSEvent.mouseLocation
@@ -239,27 +273,64 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
     func dismiss() {
         panel.orderOut(nil)
+        closePreview()
+    }
+    static func shortcutIndex(_ key: UInt16) -> Int? {
+        [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
+         kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9].firstIndex(of: Int(key))
+    }
+    func chooseNumber(_ i: Int) {
+        let items = visible
+        guard (0..<9).contains(i), items.indices.contains(i) else { return }
+        select(i)
+        choose(items[i])
+    }
+    func select(_ i: Int) {
+        navigating = true
+        index = max(0, min(visible.count - 1, i))
+    }
+    func togglePreview() {
+        if previewing { closePreview(); return }
+        guard selected != nil, let screen = panel.screen else { return }
+        shelfFrame = panel.frame
+        var frame = shelfFrame
+        frame.size.height = min(620, screen.visibleFrame.height - 32)
+        if shelfFrame.midY > screen.visibleFrame.midY {
+            frame.origin.y = shelfFrame.maxY - frame.height
+        }
+        previewing = true
+        panel.setFrame(frame, display: true)
+    }
+    func closePreview() {
+        guard previewing else { return }
+        previewing = false
+        navigating = true
+        panel.setFrame(shelfFrame, display: panel.isVisible)
+        focus += 1
     }
     func choose(_ clip: Clip, copyOnly: Bool = false) {
         if demo { note = "示例不会写入剪贴板。点「开启记录」开始使用。"; return }
-        guard clip.write(.general) else {note = "复制失败，请检查原文件是否还在"; return}
-        lastChange = NSPasteboard.general.changeCount
+        guard clip.write(pasteboard) else {note = "复制失败，请检查原文件是否还在"; return}
+        lastChange = pasteboard.changeCount
         dismiss()
         if !copyOnly && prefs.paste { pasteIfSafe(to: destination, change: lastChange) }
     }
     func delete(_ item:Clip) {
+        closePreview()
         history.remove(item.id)
         pruneHistory()
         persistHistory()
         index = max(0,min(index,visible.count-1))
     }
     func toggleWork(_ item: Clip) {
+        if tab == .work { closePreview() }
         history.toggleWork(item.id)
         pruneHistory()
         persistHistory()
         index = min(index, max(0, visible.count - 1))
     }
     func favorite(_ item:Clip) {
+        if tab == .favorites { closePreview() }
         history.toggle(item.id)
         pruneHistory()
         persistHistory()

@@ -54,6 +54,7 @@ struct Preferences: Codable {
                 for clip in clips.reversed() { history.insert(clip) }
                 history.prune(days: prefs.days)
                 if history.clips.count != clips.count { persistHistory() }
+                recognizeNextImage()
             } catch {
                 locked = true
                 storageMessage = "未能解锁历史，原文件已保留。请检查钥匙串后重启。"
@@ -72,6 +73,7 @@ struct Preferences: Codable {
         history.limit = prefs.limit
         history.prune(days: prefs.persist ? prefs.days : 0)
         if count != history.clips.count {
+            closePreview()
             index = min(index, max(0, visible.count - 1))
             persistHistory()
         }
@@ -94,6 +96,7 @@ struct Preferences: Codable {
             locked = false
             storageMessage = ""
         }
+        closePreview()
         history = History(limit: prefs.limit)
         index = 0
         query = ""
@@ -136,7 +139,7 @@ struct Preferences: Codable {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             guard let self, !self.panel.isVisible, !target.isTerminated,
                   self.targetApp?.processIdentifier == target.processIdentifier,
-                  NSPasteboard.general.changeCount == change, AXIsProcessTrusted(),
+                  self.pasteboard.changeCount == change, AXIsProcessTrusted(),
                   let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
                   let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else { return }
             down.flags = .maskCommand

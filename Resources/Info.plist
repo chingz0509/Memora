@@ -6,8 +6,8 @@
 <key>CFBundleExecutable</key><string>Memora</string>
 <key>CFBundleName</key><string>Memora</string>
 <key>CFBundleIconFile</key><string>Memora</string>
-<key>CFBundleShortVersionString</key><string>0.4.1</string>
-<key>CFBundleVersion</key><string>7</string>
+<key>CFBundleShortVersionString</key><string>0.5.0</string>
+<key>CFBundleVersion</key><string>8</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>13.0</string>

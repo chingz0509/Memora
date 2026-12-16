@@ -19,7 +19,7 @@ enum ShelfTab: String, CaseIterable {
 }
 
 struct Clip: Identifiable, Codable {
-    // Transient UI images never belong to the archive.
+    // Derived text and transient UI images never belong to the archive.
     enum CodingKeys: String, CodingKey {
         case id, kind, content, image, files, source, time, star, work, title
     }
@@ -35,6 +35,14 @@ struct Clip: Identifiable, Codable {
     var sourceIcon: NSImage?
     var linkPreview: NSImage?
     var title: String?
+    enum Recognition: Equatable {
+        case pending, finished(String), failed
+    }
+    var recognition: Recognition = .pending
+    var recognizedText: String? {
+        guard case let .finished(text) = recognition, !text.isEmpty else { return nil }
+        return text
+    }
     var size: Int { (image?.count ?? 0) + content.utf8.count }
     var identity: Data {
         var hash = SHA256()
@@ -122,6 +130,7 @@ struct History {
         if let old = clips.first(where: { keys[$0.id] == key }) {
             fresh.star = old.star
             fresh.work = old.work
+            if case .finished = old.recognition { fresh.recognition = old.recognition }
             remove(old.id)
         }
         clips.insert(fresh, at: 0)
@@ -144,7 +153,7 @@ struct History {
             if tab == .favorites && !item.star { return false }
             if tab == .work && !item.work { return false }
             return terms.allSatisfy { term in
-                [item.content, item.source, item.kind.rawValue, item.title ?? ""].contains { $0.localizedCaseInsensitiveContains(String(term)) }
+                [item.content, item.source, item.kind.rawValue, item.title ?? "", item.recognizedText ?? ""].contains { $0.localizedCaseInsensitiveContains(String(term)) }
             }
         }
     }

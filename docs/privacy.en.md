@@ -10,6 +10,10 @@ On first launch, the panel shows built-in samples. Recording starts only when yo
 
 Memora skips some password managers and entries marked confidential or temporary. Passwords and verification codes copied from websites, chats or documents can still be captured. **Click the green dot to pause before copying sensitive information.**
 
+## Image text
+
+Memora uses Apple Vision on the Mac to recognize text in recorded images. The results are available for search and copying and stay in memory. The archive contains no separate OCR text. Memora processes images again when restoring the encrypted archive. Sensitive text in screenshots can appear in searches.
+
 ## Retention
 
 | Mode | Regular history | Favorites and Work |

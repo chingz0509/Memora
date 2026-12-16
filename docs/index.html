@@ -62,14 +62,14 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px}
 </header>
 <main>
 <section class="hero">
-<p class="version">Memora for Mac　·　0.4.1 通用测试版</p>
+<p class="version">Memora for Mac　·　0.5.0 通用测试版</p>
 <h1>让复制<span>拥有记忆。</span></h1>
 <p class="sub">按 <kbd>⇧⌘V</kbd>，找回之前复制的文字、图片和链接。</p>
-<a class="button" href="https://github.com/chingz0509/Memora/releases/download/v0.4.1/Memora-0.4.1-Universal.zip"><span><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>免费下载 Mac 通用版</span> <small>ZIP · 6.6 MB</small></a>
+<a class="button" href="https://github.com/chingz0509/Memora/releases/download/v0.5.0/Memora-0.5.0-Universal.zip"><span><svg width="21" height="21" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>免费下载 Mac 通用版</span> <small>ZIP · 6.7 MB</small></a>
 <p class="require">macOS 13.0 及以上 · M 系列和 Intel Mac 共用一个包</p>
 <p class="notice">macOS 13 与 Intel 真机兼容性待验证。<strong>未经 Apple 公证</strong>，首次打开可能被拦截。<a href="#security">查看说明</a></p>
 <picture class="preview"><source media="(prefers-color-scheme:dark)" srcset="assets/history-dark.png"><img src="assets/history.png" alt="内置示例展示照片、旅行清单、链接、颜色与文件" width="2600" height="860"></picture>
-<p class="demo"><a href="assets/demo.gif">看 8 秒演示</a>　·　<a href="https://github.com/chingz0509/Memora/releases/tag/v0.4.1">版本说明与校验值</a></p>
+<p class="demo"><a href="assets/demo.gif">看 8 秒演示</a>　·　<a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.0">版本说明与校验值</a></p>
 </section>
 <section class="guide" id="install">
 <h2>第一次用，试着找回上一句</h2>
@@ -78,12 +78,13 @@ footer{border-top:1px solid var(--line);padding:28px 0 40px}
 <li><strong>点击「开启记录」</strong><p>刚打开时看到的是示例。开启记录后，在备忘录里复制「周六看展」，等一秒，再复制「下午三点」。</p></li>
 <li><strong>按 <kbd>⇧⌘V</kbd>，搜索「看展」</strong><p>选中第一句，按回车复制，回到备忘录按 <kbd>⌘V</kbd> 粘贴。也可以点菜单栏的 M 图标打开历史。</p></li>
 </ol>
-<details><summary>macOS 13 和 Intel Mac 要下哪个版本？</summary><p>点击上方的通用版即可。0.4.1 包含 Apple 芯片和 Intel 两种架构，均以 macOS 13.0 为最低目标，已在较新系统的 Apple 芯片 Mac 上测试。macOS 13 与 Intel 真机仍待验证。若需反馈，只写系统版本和芯片类型即可，无需提供序列号。</p><p>升级前请先保留需要的内容并退出旧版。<a href="https://github.com/chingz0509/Memora/releases/tag/v0.4.0">旧版 0.4.0</a> 仅适用于 Apple 芯片 Mac 与 macOS 14 及以上。</p></details>
+<details><summary>0.5.0 可以搜索截图里的文字吗？</summary><p>可以。开启记录后，用 Mac 的 <kbd>⌃⇧⌘4</kbd> 框选一段示例文字，将截图复制到剪贴板。等待本机识别完成，按 <kbd>⇧⌘V</kbd> 搜索图中的字，再按 <kbd>⌘Y</kbd> 预览并复制文字。</p><p>浏览历史时也可以按空格预览，用 <kbd>⌘1–9</kbd> 快速选用前九条结果。默认只复制，在设置中开启直接粘贴并授权后可尝试粘贴到原应用。</p></details>
+<details><summary>macOS 13 和 Intel Mac 要下哪个版本？</summary><p>点击上方的通用版即可。0.5.0 包含 Apple 芯片和 Intel 两种架构，均以 macOS 13.0 为最低目标，已在较新系统的 Apple 芯片 Mac 上测试。macOS 13 与 Intel 真机仍待验证。若需反馈，只写系统版本和芯片类型即可，无需提供序列号。</p><p>升级前请先保留需要的内容并退出旧版。<a href="https://github.com/chingz0509/Memora/releases/tag/v0.4.0">旧版 0.4.0</a> 仅适用于 Apple 芯片 Mac 与 macOS 14 及以上。</p></details>
 <details id="security" open><summary>为什么 Mac 提示无法验证开发者？</summary><p>这个测试版使用本地临时签名，尚未通过 Apple 公证。macOS 无法验证开发者身份或确认软件安全。请先阅读 <a href="https://support.apple.com/zh-cn/102445">Apple 官方安全说明</a>。如果不确定文件来源或完整性，或系统提示文件损坏、存在恶意软件，请停止安装。无需关闭系统安全保护。</p></details>
 <details><summary>剪贴板内容会保存多久？</summary><p>默认退出即清空，收藏也一样。开启本机加密保存后，本次已有和后续记录都会保存，普通记录默认保留 7 天，可能因容量限制提前清理。收藏和工作分组不过期。</p><p>Memora 不上传剪贴板内容，不收集使用统计。部分敏感内容仍可能被记录，复制密码和验证码前请点绿点暂停。直接粘贴是可选功能，手动粘贴无需辅助功能授权。</p></details>
 <details><summary>试用中遇到问题，怎么反馈？</summary><p>欢迎在 <a href="https://github.com/chingz0509/Memora/issues/new">GitHub 提交反馈</a>。只需写明 macOS 版本、操作步骤和结果。反馈公开可见，切勿提供真实剪贴板内容或含个人信息的截图。</p></details>
 </section>
 </main>
-<footer><span>Memora 0.4.1 · 免费使用 · 源码公开</span><a href="https://github.com/chingz0509/Memora">GitHub 源码 ↗</a></footer>
+<footer><span>Memora 0.5.0 · 免费使用 · 源码公开</span><a href="https://github.com/chingz0509/Memora">GitHub 源码 ↗</a></footer>
 </body>
 </html>
