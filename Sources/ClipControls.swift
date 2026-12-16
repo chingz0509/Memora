@@ -7,6 +7,10 @@ struct ClipMenu: View {
     var body: some View {
         if model.selecting {
             Button(model.markedIDs.contains(clip.id) ? "取消选中" : "选中") { model.mark(clip) }
+            if !model.demo {
+                MembershipMenu(model: model, ids: model.markedIDs)
+                MergeMenu(model: model)
+            }
             Button("删除选中的记录…", role: .destructive, action: model.requestDeletion)
                 .disabled(model.markedIDs.isEmpty)
         } else {
@@ -18,6 +22,14 @@ struct ClipMenu: View {
             }
             Button("复制到剪贴板") { model.choose(clip, copyOnly: true) }.disabled(model.demo)
             if !model.demo {
+                if clip.hasFormatting {
+                    Button(model.prefs.paste ? "按原格式粘贴  ⌥↩" : "按原格式复制  ⌥↩") {
+                        model.choose(clip, plainOnly: false)
+                    }
+                    Button(model.prefs.paste ? "粘贴纯文本  ⇧↩" : "复制纯文本  ⇧↩") {
+                        model.choose(clip, plainOnly: true)
+                    }
+                }
                 if clip.editableText != nil {
                     Button(clip.kind == .picture ? "编辑图片文字后复制…" : "编辑后复制…") { model.startEditing(clip) }
                 }
@@ -41,6 +53,7 @@ struct ClipMenu: View {
             Divider()
             Button(clip.star ? "取消收藏" : "收藏") { model.favorite(clip) }
             Button(clip.work ? "移出工作" : "加入工作") { model.toggleWork(clip) }
+            if !model.demo { MembershipMenu(model: model, ids: [clip.id]) }
             Divider()
             Button("多选…") { model.beginSelection(); model.mark(clip) }
             Button("删除", role: .destructive) { model.delete(clip) }
@@ -51,13 +64,25 @@ struct ClipMenu: View {
 struct SelectionBar: View {
     @ObservedObject var model: Controller
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             Text("已选 \(model.markedIDs.count) / \(model.visible.count)").font(.headline).monospacedDigit()
             Button(model.markedIDs.count == model.visible.count ? "取消全选" : "全选") {
-                if model.markedIDs.count == model.visible.count { model.markedIDs = [] }
+                if model.markedIDs.count == model.visible.count { model.markedIDs = []; model.selectionOrder = [] }
                 else { model.markAll() }
             }.buttonStyle(.link)
             Spacer(minLength: 0)
+            if !model.demo {
+                ViewThatFits(in: .horizontal) {
+                    HStack {
+                        MembershipMenu(model: model, ids: model.markedIDs)
+                        MergeMenu(model: model)
+                    }.fixedSize()
+                    Menu("操作") {
+                        MembershipMenu(model: model, ids: model.markedIDs)
+                        MergeMenu(model: model)
+                    }.fixedSize()
+                }
+            }
             Button(role: .destructive, action: model.requestDeletion) {
                 Label("删除…", systemImage: "trash")
             }.disabled(model.markedIDs.isEmpty).help("删除选中的记录  ⌘⌫")
@@ -74,7 +99,7 @@ struct ClipEditor: View {
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                Text("编辑后复制").font(.headline)
+                Text(model.selecting ? "合并后编辑" : "编辑后复制").font(.headline)
                 Spacer()
                 Button("取消") { model.draft = nil; model.focus += 1 }.help("取消编辑  Esc")
                 Button("复制  ⌘↩", action: model.copyDraft)

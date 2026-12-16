@@ -31,7 +31,7 @@ struct Shelf: View {
                 Button(clip.work ? "移出工作" : "加入工作") { model.toggleWork(clip) }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
             }
-            Button("清空全部记录…") { model.clear = true }.disabled(model.history.clips.isEmpty)
+            Button("清空全部记录…") { model.clear = true }.disabled(model.history.clips.isEmpty && model.groups.isEmpty)
             Divider()
             Text(model.retentionHint)
             Text(model.shortcut || model.demo ? model.prefs.hotkey.0 + (model.prefs.paste ? " 唤出　↩ 尝试粘贴" : " 唤出　↩ 复制　⌘V 粘贴") : "快捷键不可用，请点菜单栏图标")
@@ -84,25 +84,7 @@ struct Shelf: View {
             .help("搜索内容、图片文字、来源或类型  ⌘F")
             .padding(.trailing, width > 960 ? 24 : 0)
 
-            HStack(spacing: 0) {
-                ForEach(ShelfTab.allCases, id: \.self) { tab in
-                    let selected = tab == model.tab
-                    Button { model.tab = tab } label: {
-                        Text(tab.rawValue).font(.system(size: mini ? 13 : 15, weight: selected ? .semibold : .regular))
-                            .frame(width: mini ? 44 : compact ? 60 : 92, height: 30)
-                            .background {
-                                if selected {
-                                    RoundedRectangle(cornerRadius: 9)
-                                        .fill(scheme == .dark ? Color(white: 0.32) : .white)
-                                        .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
-                                }
-                            }.contentShape(Rectangle())
-                    }.buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
-            .padding(2).background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 11))
-            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(.primary.opacity(0.06)))
-            .fixedSize()
+            GroupTabs(model: model, compact: compact, mini: mini)
             Spacer(minLength: 0)
             HStack(spacing: 10) {
                 if width >= 1070, model.selected != nil {
@@ -158,6 +140,7 @@ struct Shelf: View {
         }
         switch model.tab {
         case .favorites: return "按 ⌘D 或点卡片上的星标来收藏"
+        case .group: return "右键卡片或多选后，选择「分组」加入这里"
         case .work: return "右键点击卡片，选择「加入工作」"
         case .history:
             if model.demo { return "点「开启记录」开始使用 Memora" }
@@ -168,6 +151,8 @@ struct Shelf: View {
 
     @ViewBuilder private var cards: some View {
         let items = model.visible
+        let order = model.selecting && !model.demo ? model.orderedIDs(in: items) : []
+        let numbers = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0 + 1) })
         if items.isEmpty {
             VStack(spacing: 12) {
                 Image(systemName: model.query.isEmpty ? "square.on.square.dashed" : "magnifyingglass")
@@ -186,7 +171,7 @@ struct Shelf: View {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, clip in
                             Tile(item: clip, active: model.selecting ? model.markedIDs.contains(clip.id) : model.index == i,
                                  pin: { model.favorite(clip) }, shortcut: !model.selecting && i < 9 ? i + 1 : nil,
-                                 selecting: model.selecting)
+                                 selecting: model.selecting, mergeNumber: numbers[clip.id])
                                 .overlay {
                                     if model.selecting && model.index == i {
                                         RoundedRectangle(cornerRadius: 14).strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [4]))
@@ -263,11 +248,17 @@ struct Shelf: View {
         }
         .onChange(of: model.previewing) { if $0 { focused = false } }
         .alert(item: $model.deletion) { request in
-            let protected = request.protectedCount > 0 ? "其中 \(request.protectedCount) 条在收藏或工作分组中。" : ""
+            let protected = request.protectedCount > 0 ? "其中 \(request.protectedCount) 条已收藏或加入分组。" : ""
             return Alert(title: Text("删除选中的 \(request.ids.count) 条记录？"),
                          message: Text(protected + "记录将从所有分组中移除，无法撤销。原文件不受影响。"),
                          primaryButton: .destructive(Text("删除")) { model.confirmDeletion(request) },
                          secondaryButton: .cancel(Text("取消")))
+        }
+        .sheet(isPresented: $model.newGroupPrompt, onDismiss: {
+            model.pendingGroupMembers = []
+            model.groupName = ""
+        }) {
+            NewGroupSheet(model: model)
         }
         .alert("允许 Memora 截取屏幕区域", isPresented: $model.needsCapturePermission) {
             Button("取消", role: .cancel) {}
@@ -279,7 +270,7 @@ struct Shelf: View {
         } message: {
             Text("请在「隐私与安全性」的屏幕录制权限中允许 Memora，然后重新尝试截图。Memora 仅在你主动框选时截图。")
         }
-        .alert("清空所有记录、收藏和工作分组？", isPresented: $model.clear) {
+        .alert("清空所有记录、收藏和自定义分组？", isPresented: $model.clear) {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearHistory() }
         }

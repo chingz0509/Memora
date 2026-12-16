@@ -23,6 +23,13 @@ private let pressed: EventHandlerUPP = { _, event, _ in
 
 @MainActor final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSWindowDelegate {
     @Published var history = History()
+    @Published var groups: [ClipGroup] = []
+    @Published var newGroupPrompt = false
+    @Published var groupName = ""
+    var pendingGroupMembers: Set<UUID> = []
+    @Published var mergeSeparator: MergeSeparator = .line
+    @Published var mergeOrder: MergeOrder = .selection
+    @Published var selectionOrder: [UUID] = []
     @Published var query = "" {
         didSet {
             // Reattaching the field after preview may write back the same string.
@@ -143,6 +150,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                     if mods.contains(.command) {
                         switch event.keyCode {
                         case 0: self.markAll()
+                        case 8: if !event.isARepeat { self.mergeCopy() }
                         case 51: if !event.isARepeat { self.requestDeletion() }
                         case 13: self.dismiss()
                         case 12: NSApp.terminate(nil)
@@ -194,7 +202,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                     guard mods.intersection([.shift,.option,.control]).isEmpty,
                           self.previewing || self.query.isEmpty || self.navigating else { return event }
                     if !event.isARepeat { self.togglePreview() }
-                case 36,76: if let item = self.selected { self.choose(item) }
+                case 36,76:
+                    if let item = self.selected {
+                        self.choose(item, plainOnly: mods.contains(.shift) ? true : mods.contains(.option) ? false : nil)
+                    }
                 case 123,124,125,126:
                     if !self.previewing && !self.query.isEmpty && (event.keyCode == 123 || event.keyCode == 124) {
                         self.navigating = false
@@ -220,7 +231,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         screenshot.cancel()
-        guard !demo, prefs.persist, !writer.flush() || (locked && !history.clips.isEmpty) else { return .terminateNow }
+        guard !demo, prefs.storage != .session, !writer.flush() || (locked && !history.clips.isEmpty) else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "部分记录未能保存"
         alert.informativeText = "退出可能丢失更改。请检查钥匙串和磁盘空间。"
@@ -266,7 +277,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if demo {
             demo = false
             prefs.started = true
-            history = History(limit: prefs.limit)
+            history = prefs.emptyHistory
             kind = nil
             query = ""
             tab = .history
@@ -277,7 +288,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         recording = enabled
         note = ""
         refreshStatus()
-        if firstRun && !prefs.persist { note = "退出即清空。需要跨天找回？到设置 → 历史记录开启本机加密保存。" }
+        if firstRun && prefs.storage == .session { note = "退出即清空。可在设置 → 历史记录中加密保存收藏或全部内容。" }
         if !recording && prefs.resume && prefs.pauseUntil == nil { prefs.resume = false }
         refreshSystemShots()
         if recording {
@@ -339,7 +350,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         guard !locked else { return false }
         let previous = (previewing || !query.isEmpty || (navigating && panel?.isVisible == true)) ? selected : nil
         guard history.insert(clip) else {
-            capacityWarning = "空间不足，上一条未收录。请检查条数上限、收藏和工作分组。"
+            capacityWarning = "空间不足，上一条未收录。请检查容量上限、收藏和分组。"
             return false
         }
         capacityWarning = ""
@@ -350,7 +361,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             index = 0
             if previewing && selected?.identity != previous?.identity { closePreview() }
         }
-        persistHistory()
+        if prefs.storage != .favorites || history.clips.first?.star == true { persistHistory() }
         recognizeNextImage()
         return true
     }
@@ -448,11 +459,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         panel.setFrame(shelfFrame, display: panel.isVisible)
         focus += 1
     }
-    func choose(_ clip: Clip, copyOnly: Bool = false) {
+    func choose(_ clip: Clip, copyOnly: Bool = false, plainOnly: Bool? = nil) {
         if demo { note = "示例不会写入剪贴板。点「开启记录」开始使用。"; return }
         // Save any pending external copy before replacing the pasteboard.
         poll()
-        guard clip.write(pasteboard) else {
+        guard clip.write(pasteboard, plainOnly: plainOnly ?? prefs.plainByDefault ?? false) else {
             note = clip.files.isEmpty ? "复制失败，请重试" : "复制失败，请检查原文件是否还在"
             return
         }
@@ -483,6 +494,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return
         }
         if tab == (work ? .work : .favorites) { closePreview() }
+        if !work && prefs.storage == .favorites && item.star {
+            note = "已取消收藏，此条仅保留到退出"
+        } else if !work && !item.star && prefs.storage == .session && !demo {
+            note = "已收藏，仅本次有效。可在历史记录设置中单独保存收藏。"
+        }
         if let updated = history.clips.first(where: { $0.id == item.id }), !updated.protected {
             capacityWarning = ""
             if prefs.persist { note = "已移回普通记录，保留期从现在起算（\(prefs.days) 天）" }

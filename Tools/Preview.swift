@@ -65,7 +65,8 @@ import CryptoKit
         precondition(model.visible[2].linkPreview != nil)
         for (width, dark, suffix) in [(1190.0, false, ""), (1190, true, "-dark"), (640, false, "-compact"),
                                       (420, false, "-mini"), (1190, false, "-offline"), (960, false, "-multi"),
-                                      (420, false, "-filter"), (640, true, "-editor")] {
+                                      (420, false, "-multimini"), (420, false, "-filter"), (640, true, "-editor"),
+                                      (960, false, "-groups")] {
             if suffix == "-offline" {
                 model.demo = false
                 model.recording = true
@@ -78,14 +79,24 @@ import CryptoKit
                 model.history.insert(Clip(kind: .files, content: "多文件示例.txt", files: [URL(fileURLWithPath: "/项目笔记.txt"), URL(fileURLWithPath: "/清单.txt")]))
             }
             if suffix == "-multi" {
+                model.createGroup("设计参考", members: [model.visible[1].id, model.visible[2].id])
+                model.createGroup("周报")
                 model.beginSelection()
                 model.mark(model.visible[0])
                 model.mark(model.visible[2])
+                model.note = ""
+            } else if suffix == "-multimini" {
+                model.select(0)
             } else if suffix == "-filter" {
                 model.kind = .text
                 model.query = "普通"
             } else if suffix == "-editor" {
                 model.startEditing(model.visible[0])
+            } else if suffix == "-groups" {
+                model.draft = nil
+                model.kind = nil
+                model.query = ""
+                model.tab = .group(model.groups[0].id)
             }
             let root = Shelf(model: model)
                 .frame(width: width, height: 324).padding(10)
@@ -106,7 +117,7 @@ import CryptoKit
         }
         model.draft = nil
         model.prefs.persist = true
-        for page in 0...3 {
+        for page in 0...4 {
             model.settingsPage = page
             let host = NSHostingView(rootView: SettingsView(model: model))
             host.frame = NSRect(x: 0, y: 0, width: 620, height: 470)

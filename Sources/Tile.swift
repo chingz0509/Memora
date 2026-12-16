@@ -124,6 +124,7 @@ struct Tile: View {
     let pin: () -> Void
     var shortcut: Int? = nil
     var selecting = false
+    var mergeNumber: Int?
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -136,7 +137,8 @@ struct Tile: View {
                 }
             }
             .frame(width: 30, height: 30).help(item.source)
-            Text(item.kind.rawValue).font(.system(size: 16, weight: .semibold))
+            Text(item.hasFormatting && item.kind == .text ? "富文本" : item.kind.rawValue)
+                .font(.system(size: 16, weight: .semibold)).lineLimit(1)
             if let shortcut {
                 Text("⌘\(shortcut)").font(.system(size: 11, weight: .medium).monospacedDigit())
                     .foregroundStyle(active ? Color.accentColor : .secondary)
@@ -149,9 +151,15 @@ struct Tile: View {
                 if item.star {
                     Image(systemName: "star.fill").foregroundStyle(.orange)
                 }
-                Image(systemName: active ? "checkmark.circle.fill" : "circle")
-                    .font(.title2).foregroundStyle(active ? Color.accentColor : Color.secondary)
-                    .accessibilityLabel(active ? "已选中" : "未选中")
+                if let number = mergeNumber {
+                    Text("\(number)").font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(.white).padding(.horizontal, 4).frame(minWidth: 20, minHeight: 20)
+                        .background(Color.accentColor, in: Capsule()).accessibilityLabel("合并顺序 \(number)")
+                } else {
+                    Image(systemName: active ? "checkmark.circle.fill" : "circle")
+                        .font(.title2).foregroundStyle(active ? Color.accentColor : Color.secondary)
+                        .accessibilityLabel(active ? "已选中" : "未选中")
+                }
             } else if hovering || item.star {
                 Button(action: pin) {
                     Image(systemName: item.star ? "star.fill" : "star")

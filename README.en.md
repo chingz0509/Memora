@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.3/Memora-0.5.3-Build13-Universal.zip">Download Memora 0.5.3 for Mac (build 13)</a></strong> · ZIP · 7.1 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.0/Memora-0.6.0-Build14-Universal.zip">Download Memora 0.6.0 for Mac (build 14)</a></strong> · ZIP · 7.4 MB<br>
   macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple<br>
-  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.3">Release notes and checksum</a>
+  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.0">Release notes and checksum</a>
 </p>
 
 <p align="center">
@@ -47,6 +47,14 @@ Unzip the download and drag Memora to Applications. The beta targets Apple silic
 2. Press <kbd>⇧⌘V</kbd> and search for “exhibition”. Select the first clip, press <kbd>Return</kbd> to copy it, then <kbd>⌘V</kbd> to paste.
 3. Press <kbd>⌘D</kbd> to star a clip. You can also search by source app, file name or content type.
 
+## 0.6.0 build 14 · Organize and reuse clips
+
+- Create groups from the Work menu. Assign one or more clips to multiple groups.
+- Open Settings → History to encrypt favorites independently, check storage usage and clear regular clips by age or image type.
+- Use ⇧Return for plain text or ⌥Return for original formatting. Select multiple clips and press ⌘C to combine them. You can change the order and separator or edit the result before copying.
+
+[Read the 0.6.0 guide](docs/guide.en.md)
+
 ## 0.5.3 build 13 · Everyday actions
 
 - Press ⌘E to edit a copy of text, a link, a color or recognized image text. ⌘Return copies the result and leaves the original intact.
@@ -75,7 +83,7 @@ Go to Settings → About → Check for Updates or use the panel’s **… → �
 
 ## Choose what stays
 
-By default, quitting clears every clip, including favorites. Opt in to encrypted local storage to keep regular clips for seven days by default. Favorites and Work clips then stay until you remove them. Memora does not upload clips or collect usage analytics. Click the green dot to pause before copying sensitive information.
+By default, quitting clears every clip, including favorites. Opt in to encrypted local storage to keep regular clips for seven days by default. Favorites and grouped clips then stay until you remove them. In 0.6.0, you can also save favorites only. Unstarred clips then disappear on quit. Memora does not upload clips or collect usage analytics. Click the green dot to pause before copying sensitive information.
 
 Maintained by [@chingz0509](https://github.com/chingz0509). Please use sample data when reporting issues.
 

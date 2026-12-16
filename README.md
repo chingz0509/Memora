@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.3/Memora-0.5.3-Build13-Universal.zip">免费下载 Memora 0.5.3 通用测试版（构建 13）</a></strong> · ZIP · 7.1 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.0/Memora-0.6.0-Build14-Universal.zip">免费下载 Memora 0.6.0 通用测试版（构建 14）</a></strong> · ZIP · 7.4 MB<br>
   macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证<br>
-  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.3">版本说明与校验值</a>
+  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.0">版本说明与校验值</a>
 </p>
 
 <p align="center">
@@ -47,6 +47,14 @@
 2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
 3. 常用内容按 <kbd>⌘D</kbd> 收藏。还可以按来源应用、文件名或内容类型搜索。
 
+## 0.6.0 构建 14 · 整理与复用
+
+- 从「工作」菜单新建分组，右键或多选后归类。一条记录可以加入多个分组。
+- 「设置 → 历史记录」可单独加密保存收藏，查看容量占用，按时间或图片类型清理普通记录。
+- ⇧ 回车使用纯文本，⌥ 回车使用原格式。多选后按 ⌘C 合并复制，也可以先选择顺序、分隔符或编辑结果。
+
+[查看 0.6.0 操作说明](docs/guide.md)
+
 ## 0.5.3 构建 13 · 日常操作
 
 - 按 ⌘E 编辑文字、链接、色值或已识别的图片文字，⌘ 回车复制修改后的内容，原记录保留。
@@ -75,7 +83,7 @@
 
 ## 由你决定记多久
 
-默认退出即清空，包括收藏。开启本机加密保存后，普通记录默认保留 7 天，收藏和工作分组不过期。Memora 不上传剪贴板内容，不收集使用统计。复制敏感信息前，请点绿点暂停记录。
+默认退出即清空，包括收藏。加密保存全部时，普通记录默认保留 7 天，收藏和分组中的记录不过期。0.6.0 可仅保存收藏，未加星的记录退出即清空。Memora 不上传剪贴板内容，不收集使用统计。复制敏感信息前，请点绿点暂停记录。
 
 由 [@chingz0509](https://github.com/chingz0509) 维护。反馈时请用示例内容复现问题，避免分享私人数据。
 

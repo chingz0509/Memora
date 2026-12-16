@@ -34,6 +34,7 @@ extension Clip {
 
     func endSelection() {
         anchorID = nil
+        if !selectionOrder.isEmpty { selectionOrder = [] }
         if selecting { selecting = false }
         if !markedIDs.isEmpty { markedIDs = [] }
         if deletion != nil { deletion = nil }
@@ -43,6 +44,7 @@ extension Clip {
         guard selecting else { return }
         let ids = Set(visible.map(\.id))
         markedIDs.formIntersection(ids)
+        selectionOrder.removeAll { !markedIDs.contains($0) }
         if let anchorID, !ids.contains(anchorID) { self.anchorID = nil }
         if ids.isEmpty { endSelection() }
     }
@@ -69,24 +71,32 @@ extension Clip {
         if !selecting {
             selecting = true
             if let anchorID, anchorID != item.id, items.contains(where: { $0.id == anchorID }) {
-                markedIDs.insert(anchorID)
+                addMarks([anchorID])
             }
         }
         if range {
             let anchor = items.firstIndex(where: { $0.id == anchorID }) ?? min(index, items.count - 1)
             anchorID = items[anchor].id
-            markedIDs.formUnion(items[min(i, anchor)...max(i, anchor)].map(\.id))
+            addMarks(stride(from: anchor, through: i, by: i < anchor ? -1 : 1).map { items[$0].id })
         } else {
             anchorID = item.id
-            if !markedIDs.insert(item.id).inserted { markedIDs.remove(item.id) }
+            if markedIDs.remove(item.id) != nil { selectionOrder.removeAll { $0 == item.id } }
+            else { addMarks([item.id]) }
         }
         navigating = true
         index = i
     }
 
+    private func addMarks(_ ids: [UUID]) {
+        let added = ids.filter { !markedIDs.contains($0) }
+        selectionOrder.append(contentsOf: added)
+        markedIDs.formUnion(added)
+    }
+
     func markAll() {
         guard selecting else { return }
-        markedIDs = Set(visible.map(\.id))
+        selectionOrder = visible.map(\.id)
+        markedIDs = Set(selectionOrder)
     }
 
     func requestDeletion() {

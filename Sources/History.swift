@@ -14,14 +14,19 @@ enum Kind: String, CaseIterable, Codable {
     }
 }
 
-enum ShelfTab: String, CaseIterable {
-    case history = "历史", favorites = "收藏", work = "工作"
+enum ShelfTab: Hashable {
+    case history, favorites, work, group(UUID)
+}
+
+struct ClipGroup: Identifiable, Codable, Equatable {
+    var id = UUID()
+    var name: String
 }
 
 struct Clip: Identifiable, Codable {
     // Derived text and transient UI images never belong to the archive.
     enum CodingKeys: String, CodingKey {
-        case id, kind, content, image, files, source, time, star, work, title, unprotectedAt
+        case id, kind, content, image, files, source, time, star, work, title, unprotectedAt, groupIDs, rtf, html
     }
     private(set) var id = UUID()
     let kind: Kind
@@ -33,7 +38,11 @@ struct Clip: Identifiable, Codable {
     var star = false
     var work = false
     var unprotectedAt: Date?
-    var protected: Bool { star || work }
+    var groupIDs: Set<UUID>?
+    var rtf: Data?
+    var html: Data?
+    var hasFormatting: Bool { rtf != nil || html != nil }
+    var protected: Bool { star || work || groupIDs?.isEmpty == false }
     var sourceIcon: NSImage?
     var linkPreview: NSImage?
     var title: String?
@@ -45,14 +54,26 @@ struct Clip: Identifiable, Codable {
         guard case let .finished(text) = recognition, !text.isEmpty else { return nil }
         return text
     }
-    var size: Int { (image?.count ?? 0) + content.utf8.count }
+    var size: Int {
+        let formats = (rtf?.count ?? 0) + (html?.count ?? 0)
+        let paths = files.reduce(0) { $0 + $1.absoluteString.utf8.count }
+        return (image?.count ?? 0) + content.utf8.count + formats + paths
+    }
     var identity: Data {
         var hash = SHA256()
         hash.update(data: Data(kind.rawValue.utf8))
         if let image { hash.update(data: image) }
         else if !files.isEmpty {
             for url in files { hash.update(data: Data((url.absoluteString + "\0").utf8)) }
-        } else { hash.update(data: Data(content.utf8)) }
+        } else {
+            hash.update(data: Data(content.utf8))
+            // A plain copy must never inherit hidden markup from an earlier copy.
+            if hasFormatting {
+                hash.update(data: Data([0xff]))
+                if let rtf { hash.update(data: Data([1])); hash.update(data: Data(SHA256.hash(data: rtf))) }
+                if let html { hash.update(data: Data([2])); hash.update(data: Data(SHA256.hash(data: html))) }
+            }
+        }
         return Data(hash.finalize())
     }
     static func plain(_ s: String, from source: String) -> Clip {
@@ -80,9 +101,21 @@ struct Clip: Identifiable, Codable {
                 !urls.isEmpty, urls.count <= 100 else { return nil }
             return Clip(kind: .files, content: urls.map(\.lastPathComponent).joined(separator: "\n"), files: urls, source: name)
         }
-        if let text = board.string(forType: .string) ?? board.string(forType: .URL),
+        // Keep HTML opaque. Never render it or resolve links while recording.
+        let maxRich = 2 * 1024 * 1024
+        func payload(_ type: NSPasteboard.PasteboardType, remaining: Int) -> Data? {
+            guard types.contains(type), let data = board.data(forType: type),
+                  !data.isEmpty, data.count <= remaining else { return nil }
+            return data
+        }
+        let rtf = payload(.rtf, remaining: maxRich)
+        if let text = board.string(forType: .string) ?? board.string(forType: .URL) ??
+            rtf.flatMap({ NSAttributedString(rtf: $0, documentAttributes: nil)?.string }),
            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.utf8.count <= 524288 {
-            return .plain(text, from: name)
+            var clip = plain(text, from: name)
+            clip.rtf = rtf
+            clip.html = payload(.html, remaining: maxRich - (rtf?.count ?? 0))
+            return clip
         }
         if let data = board.data(forType: .png) ?? board.data(forType: .tiff),
            data.count <= 16*1024*1024, let rep = NSBitmapImageRep(data: data),
@@ -91,11 +124,19 @@ struct Clip: Identifiable, Codable {
         }
         return nil
     }
-    func write(_ board: NSPasteboard) -> Bool {
+    func write(_ board: NSPasteboard, plainOnly: Bool = false) -> Bool {
         if !files.isEmpty {
             guard files.allSatisfy({FileManager.default.fileExists(atPath: $0.path)}) else { return false }
             board.clearContents()
             return board.writeObjects(files as [NSURL])
+        }
+        if hasFormatting && !plainOnly && image == nil {
+            let item = NSPasteboardItem()
+            guard item.setString(content, forType: .string) else { return false }
+            if let rtf, !item.setData(rtf, forType: .rtf) { return false }
+            if let html, !item.setData(html, forType: .html) { return false }
+            board.clearContents()
+            return board.writeObjects([item])
         }
         board.clearContents()
         if let image { return board.setData(image, forType: image.starts(with:[137,80,78,71]) ? .png : .tiff) }
@@ -107,8 +148,13 @@ struct History {
     var clips: [Clip] = []
     private var keys: [UUID:Data] = [:]
     var limit = 100
-    let budget = 64*1024*1024
-    init(limit: Int = 100) { self.limit = limit }
+    var budget: Int
+    var used: Int { clips.reduce(0) { $0 + $1.size } }
+    var protectedBytes: Int { clips.lazy.filter(\.protected).reduce(0) { $0 + $1.size } }
+    init(limit: Int = 100, budget: Int = 64 * 1024 * 1024) {
+        self.limit = limit
+        self.budget = budget
+    }
     mutating func prune(days: Int, now: Date = Date()) {
         if days > 0 {
             let cutoff = now.addingTimeInterval(-Double(days) * 86400)
@@ -119,7 +165,7 @@ struct History {
         trim()
     }
     private mutating func trim() {
-        var bytes = clips.reduce(0) { $0 + $1.size }
+        var bytes = used
         while clips.count > limit || bytes > budget {
             guard let item = clips.last(where: { !$0.protected }) else { break }
             bytes -= item.size
@@ -134,6 +180,7 @@ struct History {
         if let old {
             fresh.star = old.star
             fresh.work = old.work
+            fresh.groupIDs = old.groupIDs
             if case .finished = old.recognition { fresh.recognition = old.recognition }
         }
         // Reject before evicting anything if even removing every regular clip
@@ -169,7 +216,7 @@ struct History {
         var item = clips[i]
         item[keyPath: flag].toggle()
         // Never turn the only evictable clip into an immediate deletion.
-        guard item.protected || clips.count <= limit else { return false }
+        guard item.protected || (clips.count <= limit && used <= budget) else { return false }
         item.unprotectedAt = item.protected ? nil : now
         clips[i] = item
         return true
@@ -180,6 +227,7 @@ struct History {
             if let kind, item.kind != kind { return false }
             if tab == .favorites && !item.star { return false }
             if tab == .work && !item.work { return false }
+            if case let .group(id) = tab, item.groupIDs?.contains(id) != true { return false }
             return terms.allSatisfy { term in
                 [item.content, item.source, item.kind.rawValue, item.title ?? "", item.recognizedText ?? ""].contains { $0.localizedCaseInsensitiveContains(String(term)) }
             }

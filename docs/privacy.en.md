@@ -36,25 +36,32 @@ Memora uses Apple Vision on the Mac to recognize text in recorded images. The re
 
 ## Retention
 
-| Mode | Regular history | Favorites and Work |
-| --- | --- | --- |
-| Session only (default) | Cleared on quit | Cleared on quit |
-| Encrypted local storage | Seven days by default, with one- and 30-day options | No time limit |
+| Storage scope | Regular clips | Unstarred Work and custom group clips | Favorites |
+| --- | --- | --- | --- |
+| Session only (default) | Cleared on quit | Cleared on quit | Cleared on quit |
+| Encrypted favorites only | Cleared on quit | Cleared on quit | No time limit |
+| Encrypt all clips | Seven days by default, with one- and 30-day options | No time limit | No time limit |
 
-To save both existing and new clips, turn on **加密保存到这台 Mac** under **设置 → 历史记录** (Settings → History) and confirm. Memora checks for expired clips when restoring the archive, opening the panel and about once per minute while running. Cleanup does not run while the app is closed.
+Starting with 0.6.0, choose a scope in **设置 → 历史记录** (Settings → History). Both encrypted modes save group names and order. Switching from all to favorites only removes unstarred clips from the archive after confirmation. They remain available during this session. In favorites-only mode, unstarring a clip removes it from the archive.
 
-The default limit is 100 clips. You can also choose 50, 200 or 500. The content budget is approximately 64 MiB. Older regular clips are evicted first, sometimes before their expiration date. If protected clips fill the available space, new clips cannot be added. Lowering limits may remove regular clips immediately.
+When saving all clips, Memora checks for expiration on restore, when opening the panel and about once per minute while running. Removing the last star or group membership restarts the regular retention period and preserves the original copy time.
 
-Starting in 0.5.2, a clip that cannot fit even after evicting all regular clips is skipped without changing history. Removing the last Favorite or Work flag restarts the regular retention period and preserves the original copy time. If protected clips already exceed the limit, raise the limit before removing the last flag.
+The default limits are 100 clips and 64 MiB. Choose 50, 100, 200 or 500 clips and 32, 64, 128 or 256 MiB. Estimated usage includes formatting and file paths and can differ from the encrypted file size. The oldest regular clips go first when either limit is reached. Memora skips a new clip without changing history if it cannot fit after evicting every regular clip. Lowering limits may remove regular clips early. If protected clips exceed the limits, raise them before removing the last protection.
+
+## Formatting and combined clips
+
+Starting in 0.6.0, text clips can include RTF or HTML. Formatting may include links and information hidden in the preview. Memora does not render HTML. Choosing plain text affects output only. The original clip retains available formats. Edited and combined results go to the system clipboard as plain text. Use **合并后编辑** to review full paths and recognized image text before sharing.
 
 ## Archive and deletion
 
 The AES-GCM encrypted archive lives at `~/Library/Application Support/Memora/history-v1.enc`. The login keychain holds the key. If the key is unavailable or authentication fails, Memora leaves the original archive untouched. UserDefaults stores preferences and app exclusions separately.
 
+Version 0.6.0 reads 0.5.3 archives and keeps your previous storage setting. Older versions cannot read archives containing custom groups. Save important content separately before downgrading and avoid clearing or overwriting the archive in the older app.
+
 If the archive cannot be unlocked, recording pauses. Check your keychain and click **重试解锁** (Retry unlock) in History settings, then resume manually. If a write fails, check disk space and your keychain and choose **重新保存** (Retry save) before quitting. Turning off storage or clearing history deletes the original archive.
 
-- **Turn off encrypted storage** and confirm to remove the archive. Current clips remain available in memory until you quit.
-- **Clear all records** to remove history, favorites, Work clips and the archive. Copies pending at the time of clearing are skipped. Recording continues if it was enabled.
+- **Switch to session only** and confirm to remove the archive. Current clips remain available in memory until you quit.
+- **Clear all records** to remove history, favorites, Work clips, custom groups and the archive. Copies pending at the time of clearing are skipped. Recording continues if it was enabled.
 - Neither action clears the current system clipboard, backups or copies held by other apps.
 
 Direct paste is optional. It requires Accessibility access to send ⌘V to the original app. You can always paste manually.

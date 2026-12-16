@@ -4,12 +4,24 @@
 
 ## First launch
 
-Memora 0.5.3 (build 13) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.6.0 (build 14) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+
+## Organize and reuse clips (0.6.0 and later)
+
+**Groups.** Open the Work dropdown to create or switch groups. Right-click a card or select several and use **分组** to add or remove memberships. Each clip can belong to several groups. Rename, reorder or delete groups in **设置 → 分组**. Deleting a group keeps its clips. Deleting a clip removes it from every group.
+
+**Save favorites only.** Choose **仅加密保存收藏** in **设置 → 历史记录 → 保存范围**. Use ⌘D to star a clip. Group names and order persist. All unstarred clips disappear on quit, including grouped ones. Read the [storage and downgrade notes](privacy.en.md) before switching.
+
+**Text formatting.** Set the default in **设置 → 通用 → 文字格式**. Override it with ⇧Return for plain text or ⌥Return for original formatting. Both follow the direct paste setting and copy only by default. Plain text is the fallback. The destination app decides how to display the result.
+
+**Capacity.** Open **设置 → 历史记录** to check used, free and protected space. Adjust clip and size limits and review any projected removals. Use **清理普通记录** to remove all regular clips, just images or clips older than 1, 7 or 30 days. Favorites and grouped clips are protected.
+
+**Combine clips.** Command-click at least two cards and press ⌘C. The default joins clips in selection order with line breaks. In **合并复制**, choose list order or reverse list order. Separate clips with a line break, blank line, space, comma or nothing. Choose **合并后编辑** to edit first. Files contribute paths and images contribute recognized text. Deselect images without recognized text before trying again. Combining copies plain text without pasting.
 
 ## Everyday actions (0.5.3 and later)
 
@@ -68,6 +80,8 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 | ⌘F | Focus search. Separate keywords with spaces |
 | Space or ⌘Y | Toggle preview for the selected clip |
 | ⌘1–9 | Use the corresponding clip in the current results |
+| ⇧Return / ⌥Return | Plain text / original formatting |
+| ⌘C | Combine and copy multiple selected clips |
 | ⌘D | Star or unstar the selection |
 | ⇧⌘D | Add to or remove from Work |
 | ⌘E / ⌘Return | Edit a copy / copy the edited text |
@@ -89,7 +103,7 @@ Quitting clears all clips by default, including favorites. See [privacy and stor
 
 ## Supported formats
 
-Memora saves plain text up to 512 KiB, HTTP(S) links, six-digit hex colors and PNG or TIFF images up to 16 MiB and 24 megapixels. Files take precedence over text, then images. A clip stores up to 100 file paths. Moving or deleting an original file may break reuse. Real links show the domain and URL. The photo previews in demo mode are bundled examples.
+Memora saves plain text up to 512 KiB, HTTP(S) links, six-digit hex colors and PNG or TIFF images up to 16 MiB and 24 megapixels. RTF and HTML share an additional 2 MiB per clip. Memora tries RTF first and skips formats that exceed the remaining budget. It can extract text from RTF alone and skips HTML without a text representation. Files take precedence over text, then images. A clip stores up to 100 file paths. Moving or deleting an original file may break reuse. Real links show the domain and URL. The photo previews in demo mode are bundled examples.
 
 While recording, Memora checks for clipboard changes about every 100 ms, then every 40 ms for 1.5 seconds after a change. Copies overwritten between checks may still be missed. There is no device sync or unattended installation in this beta.
 

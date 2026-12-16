@@ -38,6 +38,12 @@ struct ClipPreview: View {
                 EmptyView()
             }
             Spacer(minLength: 0)
+            if clip.hasFormatting {
+                Menu("格式") {
+                    Button("原格式  ⌥↩") { model.choose(clip, plainOnly: false) }
+                    Button("纯文本  ⇧↩") { model.choose(clip, plainOnly: true) }
+                }.fixedSize()
+            }
             if !model.demo, clip.editableText != nil {
                 Button { model.startEditing(clip) } label: { Image(systemName: "square.and.pencil") }
                     .help("编辑后复制  ⌘E").accessibilityLabel("编辑后复制")

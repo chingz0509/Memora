@@ -3,6 +3,18 @@ import SwiftUI
 import ServiceManagement
 import Carbon.HIToolbox
 
+enum StorageScope: String, CaseIterable, Identifiable {
+    case session = "仅本次", favorites = "仅加密保存收藏", all = "加密保存全部"
+    var id: String { rawValue }
+    var hint: String {
+        switch self {
+        case .session: return "退出后清空所有内容，包括收藏和自定义分组。"
+        case .favorites: return "仅加密保存加星的记录及分组名称和顺序。未加星的记录，包括分组中的内容，退出后清空。"
+        case .all: return "加密保存本次已有和新复制的内容。收藏和分组记录不过期。"
+        }
+    }
+}
+
 struct Preferences: Codable {
     var started = false
     var persist = false
@@ -18,6 +30,21 @@ struct Preferences: Codable {
     var screenshotDirectory: String?
     var silentLaunch: Bool?
     var pauseUntil: Date?
+    var favoritesOnly: Bool?
+    var capacityMiB: Int?
+    var plainByDefault: Bool?
+    var storage: StorageScope {
+        get { favoritesOnly == true ? .favorites : persist ? .all : .session }
+        set {
+            persist = newValue == .all
+            favoritesOnly = newValue == .favorites
+        }
+    }
+    var budget: Int {
+        let mb = capacityMiB ?? 64
+        return ([32,64,128,256].contains(mb) ? mb : 64) * 1024 * 1024
+    }
+    var emptyHistory: History { History(limit: limit, budget: budget) }
     static let captureKeys: [(String, Int, Int)] = [
         ("⌥⌘A", kVK_ANSI_A, optionKey | cmdKey),
         ("⇧⌘A", kVK_ANSI_A, shiftKey | cmdKey),
@@ -49,8 +76,9 @@ struct Preferences: Codable {
 @MainActor extension Controller {
     var retentionHint: String {
         if locked { return "存档未解锁，记录已暂停" }
-        if prefs.persist && !storageMessage.isEmpty { return "本机保存异常，请检查历史记录设置" }
-        return prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏与工作不过期" : "仅本次使用，退出即清空"
+        if !storageMessage.isEmpty { return "本机保存异常，请检查历史记录设置" }
+        if prefs.storage == .favorites { return "仅加密保存收藏 · 其他记录退出即清空" }
+        return prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏与分组不过期" : "仅本次使用，退出即清空"
     }
     func loadState() {
         #if !PREVIEW
@@ -65,20 +93,22 @@ struct Preferences: Codable {
         prefs = saved
         guard prefs.started else { return }
         demo = false
-        history = History(limit: prefs.limit)
-        if prefs.persist { loadArchive() }
+        history = prefs.emptyHistory
+        groups = []
+        if prefs.storage != .session { loadArchive() }
     }
     func loadArchive() {
-        guard prefs.persist, !demo, !recording, history.clips.isEmpty else { return }
+        guard prefs.storage != .session, !demo, !recording, history.clips.isEmpty else { return }
         do {
-            let clips = try archive.load()
-            var restored = History(limit: prefs.limit)
-            for clip in clips.reversed() { restored.insert(clip) }
-            restored.prune(days: prefs.days)
+            let library = try archive.loadLibrary()
+            var restored = prefs.emptyHistory
+            for clip in library.clips.reversed() where prefs.storage == .all || clip.star { restored.insert(clip) }
+            restored.prune(days: prefs.storage == .all ? prefs.days : 0)
+            groups = library.groups
             history = restored
             locked = false
             storageMessage = ""
-            if history.clips.count != clips.count { persistHistory() }
+            if history.clips.count != library.clips.count { persistHistory() }
             recognizeNextImage()
         } catch {
             locked = true
@@ -86,8 +116,9 @@ struct Preferences: Codable {
         }
     }
     func persistHistory() {
-        guard !demo, prefs.persist, !locked else { return }
-        writer.submit(history.clips) { [weak self] ok in
+        guard !demo, prefs.storage != .session, !locked else { return }
+        let snapshot = snapshot(for: prefs.storage)
+        writer.submit(snapshot.clips, groups: snapshot.groups) { [weak self] ok in
             guard let self else { return }
             if !ok && !self.saveFailed {
                 self.feedback.display("加密保存失败，请检查历史记录设置", success: false)
@@ -100,9 +131,10 @@ struct Preferences: Codable {
         guard !demo else { return }
         let count = history.clips.count
         let selection = panel?.isVisible == true ? selected?.id : nil
-        if history.limit != prefs.limit { capacityWarning = "" }
+        if history.limit != prefs.limit || history.budget != prefs.budget { capacityWarning = "" }
         history.limit = prefs.limit
-        history.prune(days: prefs.persist ? prefs.days : 0)
+        history.budget = prefs.budget
+        history.prune(days: prefs.storage == .all ? prefs.days : 0)
         if count != history.clips.count {
             reconcileSelection()
             if let selection, let position = visible.firstIndex(where: { $0.id == selection }) {
@@ -115,22 +147,35 @@ struct Preferences: Codable {
         }
     }
     func setPersistence(_ value: Bool) {
-        guard prefs.persist != value else { return }
-        if !value {
-            do { try writer.clear() }
-            catch { storageMessage = "无法移除本地记录，请检查文件权限后重试。"; return }
-            saveFailed = false
-            locked = false
-            storageMessage = ""
+        setStorage(value ? .all : .session)
+    }
+    private func snapshot(for scope: StorageScope) -> LibrarySnapshot {
+        switch scope {
+        case .session: return LibrarySnapshot(clips: [], groups: [])
+        case .favorites: return LibrarySnapshot(clips: history.clips.filter(\.star), groups: groups)
+        case .all: return LibrarySnapshot(clips: history.clips, groups: groups)
         }
-        prefs.persist = value
-        if value { pruneHistory(); persistHistory() }
+    }
+    func setStorage(_ scope: StorageScope) {
+        guard scope != prefs.storage, !locked || scope == .session else { return }
+        if !demo {
+            do { try writer.replace(with: snapshot(for: scope)) }
+            catch {
+                storageMessage = "未能切换保存范围，仍使用原设置。请检查钥匙串或磁盘后重试。"
+                return
+            }
+        }
+        prefs.storage = scope
+        saveFailed = false
+        locked = false
+        storageMessage = ""
+        if scope == .all { pruneHistory() }
     }
     func clearHistory() {
         // Ignore copies made before Clear, even if the timer hasn't seen them yet.
         // Do not touch the system pasteboard in demo or while paused.
         let boundary = recording && !demo ? pasteboard.changeCount : nil
-        if !demo && prefs.persist {
+        if !demo && prefs.storage != .session {
             do { try writer.clear() }
             catch { storageMessage = "清空失败，请检查文件权限。"; return }
             saveFailed = false
@@ -145,7 +190,9 @@ struct Preferences: Codable {
         pendingPaste = nil
         capacityWarning = ""
         note = ""
-        history = History(limit: prefs.limit)
+        history = prefs.emptyHistory
+        groups = []
+        tab = .history
         index = 0
         query = ""
         // Drop pending file callbacks along with the cleared history.

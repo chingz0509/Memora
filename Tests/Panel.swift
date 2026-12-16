@@ -207,6 +207,51 @@ import CryptoKit
                 guard visible, panel.isKeyWindow, model.demo, !model.recording else { exit(1) }
             }
             checkPanel("Launch")
+            if CommandLine.arguments.contains("--library-only") {
+                model.demo = false
+                model.history = History()
+                var rich = Clip.plain("first", from: "test")
+                let html = Data("<b>first</b>".utf8)
+                rich.html = html
+                model.insertClip(.plain("second", from: "test"))
+                model.insertClip(rich)
+                model.promptForGroup([rich.id])
+                await settle()
+                guard let sheet = panel.attachedSheet else { fatalError("New group sheet missing") }
+                guard let field = sheet.firstResponder as? NSTextView else { fatalError("Group name not focused") }
+                field.insertText("Travel", replacementRange: field.selectedRange())
+                await settle()
+                precondition(model.groupName == "Travel" && model.groups.isEmpty)
+                let enter = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,
+                    context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+                    isARepeat: false, keyCode: 36)!
+                app.sendEvent(enter)
+                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                precondition(model.groups.first?.name == "Travel", "Return didn't create the group")
+                precondition(panel.attachedSheet == nil, "Group sheet didn't close")
+                model.tab = .group(model.groups.first!.id)
+                precondition(model.visible.map(\.id) == [rich.id])
+                key(36, "\r", .shift)
+                precondition(!panel.isVisible && board.string(forType: .string) == "first" && board.data(forType: .html) == nil)
+                model.show()
+                await settle()
+                model.prefs.plainByDefault = true
+                key(36, "\r", .option)
+                precondition(!panel.isVisible && board.data(forType: .html) == html)
+                model.show()
+                await settle()
+                model.beginSelection()
+                model.markAll()
+                await settle()
+                key(8, "c", .command)
+                precondition(board.string(forType: .string) == "first\nsecond" && !panel.isVisible)
+                model.feedback.hideMessage()
+                print("New group sheet, named membership, plain/rich Return and Cmd-C merge passed")
+                board.releaseGlobally()
+                app.terminate(nil)
+                return
+            }
             if CommandLine.arguments.contains("--daily-only") {
                 model.demo = false
                 model.history = History()
