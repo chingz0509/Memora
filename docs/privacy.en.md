@@ -36,7 +36,7 @@ Memora uses Apple Vision on the Mac to recognize text in recorded images. The re
 
 ## Retention
 
-| Storage scope | Regular clips | Unstarred Work and custom group clips | Favorites |
+| Storage scope | Regular clips | Unstarred pinned, Work and custom group clips | Favorites |
 | --- | --- | --- | --- |
 | Session only (default) | Cleared on quit | Cleared on quit | Cleared on quit |
 | Encrypted favorites only | Cleared on quit | Cleared on quit | No time limit |
@@ -44,13 +44,23 @@ Memora uses Apple Vision on the Mac to recognize text in recorded images. The re
 
 Starting with 0.6.0, choose a scope in **设置 → 历史记录** (Settings → History). Both encrypted modes save group names and order. Switching from all to favorites only removes unstarred clips from the archive after confirmation. They remain available during this session. In favorites-only mode, unstarring a clip removes it from the archive.
 
-When saving all clips, Memora checks for expiration on restore, when opening the panel and about once per minute while running. Removing the last star or group membership restarts the regular retention period and preserves the original copy time.
+When saving all clips, Memora checks for expiration on restore, when opening the panel and about once per minute while running. Removing the last star, pin or group membership restarts the regular retention period and preserves the original copy time.
 
 The default limits are 100 clips and 64 MiB. Choose 50, 100, 200 or 500 clips and 32, 64, 128 or 256 MiB. Estimated usage includes formatting and file paths and can differ from the encrypted file size. The oldest regular clips go first when either limit is reached. Memora skips a new clip without changing history if it cannot fit after evicting every regular clip. Lowering limits may remove regular clips early. If protected clips exceed the limits, raise them before removing the last protection.
 
 ## Formatting and combined clips
 
 Starting in 0.6.0, text clips can include RTF or HTML. Formatting may include links and information hidden in the preview. Memora does not render HTML. Choosing plain text affects output only. The original clip retains available formats. Edited and combined results go to the system clipboard as plain text. Use **合并后编辑** to review full paths and recognized image text before sharing.
+
+## Undo and backups (0.6.1 build 16 and later)
+
+Single and batch deletions update the archive. The last manually deleted batch stays in memory for up to 30 seconds for undo. Another deletion, clearing all, changing storage scope successfully, restoring a backup or quitting ends the undo window. Expiration and storage cleanup cannot be undone.
+
+Pins protect against eviction. Unstarred pins still disappear on quit in favorites-only mode. Notes, manual favorite ranks and pin information follow the clip's retention scope. Copying a clip excludes its note. Date filters use the latest copy time and local calendar days.
+
+Export is an explicit save operation, even in session-only mode. A favorites-only export includes all group names and order. The backup may contain hidden formatting, images, file paths and notes. It excludes the actual files, keychain key and app settings. Memora does not store the independent backup password. Keep the password and file safe. Restore requires decryption and confirmation, then follows the current storage scope. Clearing history leaves exported files intact.
+
+The sequence queue holds clip IDs only for the current session. Trigger each step manually. Direct paste checks the app process but cannot distinguish different windows or fields in that app. Check the cursor before continuing.
 
 ## Archive and deletion
 

@@ -66,7 +66,7 @@ import CryptoKit
         for (width, dark, suffix) in [(1190.0, false, ""), (1190, true, "-dark"), (640, false, "-compact"),
                                       (420, false, "-mini"), (1190, false, "-offline"), (960, false, "-multi"),
                                       (420, false, "-multimini"), (420, false, "-filter"), (640, true, "-editor"),
-                                      (960, false, "-groups")] {
+                                      (960, false, "-groups"), (960, false, "-organized")] {
             if suffix == "-offline" {
                 model.demo = false
                 model.recording = true
@@ -97,6 +97,14 @@ import CryptoKit
                 model.kind = nil
                 model.query = ""
                 model.tab = .group(model.groups[0].id)
+            }
+            if suffix == "-organized" {
+                model.tab = .history
+                let card = model.visible[1]
+                model.togglePin(card)
+                model.saveMemo(card.id, input: "周报 · 待完善的段落")
+                model.dateFilter = .today
+                model.note = ""
             }
             let root = Shelf(model: model)
                 .frame(width: width, height: 324).padding(10)

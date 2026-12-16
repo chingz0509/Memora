@@ -86,7 +86,9 @@ enum MergeOrder: String, CaseIterable {
     func renameGroup(_ id: UUID, to input: String) {
         guard !demo, !locked, let name = validName(input, except: id),
               let i = groups.firstIndex(where: { $0.id == id }) else { return }
+        let previous = selected?.id
         groups[i].name = name
+        refreshResults(keeping: previous)
         persistHistory()
     }
 
@@ -99,10 +101,12 @@ enum MergeOrder: String, CaseIterable {
 
     func removeGroup(_ id: UUID) {
         guard !demo, !locked, groups.contains(where: { $0.id == id }) else { return }
+        let previous = selected?.id
         let members = history.clips.filter { $0.groupIDs?.contains(id) == true }
         guard updateMembership(Set(members.map(\.id)), group: id, included: false) else { return }
         groups.removeAll { $0.id == id }
         if tab == .group(id) { tab = .history }
+        refreshResults(keeping: previous)
         persistHistory()
     }
 
@@ -126,10 +130,10 @@ enum MergeOrder: String, CaseIterable {
     }
 
     func setMembers(_ ids: Set<UUID>, group: UUID, included: Bool) {
+        let previous = selected?.id
         guard !demo, !locked, let target = groups.first(where: { $0.id == group }),
               updateMembership(ids, group: group, included: included) else { return }
-        reconcileSelection()
-        index = min(index, max(0, visible.count - 1))
+        refreshResults(keeping: previous)
         note = (included ? "已加入「" : "已移出「") + target.name + "」"
         persistHistory()
     }
@@ -156,7 +160,7 @@ enum MergeOrder: String, CaseIterable {
         let protected = history.clips.filter(\.protected).count
         guard count >= protected || count >= prefs.limit,
               history.protectedBytes <= mb * 1024 * 1024 || mb >= (prefs.capacityMiB ?? 64) else {
-            capacityWarning = "收藏与分组已超过所选上限，请先整理这些记录。"
+            capacityWarning = "收藏、置顶与分组已超过所选上限，请先整理这些记录。"
             return
         }
         var changed = prefs

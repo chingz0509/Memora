@@ -41,7 +41,8 @@ import CryptoKit
         precondition(model.visible.map(\.id) == [c.id])
         let copy = Clip.plain("gamma", from: "second copy")
         model.insertClip(copy)
-        precondition(model.visible.map(\.id) == [copy.id] && model.selected!.protected)
+        precondition(model.visible.map(\.id) == [c.id] && model.selected!.protected)
+        precondition(model.selected?.source == "second copy")
         model.query = ""
         model.kind = nil
         precondition(model.writer.flush())
@@ -158,5 +159,84 @@ import CryptoKit
         model.changeLimits(count: 100, mb: 32, days: 7)
         precondition(model.history.budget == 64 * 1024 * 1024 && !model.capacityWarning.isEmpty)
         print("Merge order, separators, no silent omissions, count/byte limits and protected capacity passed")
+        try testEverydayActions(model, archive: archive)
+    }
+
+    @MainActor static func testEverydayActions(_ model: Controller, archive: Archive) throws {
+        model.clearHistory()
+        let old = Preferences()
+        let restored = Controller(archive: archive)
+        restored.restore(old)
+        precondition(restored.mergeOrder == .selection && restored.mergeSeparator == .line)
+        model.mergeOrder = .reverse
+        model.mergeSeparator = .none
+        var saved = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(model.prefs))
+        restored.restore(saved)
+        precondition(restored.mergeOrder == .reverse && restored.mergeSeparator == .none)
+        saved.mergeOrder = "future"
+        restored.restore(saved)
+        precondition(restored.mergeOrder == .selection && restored.mergeSeparator == .none)
+        model.mergeOrder = .selection
+        model.mergeSeparator = .line
+        let file = Clip(kind: .files, content: "demo.txt", files: [URL(fileURLWithPath: "/Mock/项目资料/demo.txt")])
+        let first = Clip(kind: .text, content: "one", star: true)
+        var rich = Clip.plain("two", from: "Pages")
+        rich.html = Data("<b>two</b>".utf8)
+        for clip in [file,first,rich] { model.insertClip(clip) }
+        let group = model.createGroup("旅行计划", members: [rich.id, file.id])!
+        model.query = "计划 项目资料 文件"
+        precondition(model.visible.map(\.id) == [file.id])
+        model.query = "旅行 富文本 pages"
+        precondition(model.visible.map(\.id) == [rich.id])
+        model.renameGroup(group.id, to: "周报")
+        precondition(model.visible.isEmpty)
+        model.query = "周报"
+        model.setMembers([rich.id], group: group.id, included: false)
+        precondition(model.selected?.id == file.id)
+        model.clearQuery()
+        model.beginSelection()
+        model.mark(first)
+        model.mark(rich)
+        model.insertClip(.plain("one", from: "new source"))
+        precondition(model.markedIDs == [first.id, rich.id] && model.mergedText() == "one\ntwo")
+        model.setStorage(.favorites)
+        model.toggleSelectedFavorites()
+        precondition(model.allSelectedStarred && model.writer.flush())
+        let stars = try archive.load()
+        precondition(stars.map(\.id) == [first.id, rich.id])
+        model.toggleSelectedFavorites()
+        precondition(model.deletion?.action == .unstar && model.allSelectedStarred)
+        model.deletion = nil
+        model.tab = .favorites
+        model.beginSelection()
+        model.markAll()
+        model.toggleSelectedFavorites()
+        let request = model.deletion!
+        model.insertClip(Clip(kind: .text, content: "three", star: true))
+        model.confirmDeletion(request)
+        precondition(!model.selecting && model.visible.map(\.content) == ["three"] && model.writer.flush())
+        let savedStars = try archive.load()
+        precondition(savedStars.map(\.content) == ["three"] && model.history.clips.count == 4)
+        model.tab = .history
+        model.query = "收藏"
+        precondition(model.visible.map(\.content) == ["three"])
+        model.clearQuery()
+        model.select(1)
+        let target = model.selected!.id
+        model.delete(file)
+        precondition(model.deletion?.action == .single && model.history.clips.count == 4)
+        model.deletion = nil
+        model.delete(file)
+        let confirmed = model.deletion!
+        model.insertClip(.plain("new", from: "sample"))
+        model.confirmDeletion(confirmed)
+        precondition(!model.history.clips.contains { $0.id == file.id } && model.history.clips.count == 4)
+        model.select(2)
+        precondition(model.selected?.id == target)
+        model.delete(model.visible[0])
+        precondition(model.selected?.id == target && model.deletion == nil && model.history.clips.count == 3)
+        model.clearHistory()
+        model.setStorage(.session)
+        print("Search fields, duplicate selection, merge preferences, batch stars, scoped unstar and protected deletion passed")
     }
 }

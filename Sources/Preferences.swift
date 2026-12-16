@@ -10,7 +10,7 @@ enum StorageScope: String, CaseIterable, Identifiable {
         switch self {
         case .session: return "退出后清空所有内容，包括收藏和自定义分组。"
         case .favorites: return "仅加密保存加星的记录及分组名称和顺序。未加星的记录，包括分组中的内容，退出后清空。"
-        case .all: return "加密保存本次已有和新复制的内容。收藏和分组记录不过期。"
+        case .all: return "加密保存本次已有和新复制的内容。收藏、置顶和分组记录不过期。"
         }
     }
 }
@@ -33,6 +33,14 @@ struct Preferences: Codable {
     var favoritesOnly: Bool?
     var capacityMiB: Int?
     var plainByDefault: Bool?
+    var favoriteSort: String?
+    var panelWidth: Int?
+    var panelHeight: Int?
+    var panelPosition: String?
+    var customPanelKey: RecordedKey?
+    var customCaptureKey: RecordedKey?
+    var mergeOrder: String?
+    var mergeSeparator: String?
     var storage: StorageScope {
         get { favoritesOnly == true ? .favorites : persist ? .all : .session }
         set {
@@ -52,6 +60,7 @@ struct Preferences: Codable {
         ("关闭", kVK_ANSI_A, 0)
     ]
     var captureKey: (String, Int, Int) {
+        if let customCaptureKey { return customCaptureKey.tuple }
         let index = captureShortcut ?? 0
         return Self.captureKeys.indices.contains(index) ? Self.captureKeys[index] : Self.captureKeys[0]
     }
@@ -61,7 +70,7 @@ struct Preferences: Codable {
         ("⌃⌥V", kVK_ANSI_V, controlKey | optionKey),
         ("⇧⌘C", kVK_ANSI_C, shiftKey | cmdKey)
     ]
-    var hotkey: (String, Int, Int) { Self.keys.indices.contains(shortcut) ? Self.keys[shortcut] : Self.keys[0] }
+    var hotkey: (String, Int, Int) { customPanelKey?.tuple ?? (Self.keys.indices.contains(shortcut) ? Self.keys[shortcut] : Self.keys[0]) }
     static let name = "Memora.preferences.v1"
     static func read() -> Preferences {
         guard let data = UserDefaults.standard.data(forKey: name),
@@ -78,7 +87,7 @@ struct Preferences: Codable {
         if locked { return "存档未解锁，记录已暂停" }
         if !storageMessage.isEmpty { return "本机保存异常，请检查历史记录设置" }
         if prefs.storage == .favorites { return "仅加密保存收藏 · 其他记录退出即清空" }
-        return prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏与分组不过期" : "仅本次使用，退出即清空"
+        return prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏、置顶与分组不过期" : "仅本次使用，退出即清空"
     }
     func loadState() {
         #if !PREVIEW
@@ -165,6 +174,7 @@ struct Preferences: Codable {
                 return
             }
         }
+        discardUndo()
         prefs.storage = scope
         saveFailed = false
         locked = false
@@ -182,6 +192,10 @@ struct Preferences: Codable {
             locked = false
             storageMessage = ""
         }
+        discardUndo()
+        stopSequence()
+        memoTarget = nil
+        dateFilter = .all
         closePreview()
         endSelection()
         draft = nil
@@ -239,7 +253,7 @@ struct Preferences: Codable {
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
         return app
     }
-    func pasteIfSafe(to target: NSRunningApplication?, change: Int) {
+    func pasteIfSafe(to target: NSRunningApplication?, change: Int, sequenceID: UUID? = nil) {
         guard let target, !target.isTerminated, AXIsProcessTrusted() else {
             feedback.display("已复制，无法直接粘贴。请按 ⌘V", success: false)
             return
@@ -248,6 +262,7 @@ struct Preferences: Codable {
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             guard let self, self.pendingPaste == change else { return }
             self.pendingPaste = nil
+            if let sequenceID, self.sequenceIDs.first != sequenceID { return }
             guard self.pasteboard.changeCount == change else {
                 self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
                 return
@@ -257,14 +272,15 @@ struct Preferences: Codable {
                   AXIsProcessTrusted(),
                   let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
                   let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
-                self.feedback.display("已复制，未发送粘贴指令。请按 ⌘V", success: false)
+                self.feedback.display(sequenceID == nil ? "已复制，未发送粘贴指令。请按 ⌘V" : "目标已变化，顺序暂停。本条尚未发送。", success: false)
                 return
             }
             down.flags = .maskCommand
             up.flags = .maskCommand
             down.postToPid(target.processIdentifier)
             up.postToPid(target.processIdentifier)
-            self.feedback.display("已发送粘贴指令")
+            if sequenceID != nil { self.skipSequence() }
+            self.feedback.display("已发送粘贴指令" + (self.sequenceIDs.isEmpty ? "" : " · 还剩 \(self.sequenceIDs.count) 条" + (self.sequenceShortcut ? " · ⌃⌥⌘V 继续" : " · 打开面板继续")))
         }
     }
 }

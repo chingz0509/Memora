@@ -4,12 +4,40 @@
 
 ## First launch
 
-Memora 0.6.0 (build 14) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.6.1 (build 16) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+
+## Organization and recovery (0.6.1 build 16 and later)
+
+**Undo.** Click 撤销 or press ⌘Z while browsing cards within 30 seconds of the latest single or batch deletion. A new deletion replaces the previous undo opportunity. Clearing all clips, manual cleanup in Settings and automatic eviction cannot be undone.
+
+**Encrypted backup.** Enable recording once and unlock any existing archive. In Settings → History, choose 导出备份. Export favorites or all current clips with an independent password of at least ten characters. Store it separately. Lost passwords cannot be recovered. The .memora file includes all group names, selected clips, notes and formats. File clips contain paths only.
+
+**Restore.** Choose 恢复备份, enter your password and select a trusted backup. Review counts and storage scope before confirming. Same-name groups merge. Identical content and formatting retain the local note and combine stars, pins and group membership. Newly restored regular clips restart retention. If the result would exceed capacity, raise the limit before retrying. The existing storage scope still applies.
+
+**Pins and notes.** Press ⌘P to toggle pinning. Pinned items appear first and are protected from automatic eviction. Retention across launches follows the storage scope. Right-click to add a searchable note of up to 200 characters. Press Return to save. Copying a clip excludes the note. Save an empty note to remove it.
+
+**Date and ordering.** Use the filter menu to the left of search for today, yesterday, the last seven or thirty calendar days, or an inclusive custom range. In Favorites, use the same menu to sort by most recent copy, newest star, oldest copy or manual order. Right-click to move a favorite forward or back within its pinned or regular section.
+
+**Missing files.** Right-click a file clip or select a missing file in preview and choose 重新定位. Pick the replacement for each missing path. Original files stay in place.
+
+**Sequential paste.** Open the panel from the destination app. Select at least two cards, choose an order under 合并复制 → 顺序 and check the numbers. Choose 顺序粘贴 to use the first item immediately. Press ⌃⌥⌘V for each next item. By default press ⌘V after each copy. With direct paste and Accessibility enabled, Memora can send paste commands to the original app. Check the cursor before continuing. Switching windows within that app is not detected. If you change apps, return to the original app or use the panel to copy manually, skip or stop. The panel also works if the shortcut is unavailable.
+
+**Shortcuts and layout.** Set width, height and position in Settings → General. Choose bottom, center, top or near the pointer. Menu bar clicks still open the panel under its icon. Click 录制 to record a panel or capture shortcut with at least one of ⌃, ⌥ or ⌘ and a main key. Labels use US key positions. Esc cancels. Choose a preset to reset. The sequence shortcut is reserved.
+
+## Search and selection (0.6.1 and later)
+
+**Search.** Press ⌘F. Combine custom group names, file paths, source apps, recognized text and content. Try 富文本 (rich text), 收藏 (favorites) or 工作 (Work). Searching for “Reports Budget 文件” can find file clips in a Reports group with Budget in their paths. Search uses recorded information without scanning the disk.
+
+**Keyboard.** While editing a query, use ⌘A to select the text and ⌘Delete to clear it. Press ↑ or ↓ to navigate cards, then ⌘C to copy only or Return for the default action. Esc exits the current action, clears the query, resets the type filter and hides the panel in separate steps. ⌘W hides the panel immediately.
+
+**Batch favorites.** Select multiple cards and press ⌘D or click 收藏. Existing stars stay in place. If all are starred, ⌘D removes their stars. In favorites-only mode, review the confirmation before removing stars in bulk. On narrow panels, open 操作. Deleting a single favorite or grouped clip requires confirmation. Deleting a single regular clip takes effect immediately.
+
+**Copy and combine.** With a single card checked, ⌘C copies that card. With several, it combines them. Copying identical content and formatting again updates the source and time, retaining selection and click order if the clip still matches the filters. The app remembers your merge order and separator across launches.
 
 ## Organize and reuse clips (0.6.0 and later)
 
@@ -19,7 +47,7 @@ Memora 0.6.0 (build 14) is a universal beta targeting Apple silicon and Intel Ma
 
 **Text formatting.** Set the default in **设置 → 通用 → 文字格式**. Override it with ⇧Return for plain text or ⌥Return for original formatting. Both follow the direct paste setting and copy only by default. Plain text is the fallback. The destination app decides how to display the result.
 
-**Capacity.** Open **设置 → 历史记录** to check used, free and protected space. Adjust clip and size limits and review any projected removals. Use **清理普通记录** to remove all regular clips, just images or clips older than 1, 7 or 30 days. Favorites and grouped clips are protected.
+**Capacity.** Open **设置 → 历史记录** to check used, free and protected space. Adjust clip and size limits and review any projected removals. Use **清理普通记录** to remove all regular clips, just images or clips older than 1, 7 or 30 days. Favorites, pinned and grouped clips are protected.
 
 **Combine clips.** Command-click at least two cards and press ⌘C. The default joins clips in selection order with line breaks. In **合并复制**, choose list order or reverse list order. Separate clips with a line break, blank line, space, comma or nothing. Choose **合并后编辑** to edit first. Files contribute paths and images contribute recognized text. Deselect images without recognized text before trying again. Combining copies plain text without pasting.
 
@@ -29,7 +57,7 @@ Memora 0.6.0 (build 14) is a universal beta targeting Apple silicon and Intel Ma
 
 **Filter by type.** Use the filter icon in the search field for text, links, images, files or colors. Combine it with keywords and tabs. Number shortcuts use the filtered order. Choose **全部类型** or reopen the panel to reset.
 
-**Multiple selection.** Command-click individual cards, Shift-click a range, or use **… → 多选**. Click or press Space to toggle, use arrows to move and ⌘A to select all current results. Press ⌘Delete to review the count before confirming. Removal applies across all groups, including Favorites and Work, and cannot be undone. Original files are untouched. Esc or **完成** exits selection mode.
+**Multiple selection.** Command-click individual cards, Shift-click a range, or use **… → 多选**. Click or press Space to toggle, use arrows to move and ⌘A to select all current results. Press ⌘Delete to review the count before confirming. Removal applies across all groups, including Favorites and Work. Starting with build 16, undo the most recent deletion within 30 seconds. Original files are untouched. Esc or **完成** exits selection mode.
 
 **File and image actions.** Right-click to open a single file, reveal files in Finder, or copy paths separated by line breaks. Stored paths remain available after files move. Copy an image as PNG, save a PNG to a chosen location or zoom in with the magnifier in preview.
 
@@ -81,15 +109,18 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 | Space or ⌘Y | Toggle preview for the selected clip |
 | ⌘1–9 | Use the corresponding clip in the current results |
 | ⇧Return / ⌥Return | Plain text / original formatting |
-| ⌘C | Combine and copy multiple selected clips |
+| ⌘C | Copy a card or combine multiple checked clips |
+| ⌘Z | Undo the latest deletion within 30 seconds while browsing cards |
+| ⌘P | Toggle pinning |
+| ⌃⌥⌘V | Next item in an active sequence |
 | ⌘D | Star or unstar the selection |
 | ⇧⌘D | Add to or remove from Work |
 | ⌘E / ⌘Return | Edit a copy / copy the edited text |
 | Command-click / Shift-click | Select individual clips / a range |
 | ⌘A | Select all results in selection mode |
-| ⌘⌫ | Delete a single clip or confirm removal in selection mode |
+| ⌘⌫ | Clear a query while typing. On cards, delete with confirmation for favorites, grouped clips or multiple clips |
 | ⌘, | Open settings |
-| Esc / ⌘W | Esc closes preview first, then hides the panel. ⌘W hides the panel immediately |
+| Esc / ⌘W | Esc steps out of preview, clears search, resets the type filter and hides the panel. ⌘W hides the panel immediately |
 
 ## Recording and startup
 

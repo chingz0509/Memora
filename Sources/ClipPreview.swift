@@ -143,8 +143,11 @@ struct ClipPreview: View {
                     }.frame(maxWidth: 420)
                 }
                 if FileManager.default.fileExists(atPath: url.path) {
-                    FileQuickLook(url: url).id(fileIndex)
+                    FileQuickLook(url: url).id(url)
                 } else {
+                    if !model.demo {
+                        Button("重新定位文件…") { model.findReplacement(clip, at: fileIndex) }
+                    }
                     Text("找不到原文件，可能已被移动或删除。")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }

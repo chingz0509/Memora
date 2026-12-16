@@ -207,8 +207,14 @@ import CryptoKit
                 guard visible, panel.isKeyWindow, model.demo, !model.recording else { exit(1) }
             }
             checkPanel("Launch")
+            for code: UInt16 in [7, 8, 9] {
+                precondition(model.blocksDemoShortcut(code, modifiers: .command))
+                precondition(!model.blocksDemoShortcut(code, modifiers: []))
+            }
+            precondition(!model.blocksDemoShortcut(0, modifiers: .command))
             if CommandLine.arguments.contains("--library-only") {
                 model.demo = false
+                precondition(!model.blocksDemoShortcut(9, modifiers: .command))
                 model.history = History()
                 var rich = Clip.plain("first", from: "test")
                 let html = Data("<b>first</b>".utf8)
@@ -246,8 +252,95 @@ import CryptoKit
                 await settle()
                 key(8, "c", .command)
                 precondition(board.string(forType: .string) == "first\nsecond" && !panel.isVisible)
+                model.show()
+                await settle()
+                key(3, "f", .command)
+                await settle()
+                guard let search = panel.firstResponder as? NSTextView else { fatalError("Missing search field") }
+                search.insertText("first", replacementRange: search.selectedRange())
+                await settle()
+                key(0, "a", .command)
+                precondition(search.selectedRange().length == 5)
+                key(51, "\u{7F}", .command)
+                await settle()
+                precondition(model.query.isEmpty && search.string.isEmpty && model.history.clips.count == 2 && model.deletion == nil)
+                model.kind = .text
+                model.query = "second"
+                key(53, "\u{1b}")
+                precondition(model.query.isEmpty && model.kind == .text && panel.isVisible)
+                key(53, "\u{1b}")
+                precondition(model.kind == nil && panel.isVisible)
+                model.beginSelection()
+                model.markAll()
+                key(2, "d", .command)
+                precondition(model.history.clips.allSatisfy(\.star))
+                key(53, "\u{1b}")
+                await settle()
+                key(51, "\u{7F}", .command)
+                await settle()
+                precondition(model.deletion?.action == .single && panel.attachedSheet != nil && model.history.clips.count == 2)
+                model.deletion = nil
+                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                model.prefs.paste = true
+                model.select(1)
+                key(8, "c", .command)
+                precondition(!panel.isVisible && board.string(forType: .string) == "second" && model.feedback.message == "已复制")
+                model.show()
+                await settle()
+                model.beginSelection()
+                model.mark(model.visible[1])
+                model.select(0)
+                key(8, "c", .command)
+                precondition(!panel.isVisible && board.string(forType: .string) == "second" && model.feedback.message == "已复制")
+                print("Search select-all and clear, layered Escape, batch favorite, protected confirmation, copy-only shortcut passed")
                 model.feedback.hideMessage()
                 print("New group sheet, named membership, plain/rich Return and Cmd-C merge passed")
+                model.prefs.paste = false
+                model.prefs.panelWidth = 760
+                model.prefs.panelHeight = 364
+                model.prefs.panelPosition = PanelPosition.center.rawValue
+                model.show()
+                await settle()
+                precondition(panel.frame.width == 760 && panel.frame.height == 364)
+                let extra = Clip.plain("undo this", from: "test")
+                model.insertClip(extra)
+                model.select(0)
+                key(51, "\u{7F}", .command)
+                precondition(model.undoBatch?.clips.first?.id == extra.id)
+                key(6, "z", .command)
+                precondition(model.history.clips.first?.id == extra.id && model.undoBatch == nil)
+                model.select(0)
+                key(35, "p", .command)
+                precondition(model.selected?.pinnedAt != nil)
+                model.memoTarget = model.selected
+                await settle()
+                guard let memo = panel.attachedSheet, let input = memo.firstResponder as? NSTextView else {
+                    fatalError("Memo sheet missing or not focused")
+                }
+                input.insertText("Weekend", replacementRange: input.selectedRange())
+                await settle()
+                app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: memo.windowNumber,
+                    context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
+                    isARepeat: false, keyCode: 36)!)
+                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                precondition(model.selected?.memo == "Weekend" && panel.attachedSheet == nil, "Memo not saved")
+                model.datePickerOpen = true
+                await settle()
+                precondition(panel.attachedSheet != nil)
+                model.datePickerOpen = false
+                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                model.openSettings()
+                await settle()
+                guard let settings = model.settingsWindow, settings.isKeyWindow else { fatalError("Missing settings") }
+                model.recordingKey = false
+                app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control,.option],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: settings.windowNumber,
+                    context: nil, characters: "b", charactersIgnoringModifiers: "b",
+                    isARepeat: false, keyCode: 11)!)
+                precondition(model.prefs.hotkey.0 == "⌃⌥B" && model.recordingKey == nil)
+                settings.close()
+                print("Custom panel dimensions, undo, pin, note sheet, calendar and settings shortcut recorder passed")
                 board.releaseGlobally()
                 app.terminate(nil)
                 return
@@ -283,6 +376,9 @@ import CryptoKit
                 await settle()
                 precondition(model.kind == nil)
                 @MainActor func clickCard(_ number: Int, flags: NSEvent.ModifierFlags) async {
+                    // Like key(), target the nonactivating test panel even after the editor closed.
+                    if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
+                    precondition(panel.isVisible && panel.isKeyWindow, "Cannot target the test panel for a click")
                     let point = NSPoint(x: 100 + number * 234, y: 125)
                     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                         let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags,
@@ -290,14 +386,16 @@ import CryptoKit
                             context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
                         app.postEvent(event, atStart: false)
                     }
-                    try? await Task.sleep(for: .milliseconds(650))
+                    // SwiftUI waits for the system double-click interval before committing a plain tap.
+                    try? await Task.sleep(for: .seconds(max(0.65, NSEvent.doubleClickInterval + 0.35)))
                 }
                 await clickCard(0, flags: .command)
                 precondition(model.selecting && model.markedIDs.count == 1, "Cmd-click failed")
                 await clickCard(1, flags: .shift)
                 precondition(model.markedIDs.count == 2, "Shift-click failed")
                 await clickCard(1, flags: [])
-                precondition(model.markedIDs.count == 1, "Multi-select toggle failed")
+                precondition(model.markedIDs == [model.visible[0].id],
+                             "Multi-select toggle failed, count \(model.markedIDs.count), key \(panel.isKeyWindow), interval \(NSEvent.doubleClickInterval)")
                 print("Cmd-click, shift-click and ordinary multi-select click passed")
                 await settle()
                 key(0, "a", .command)
@@ -393,10 +491,14 @@ import CryptoKit
                 model.history.insert(.plain("item \(i)", from: i.isMultiple(of: 2) ? "Even" : "Odd"))
             }
             model.query = "Even"
+            await settle()
+            precondition(model.visible.map(\.content) == ["item 2", "item 4", "item 6", "item 8", "item 10"],
+                         "Unexpected filtered results, count \(model.visible.count), focused \(panel.isKeyWindow)")
             key(25, "9", .command)
             precondition(panel.isVisible && board.changeCount == afterReliability)
             key(19, "2", .command)
-            precondition(!panel.isVisible && board.string(forType: .string) == "item 4")
+            precondition(!panel.isVisible && board.string(forType: .string) == "item 4",
+                         "Filtered shortcut failed, visible \(panel.isVisible), key \(panel.isKeyWindow), index \(model.index), count \(model.visible.count), board changed \(board.changeCount != afterReliability)")
             model.show()
             await settle()
             key(25, "9", .command)

@@ -1,0 +1,198 @@
+import SwiftUI
+
+enum DayFilter: Equatable {
+    case all, today, yesterday, week, month, custom(Date, Date)
+
+    var title: String {
+        switch self {
+        case .all: return "全部日期"
+        case .today: return "今天"
+        case .yesterday: return "昨天"
+        case .week: return "近 7 天"
+        case .month: return "近 30 天"
+        case .custom: return "自定日期"
+        }
+    }
+
+    func interval(now: Date = Date(), calendar: Calendar = .current) -> Range<Date>? {
+        let today = calendar.startOfDay(for: now)
+        func shift(_ date: Date, _ days: Int) -> Date {
+            calendar.date(byAdding: .day, value: days, to: date) ?? date
+        }
+        switch self {
+        case .all: return nil
+        case .today: return today..<shift(today, 1)
+        case .yesterday: return shift(today, -1)..<today
+        case .week: return shift(today, -6)..<shift(today, 1)
+        case .month: return shift(today, -29)..<shift(today, 1)
+        case .custom(let a, let b):
+            return calendar.startOfDay(for: min(a,b))..<shift(calendar.startOfDay(for: max(a,b)), 1)
+        }
+    }
+}
+
+enum FavoriteSort: String, CaseIterable {
+    case recent = "最近复制", added = "最近收藏", oldest = "最早复制", manual = "手动排序"
+}
+
+@MainActor extension Controller {
+    var favoriteSort: FavoriteSort {
+        get { prefs.favoriteSort.flatMap(FavoriteSort.init(rawValue:)) ?? .recent }
+        set {
+            let previous = selected?.id
+            prefs.favoriteSort = newValue.rawValue
+            refreshResults(keeping: previous)
+        }
+    }
+
+    func filteredCards() -> [Clip] {
+        var items = history.search(query, tab: tab, kind: kind, groups: groups)
+        if let interval = dateFilter.interval() { items.removeAll { !interval.contains($0.time) } }
+        let sort = tab == .favorites ? favoriteSort : .recent
+        if sort == .recent && !items.contains(where: { $0.pinnedAt != nil }) { return items }
+        return items.sorted { a,b in
+            if (a.pinnedAt != nil) != (b.pinnedAt != nil) { return a.pinnedAt != nil }
+            switch sort {
+            case .recent: return (a.pinnedAt ?? a.time) > (b.pinnedAt ?? b.time)
+            case .added: return (a.favoriteAt ?? a.time) > (b.favoriteAt ?? b.time)
+            case .oldest: return a.time < b.time
+            case .manual: return (a.favoriteRank ?? Int.max) < (b.favoriteRank ?? Int.max)
+            }
+        }
+    }
+
+    func moveFavorite(_ clip: Clip, offset: Int) {
+        guard !demo, !locked, tab == .favorites else { return }
+        let items = visible
+        guard let i = items.firstIndex(where: { $0.id == clip.id }), items.indices.contains(i + offset),
+              (items[i].pinnedAt == nil) == (items[i + offset].pinnedAt == nil) else {
+            note = "只能在置顶区或普通区内移动"
+            return
+        }
+        let ordered = history.clips.filter(\.star).sorted { a,b in
+            switch favoriteSort {
+            case .manual: return (a.favoriteRank ?? Int.max) < (b.favoriteRank ?? Int.max)
+            case .added: return (a.favoriteAt ?? a.time) > (b.favoriteAt ?? b.time)
+            case .oldest: return a.time < b.time
+            case .recent: return (a.pinnedAt ?? a.time) > (b.pinnedAt ?? b.time)
+            }
+        }
+        var rank = Dictionary(uniqueKeysWithValues: ordered.enumerated().map { ($1.id, $0) })
+        let adjacent = items[i + offset].id
+        let old = rank[clip.id]
+        rank[clip.id] = rank[adjacent]
+        rank[adjacent] = old
+        var clips = history.clips
+        for j in clips.indices where clips[j].star { clips[j].favoriteRank = rank[clips[j].id] }
+        history.clips = clips
+        favoriteSort = .manual
+        refreshResults(keeping: clip.id)
+        persistHistory()
+    }
+
+    func togglePin(_ clip: Clip) {
+        guard !demo, !locked, let i = history.clips.firstIndex(where: { $0.id == clip.id }) else { return }
+        var item = history.clips[i]
+        item.pinnedAt = item.pinnedAt == nil ? Date() : nil
+        if !item.protected {
+            guard history.used <= history.budget, history.clips.count <= history.limit else {
+                note = "取消置顶会导致记录被清理，请先提高上限"
+                return
+            }
+            item.unprotectedAt = Date()
+        } else { item.unprotectedAt = nil }
+        history.clips[i] = item
+        refreshResults(keeping: item.id)
+        persistHistory()
+        note = item.pinnedAt == nil ? "已取消置顶" : "已置顶" +
+            (prefs.storage != .all && !(prefs.storage == .favorites && item.star) ? "，仅本次有效" : "")
+    }
+
+    @discardableResult func saveMemo(_ id: UUID, input: String) -> Bool {
+        let text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !demo, !locked, text.count <= 200, text.utf8.count <= 4096,
+              let i = history.clips.firstIndex(where: { $0.id == id }) else { return false }
+        var item = history.clips[i]
+        item.memo = text.isEmpty ? nil : text
+        guard item.size <= history.clips[i].size || history.used - history.clips[i].size + item.size <= history.budget else { return false }
+        let previous = selected?.id
+        history.clips[i] = item
+        refreshResults(keeping: previous)
+        persistHistory()
+        return true
+    }
+
+    func findReplacement(_ clip: Clip, at position: Int) {
+        guard !demo, !locked, panel.attachedSheet == nil, clip.files.indices.contains(position) else { return }
+        let old = clip.files[position]
+        let picker = NSOpenPanel()
+        picker.canChooseDirectories = true
+        picker.allowsMultipleSelection = false
+        picker.message = "为「\(old.lastPathComponent)」选择新位置，只更新记录中的路径。"
+        picker.beginSheetModal(for: panel) { [weak self] response in
+            guard let self, response == .OK, let url = picker.url, !self.locked else { return }
+            let previous = self.selected?.id
+            guard self.history.relocate(clip.id, index: position, old: old, new: url) else {
+                self.note = "无法更新，请检查文件是否存在、重复或超出容量"
+                return
+            }
+            self.refreshResults(keeping: previous)
+            self.persistHistory()
+            self.note = "已更新文件路径"
+        }
+    }
+}
+
+struct MemoSheet: View {
+    @ObservedObject var model: Controller
+    let clip: Clip
+    private typealias Input = State<String>
+    @Input private var text = ""
+    @Input private var error = ""
+    @FocusState private var focused: Bool
+    private func save() {
+        guard model.memoTarget?.id == clip.id else { return }
+        if model.saveMemo(clip.id, input: text) { model.memoTarget = nil }
+        else { error = "记录已移除、容量不足或备注过长。" }
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("记录备注").font(.headline)
+            TextField("可用于搜索，不随原内容复制", text: $text)
+                .focused($focused).onSubmit(save)
+            Text("\(text.count) / 200 · 备注与原记录一起保存和清理").font(.callout).foregroundStyle(.secondary)
+            if !error.isEmpty { Text(error).foregroundStyle(.orange) }
+            HStack {
+                Button("清除") { text = "" }
+                Spacer()
+                Button("取消") { model.memoTarget = nil }.keyboardShortcut(.cancelAction)
+                Button("保存", action: save).disabled(text.count > 200).keyboardShortcut(.defaultAction)
+            }
+        }.padding(20).frame(width: 385).onAppear { text = clip.memo ?? ""; focused = true }
+    }
+}
+
+struct DayRangeSheet: View {
+    @ObservedObject var model: Controller
+    private typealias Day = State<Date>
+    @Day private var start = Date()
+    @Day private var end = Date()
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("按复制日期筛选").font(.headline)
+            DatePicker("开始", selection: $start, displayedComponents: .date)
+            DatePicker("结束", selection: $end, displayedComponents: .date)
+            HStack {
+                Spacer()
+                Button("取消") { model.datePickerOpen = false }.keyboardShortcut(.cancelAction)
+                Button("应用") {
+                    model.dateFilter = .custom(start, end)
+                    model.datePickerOpen = false
+                }.disabled(Calendar.current.startOfDay(for: start) > Calendar.current.startOfDay(for: end))
+                    .keyboardShortcut(.defaultAction)
+            }
+        }.padding(22).frame(width: 300).onAppear {
+            if case let .custom(a,b) = model.dateFilter { start = a; end = b }
+        }
+    }
+}

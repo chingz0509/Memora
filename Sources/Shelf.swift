@@ -31,7 +31,10 @@ struct Shelf: View {
                 Button(clip.work ? "移出工作" : "加入工作") { model.toggleWork(clip) }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
             }
-            Button("清空全部记录…") { model.clear = true }.disabled(model.history.clips.isEmpty && model.groups.isEmpty)
+            if let undo = model.undoBatch, undo.deadline > Date() {
+                Button("撤销删除 \(undo.clips.count) 条记录  ⌘Z", action: model.undoDeletion)
+            }
+            Button("清空全部记录…") { model.clear = true }.disabled(model.history.clips.isEmpty && model.groups.isEmpty && model.undoBatch == nil)
             Divider()
             Text(model.retentionHint)
             Text(model.shortcut || model.demo ? model.prefs.hotkey.0 + (model.prefs.paste ? " 唤出　↩ 尝试粘贴" : " 唤出　↩ 复制　⌘V 粘贴") : "快捷键不可用，请点菜单栏图标")
@@ -49,15 +52,31 @@ struct Shelf: View {
                     Label(kind.rawValue, systemImage: kind.icon).tag(Optional(kind))
                 }
             }.pickerStyle(.inline)
+            Divider()
+            Menu("复制日期 · " + model.dateFilter.title) {
+                ForEach([DayFilter.all, .today, .yesterday, .week, .month], id: \.title) { option in
+                    Button((option == model.dateFilter ? "✓ " : "") + option.title) { model.dateFilter = option }
+                }
+                Button("自定日期范围…") { model.datePickerOpen = true }
+            }
+            if model.tab == .favorites {
+                Picker("收藏排序", selection: $model.favoriteSort) {
+                    ForEach(FavoriteSort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                }
+            }
+            if model.kind != nil || model.dateFilter != .all {
+                Button("清除筛选") { model.kind = nil; model.dateFilter = .all }
+            }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: model.kind == nil ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                if let kind = model.kind { Text(kind.rawValue).font(.callout) }
+                Image(systemName: model.kind == nil && model.dateFilter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                if model.dateFilter != .all { Text(model.dateFilter.title).font(.callout) }
+                else if let kind = model.kind { Text(kind.rawValue).font(.callout) }
             }
-            .foregroundStyle(model.kind == nil ? Color.secondary : Color.accentColor)
+            .foregroundStyle(model.kind == nil && model.dateFilter == .all ? Color.secondary : Color.accentColor)
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .accessibilityLabel("筛选类型").help(model.kind?.rawValue ?? "全部类型")
+        .accessibilityLabel("筛选类型、日期和收藏排序").help((model.kind?.rawValue ?? "全部类型") + " · " + model.dateFilter.title + " · 收藏排序")
     }
 
     private func toolbar(width: CGFloat) -> some View {
@@ -74,14 +93,14 @@ struct Shelf: View {
                     .onChange(of: model.focus) { _ in focused = true }
                     .simultaneousGesture(TapGesture().onEnded { model.navigating = false })
                 if !model.query.isEmpty {
-                    Button { model.query = "" } label: { Image(systemName: "xmark.circle.fill") }
+                    Button(action: model.clearQuery) { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).accessibilityLabel("清除搜索")
                 }
             }
             .font(.system(size: 15)).padding(.horizontal, 13).frame(maxWidth: 236, minHeight: 34)
             .background(.primary.opacity(0.045), in: Capsule())
             .overlay(Capsule().strokeBorder(.primary.opacity(0.065)))
-            .help("搜索内容、图片文字、来源或类型  ⌘F")
+            .help("搜索内容、图片文字、来源、类型、分组或文件路径  ⌘F")
             .padding(.trailing, width > 960 ? 24 : 0)
 
             GroupTabs(model: model, compact: compact, mini: mini)
@@ -134,6 +153,7 @@ struct Shelf: View {
     }
 
     private var emptyHint: String {
+        if model.dateFilter != .all { return "所选日期内没有匹配的记录" }
         if let kind = model.kind { return "当前条件下没有匹配的" + kind.rawValue }
         if !model.query.isEmpty {
             return model.recognizing ? "正在本机识别图片文字，结果会自动更新" : "没有匹配的内容，试试其他关键词"
@@ -158,8 +178,8 @@ struct Shelf: View {
                 Image(systemName: model.query.isEmpty ? "square.on.square.dashed" : "magnifyingglass")
                     .font(.system(size: 30)).foregroundStyle(.secondary)
                 Text(emptyHint).font(.headline)
-                if model.kind != nil {
-                    Button("显示全部类型") { model.kind = nil }.buttonStyle(.link)
+                if model.kind != nil || model.dateFilter != .all {
+                    Button("清除筛选") { model.kind = nil; model.dateFilter = .all }.buttonStyle(.link)
                 } else if model.query.isEmpty {
                     Button(model.retentionHint + " · 设置…", action: model.showHistorySettings).buttonStyle(.link)
                 }
@@ -171,7 +191,7 @@ struct Shelf: View {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, clip in
                             Tile(item: clip, active: model.selecting ? model.markedIDs.contains(clip.id) : model.index == i,
                                  pin: { model.favorite(clip) }, shortcut: !model.selecting && i < 9 ? i + 1 : nil,
-                                 selecting: model.selecting, mergeNumber: numbers[clip.id])
+                                 selecting: model.selecting, mergeNumber: numbers[clip.id], cardHeight: model.prefs.height - 88)
                                 .overlay {
                                     if model.selecting && model.index == i {
                                         RoundedRectangle(cornerRadius: 14).strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [4]))
@@ -217,7 +237,7 @@ struct Shelf: View {
                 }
             }
         }
-        .frame(height: model.previewing ? nil : 324)
+        .frame(height: model.previewing ? nil : model.prefs.height)
         .background(LinearGradient(colors: [.indigo.opacity(0.10), .white.opacity(0.04), .pink.opacity(0.08)],
                                    startPoint: .topLeading, endPoint: .bottomTrailing), in: shape)
         .background(.regularMaterial, in: shape)
@@ -233,6 +253,12 @@ struct Shelf: View {
                     }
             } else if model.selecting || model.draft != nil {
                 EmptyView()
+            } else if !model.sequenceIDs.isEmpty {
+                SequenceControls(model: model).padding(.bottom, 10)
+            } else if let undo = model.undoBatch, !model.previewing {
+                Button("已删除 \(undo.clips.count) 条 · 撤销  ⌘Z", action: model.undoDeletion)
+                    .buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 8)
+                    .background(.thickMaterial, in: Capsule()).shadow(radius: 3).padding(.bottom, 10)
             } else if !model.storageMessage.isEmpty {
                 Button(model.storageMessage, action: model.showHistorySettings)
                     .padding(10).background(.regularMaterial, in: Capsule())
@@ -248,12 +274,20 @@ struct Shelf: View {
         }
         .onChange(of: model.previewing) { if $0 { focused = false } }
         .alert(item: $model.deletion) { request in
-            let protected = request.protectedCount > 0 ? "其中 \(request.protectedCount) 条已收藏或加入分组。" : ""
-            return Alert(title: Text("删除选中的 \(request.ids.count) 条记录？"),
-                         message: Text(protected + "记录将从所有分组中移除，无法撤销。原文件不受影响。"),
+            if request.action == .unstar {
+                return Alert(title: Text("取消 \(request.ids.count) 条收藏？"),
+                             message: Text("仅保存收藏时，这些记录会从加密存档移除。当前面板仍可使用到退出。"),
+                             primaryButton: .destructive(Text("取消收藏")) { model.confirmDeletion(request) },
+                             secondaryButton: .cancel(Text("保留收藏")))
+            }
+            let protected = request.protectedCount > 0 ? "其中 \(request.protectedCount) 条已收藏、置顶或加入分组。" : ""
+            return Alert(title: Text(request.action == .single ? "删除这条受保护的记录？" : "删除选中的 \(request.ids.count) 条记录？"),
+                         message: Text((request.action == .single ? "" : protected) + "记录会从历史、收藏和所有分组中移除。30 秒内可撤销最近一次删除。原文件不受影响。"),
                          primaryButton: .destructive(Text("删除")) { model.confirmDeletion(request) },
                          secondaryButton: .cancel(Text("取消")))
         }
+        .sheet(item: $model.memoTarget) { MemoSheet(model: model, clip: $0) }
+        .sheet(isPresented: $model.datePickerOpen) { DayRangeSheet(model: model) }
         .sheet(isPresented: $model.newGroupPrompt, onDismiss: {
             model.pendingGroupMembers = []
             model.groupName = ""

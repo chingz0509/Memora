@@ -5,11 +5,11 @@
 项目使用 SwiftUI 和 AppKit。构建需要支持 arm64 和 x86_64 目标的 Swift 编译器及 macOS SDK。最低版本读取自 Info.plist，两种架构分别编译后合并为一个应用。在仓库根目录运行以下命令。
 
 ```sh
-zsh build.command build/v060
+zsh build.command build/v061b16
 zsh test.command --panel
 ```
 
-产物为 `build/v060/Memora.app`。测试使用模拟数据、隔离存档与独立剪贴板。需要已登录的图形会话，会短暂显示测试面板并在 build 下生成预览。可选执行 `build/test-archive --test-keychain`，创建、读取并删除一个随机命名的临时钥匙串条目。系统登录项和跨应用粘贴请在用户授权后手测。
+产物为 `build/v061b16/Memora.app`。测试使用模拟数据、隔离存档与独立剪贴板。需要已登录的图形会话，会短暂显示测试面板并在 build 下生成预览。可选执行 `build/test-archive --test-keychain`，创建、读取并删除一个随机命名的临时钥匙串条目。系统登录项和跨应用粘贴请在用户授权后手测。
 
 ## 图标和演示
 
@@ -35,3 +35,9 @@ build/recruit
 ## 更新检查
 
 在 GitHub 发布时使用标签 `v主版本.次版本.修订号` 和文件名 `Memora-版本-Build构建号-Universal.zip`，按版本、构建号递增。同一标签下检查器优先选用最大的已上传构建号。发布说明开头使用无序列表简述更新。默认测试离线运行，执行 `build/test-updates --live` 可单独检查 GitHub 返回的版本和下载地址。
+
+## 加密备份格式
+
+构建 16 的 .memora 文件使用版本标识 MemoraBackup1 和换行符，后接 16 字节随机盐，再接 CryptoKit 生成的 AES-GCM 组合数据。版本标识与盐参与附加数据认证。密码经 NFC 规范化后取 UTF-8 字节，用 PBKDF2-HMAC-SHA256 迭代 600,000 次派生 32 字节密钥。迭代次数参考 [OWASP 的 PBKDF2 参数说明](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html#pbkdf2)。
+
+Tests/RecoveryTests.swift 覆盖错误密码、篡改、重复恢复、写入失败与容量不足。恢复先在内存合并，校验条数与字节上限。启用加密存储时，先按当前保存范围原子替换存档，成功后更新面板。修改格式时请保留旧版本解码和测试。

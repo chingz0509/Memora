@@ -26,11 +26,12 @@ struct ClipGroup: Identifiable, Codable, Equatable {
 struct Clip: Identifiable, Codable {
     // Derived text and transient UI images never belong to the archive.
     enum CodingKeys: String, CodingKey {
+        case pinnedAt, favoriteAt, favoriteRank, memo
         case id, kind, content, image, files, source, time, star, work, title, unprotectedAt, groupIDs, rtf, html
     }
-    private(set) var id = UUID()
+    fileprivate(set) var id = UUID()
     let kind: Kind
-    let content: String
+    var content: String
     var image: Data? = nil
     var files: [URL] = []
     var source: String = ""
@@ -41,8 +42,12 @@ struct Clip: Identifiable, Codable {
     var groupIDs: Set<UUID>?
     var rtf: Data?
     var html: Data?
+    var pinnedAt: Date?
+    var favoriteAt: Date?
+    var favoriteRank: Int?
+    var memo: String?
     var hasFormatting: Bool { rtf != nil || html != nil }
-    var protected: Bool { star || work || groupIDs?.isEmpty == false }
+    var protected: Bool { pinnedAt != nil || star || work || groupIDs?.isEmpty == false }
     var sourceIcon: NSImage?
     var linkPreview: NSImage?
     var title: String?
@@ -55,9 +60,10 @@ struct Clip: Identifiable, Codable {
         return text
     }
     var size: Int {
+        let memoSize = memo?.utf8.count ?? 0
         let formats = (rtf?.count ?? 0) + (html?.count ?? 0)
         let paths = files.reduce(0) { $0 + $1.absoluteString.utf8.count }
-        return (image?.count ?? 0) + content.utf8.count + formats + paths
+        return (image?.count ?? 0) + content.utf8.count + formats + paths + memoSize
     }
     var identity: Data {
         var hash = SHA256()
@@ -178,8 +184,14 @@ struct History {
         let key = fresh.identity
         let old = clips.first(where: { keys[$0.id] == key })
         if let old {
+            // A repeated copy moves the same card. Keep selection, group actions and OCR attached.
+            fresh.id = old.id
             fresh.star = old.star
             fresh.work = old.work
+            fresh.pinnedAt = old.pinnedAt
+            fresh.memo = old.memo
+            fresh.favoriteAt = old.favoriteAt
+            fresh.favoriteRank = old.favoriteRank
             fresh.groupIDs = old.groupIDs
             if case .finished = old.recognition { fresh.recognition = old.recognition }
         }
@@ -195,6 +207,37 @@ struct History {
         trim()
         return true
     }
+    // Install a complete change only if it fits, without trimming unrelated records.
+    mutating func replaceExactly(_ items: [Clip]) -> Bool {
+        guard items.count <= limit, items.reduce(0, { $0 + $1.size }) <= budget else { return false }
+        var nextKeys: [UUID:Data] = [:]
+        var identities = Set<Data>()
+        for item in items {
+            let key = item.identity
+            guard nextKeys[item.id] == nil, identities.insert(key).inserted else { return false }
+            nextKeys[item.id] = key
+        }
+        clips = items
+        keys = nextKeys
+        return true
+    }
+
+    mutating func relocate(_ id: UUID, index: Int, old: URL, new: URL) -> Bool {
+        guard let i = clips.firstIndex(where: { $0.id == id }), clips[i].kind == .files,
+              clips[i].files.indices.contains(index), clips[i].files[index] == old,
+              new.isFileURL, !clips[i].files.contains(new),
+              !FileManager.default.fileExists(atPath: old.path),
+              FileManager.default.fileExists(atPath: new.path) else { return false }
+        var item = clips[i]
+        item.files[index] = new
+        item.content = item.files.map(\.lastPathComponent).joined(separator: "\n")
+        let key = item.identity
+        guard !keys.values.contains(key), used - clips[i].size + item.size <= budget else { return false }
+        clips[i] = item
+        keys[id] = key
+        return true
+    }
+
     mutating func remove(_ id: UUID) {
         clips.removeAll { $0.id == id }
         keys.removeValue(forKey: id)
@@ -205,7 +248,12 @@ struct History {
     }
     @discardableResult
     mutating func toggle(_ id: UUID, now: Date = Date()) -> Bool {
-        toggleProtection(id, flag: \.star, now: now)
+        guard toggleProtection(id, flag: \.star, now: now),
+              let i = clips.firstIndex(where: { $0.id == id }) else { return false }
+        let adding = clips[i].star
+        clips[i].favoriteAt = adding ? now : nil
+        clips[i].favoriteRank = nil
+        return true
     }
     @discardableResult
     mutating func toggleWork(_ id: UUID, now: Date = Date()) -> Bool {
@@ -221,15 +269,25 @@ struct History {
         clips[i] = item
         return true
     }
-    func search(_ q: String, tab: ShelfTab, kind: Kind? = nil) -> [Clip] {
-        let terms = q.split(whereSeparator: \.isWhitespace)
+    func search(_ q: String, tab: ShelfTab, kind: Kind? = nil, groups: [ClipGroup] = []) -> [Clip] {
+        let terms = q.split(whereSeparator: \.isWhitespace).map(String.init)
+        if terms.isEmpty && tab == .history && kind == nil { return clips }
+        let groupMatches = terms.map { term in
+            Set(groups.lazy.filter { $0.name.localizedCaseInsensitiveContains(term) }.map(\.id))
+        }
         return clips.filter { item in
             if let kind, item.kind != kind { return false }
             if tab == .favorites && !item.star { return false }
             if tab == .work && !item.work { return false }
             if case let .group(id) = tab, item.groupIDs?.contains(id) != true { return false }
-            return terms.allSatisfy { term in
-                [item.content, item.source, item.kind.rawValue, item.title ?? "", item.recognizedText ?? ""].contains { $0.localizedCaseInsensitiveContains(String(term)) }
+            return terms.indices.allSatisfy { i in
+                let term = terms[i]
+                if let ids = item.groupIDs, !ids.isDisjoint(with: groupMatches[i]) { return true }
+                if item.pinnedAt != nil && "置顶".contains(term) || item.star && "收藏".contains(term) || item.work && "工作".contains(term) ||
+                    item.hasFormatting && "富文本".contains(term) { return true }
+                if [item.memo ?? "", item.source, item.kind.rawValue, item.title ?? "", item.content, item.recognizedText ?? ""]
+                    .contains(where: { $0.localizedCaseInsensitiveContains(term) }) { return true }
+                return item.files.contains { $0.path.localizedCaseInsensitiveContains(term) }
             }
         }
     }

@@ -15,6 +15,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         switch action {
         case 1: controller.toggle()
         case 2: controller.captureRegion()
+        case 3: controller.advanceSequence()
         default: break
         }
     }
@@ -23,12 +24,27 @@ private let pressed: EventHandlerUPP = { _, event, _ in
 
 @MainActor final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSWindowDelegate {
     @Published var history = History()
+    @Published var undoBatch: UndoBatch?
+    var undoTimer: Timer?
+    @Published var memoTarget: Clip?
+    @Published var dateFilter = DayFilter.all { didSet { resetResults() } }
+    @Published var datePickerOpen = false
+    @Published var sequenceIDs: [UUID] = []
+    var sequenceTarget: NSRunningApplication?
+    var sequenceKey: EventHotKeyRef?
+    @Published var sequenceShortcut = false
     @Published var groups: [ClipGroup] = []
     @Published var newGroupPrompt = false
     @Published var groupName = ""
     var pendingGroupMembers: Set<UUID> = []
-    @Published var mergeSeparator: MergeSeparator = .line
-    @Published var mergeOrder: MergeOrder = .selection
+    var mergeSeparator: MergeSeparator {
+        get { prefs.mergeSeparator.flatMap(MergeSeparator.init(rawValue:)) ?? .line }
+        set { prefs.mergeSeparator = newValue.rawValue }
+    }
+    var mergeOrder: MergeOrder {
+        get { prefs.mergeOrder.flatMap(MergeOrder.init(rawValue:)) ?? .selection }
+        set { prefs.mergeOrder = newValue.rawValue }
+    }
     @Published var selectionOrder: [UUID] = []
     @Published var query = "" {
         didSet {
@@ -59,8 +75,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @Published var focus = 0
     @Published var note = ""
     @Published var shortcut = false
-    var visible: [Clip] { history.search(query, tab: tab, kind: kind) }
-    var selected: Clip? {visible.indices.contains(index) ? visible[index] : nil}
+    var visible: [Clip] { filteredCards() }
+    var selected: Clip? {
+        let items = visible
+        return items.indices.contains(index) ? items[index] : nil
+    }
     var status: NSStatusItem!
     var panel: Tray!
     lazy var pasteboard = NSPasteboard.general
@@ -70,13 +89,15 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     private var fastPollingUntil: TimeInterval = 0
     @Published var capacityWarning = ""
     @Published var accessDenied = false
+    @Published var recordingKey: Bool?
+    @Published var keyHint = ""
     var hotKey: EventHotKeyRef?
     var captureHotKey: EventHotKeyRef?
     @Published var captureKeyAvailable = false
     @Published var needsCapturePermission = false
     let screenshot = RegionCapture()
     let feedback = ActionFeedback()
-    var pendingPaste: Int?
+    @Published var pendingPaste: Int?
     var systemShots: SystemShotMonitor?
     @Published var screenshotFolder: URL?
     @Published var screenshotWarning = ""
@@ -142,15 +163,30 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         backdrop.addSubview(host)
         panel.contentView = backdrop
         monitor = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
+                if let self, let capture = self.recordingKey, let window = self.settingsWindow,
+                   window.isKeyWindow, event.window === window, window.attachedSheet == nil {
+                    self.captureCombination(event, forCapture: capture)
+                    return nil
+                }
                 guard let self, self.panel.isKeyWindow, self.panel.attachedSheet == nil,
                      (self.panel.firstResponder as? NSTextView)?.hasMarkedText() != true else {return event}
                 let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+                if self.blocksDemoShortcut(event.keyCode, modifiers: mods) {
+                    self.note = "示例不读写剪贴板。点「开启记录」后即可使用。"
+                    return nil
+                }
                 if self.draft != nil { return self.handleEditorKey(event) }
+                if mods == .command, event.keyCode == kVK_ANSI_Z, self.undoBatch != nil,
+                   self.query.isEmpty || self.navigating || self.selecting {
+                    if !event.isARepeat { self.undoDeletion() }
+                    return nil
+                }
                 if self.selecting {
                     if mods.contains(.command) {
                         switch event.keyCode {
                         case 0: self.markAll()
-                        case 8: if !event.isARepeat { self.mergeCopy() }
+                        case 8: if !event.isARepeat && mods == .command { self.copySelection() }
+                        case 2: if !event.isARepeat && mods == .command { self.toggleSelectedFavorites() }
                         case 51: if !event.isARepeat { self.requestDeletion() }
                         case 13: self.dismiss()
                         case 12: NSApp.terminate(nil)
@@ -170,12 +206,27 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                     return nil
                 }
                 if mods.contains(.command) {
+                    if !self.previewing && !self.navigating {
+                        // Repeating Command-Delete must never continue into history after clearing the field.
+                        if !self.query.isEmpty && event.keyCode == kVK_Delete {
+                            if !event.isARepeat { self.clearQuery() }
+                            return nil
+                        }
+                        if !self.query.isEmpty || event.keyCode != kVK_ANSI_C {
+                            if self.routeTextShortcut(event) { return nil }
+                            if event.keyCode == kVK_ANSI_C { return event }
+                        }
+                    }
                     if mods.intersection([.command,.shift,.option,.control]) == .command,
                        let i = Self.shortcutIndex(event.keyCode) {
                         if !event.isARepeat { self.chooseNumber(i) }
                         return nil
                     }
                     switch event.keyCode {
+                    case UInt16(kVK_ANSI_C) where mods == .command && !self.previewing:
+                        if !event.isARepeat, let clip = self.selected { self.choose(clip, copyOnly: true) }
+                    case UInt16(kVK_ANSI_P) where mods == .command:
+                        if !event.isARepeat, let clip = self.selected { self.togglePin(clip) }
                     case UInt16(kVK_ANSI_E):
                         if !event.isARepeat, let clip = self.selected { self.startEditing(clip) }
                     case 43: self.openSettings()
@@ -185,11 +236,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                         self.focus += 1
                     case UInt16(kVK_ANSI_Y): if !event.isARepeat { self.togglePreview() }
                     case 2:
-                        if let item = self.selected {
+                        if !event.isARepeat, let item = self.selected {
                             if mods.contains(.shift) { self.toggleWork(item) }
                             else { self.favorite(item) }
                         }
-                    case 51: if !event.isARepeat, let item = self.selected {self.delete(item)}
+                    case 51: if !event.isARepeat && mods == .command, let item = self.selected {self.delete(item)}
                     case 13: self.dismiss()
                     case 12: NSApp.terminate(nil)
                     default: return event
@@ -197,7 +248,12 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                     return nil
                 }
                 switch event.keyCode {
-                case 53: self.previewing ? self.closePreview() : self.dismiss()
+                case 53:
+                    if event.isARepeat { return nil }
+                    if self.previewing { self.closePreview() }
+                    else if !self.query.isEmpty { self.clearQuery() }
+                    else if self.kind != nil || self.dateFilter != .all { self.kind = nil; self.dateFilter = .all; self.focus += 1 }
+                    else { self.dismiss() }
                 case UInt16(kVK_Space):
                     guard mods.intersection([.shift,.option,.control]).isEmpty,
                           self.previewing || self.query.isEmpty || self.navigating else { return event }
@@ -354,7 +410,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return false
         }
         capacityWarning = ""
+        let previousCount = markedIDs.count
         reconcileSelection()
+        if markedIDs.count < previousCount {
+            note = "部分记录已被清理或不再符合筛选，请核对选中项"
+        }
         if let previous, let position = visible.firstIndex(where: { $0.id == previous.id }) {
             index = position
         } else {
@@ -390,13 +450,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if panel.isVisible && panel.isKeyWindow { dismiss() } else { show() }
     }
 
-    static func panelFrame(in rect: NSRect, under point: NSPoint?) -> NSRect {
-        let width = min(1190, rect.width - 32)
-        let x = min(max((point?.x ?? rect.midX) - width/2, rect.minX + 16), rect.maxX - width - 16)
-        let y = point == nil ? rect.minY + 16 : rect.maxY - 324 - 8
-        return NSRect(x: x, y: y, width: width, height: 324)
-    }
-
     func show(under point: NSPoint? = nil) {
         guard panel.attachedSheet == nil, !screenshot.active else { return }
         closePreview()
@@ -405,10 +458,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         pruneHistory()
         let pointer = point ?? NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
-        panel.setFrame(Self.panelFrame(in: screen.visibleFrame, under: point), display: true)
+        panel.setFrame(Self.panelFrame(in: screen.visibleFrame, under: point, prefs: prefs, pointer: pointer), display: true)
         if !panel.isVisible {
             query = ""
             kind = nil
+            dateFilter = .all
             tab = .history
             navigating = false
             note = ""
@@ -449,6 +503,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if shelfFrame.midY > screen.visibleFrame.midY {
             frame.origin.y = shelfFrame.maxY - frame.height
         }
+        frame.origin.y = min(max(frame.minY, screen.visibleFrame.minY + 8), screen.visibleFrame.maxY - frame.height - 8)
         previewing = true
         panel.setFrame(frame, display: true)
     }
@@ -459,27 +514,20 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         panel.setFrame(shelfFrame, display: panel.isVisible)
         focus += 1
     }
-    func choose(_ clip: Clip, copyOnly: Bool = false, plainOnly: Bool? = nil) {
-        if demo { note = "示例不会写入剪贴板。点「开启记录」开始使用。"; return }
+    @discardableResult func choose(_ clip: Clip, copyOnly: Bool = false, plainOnly: Bool? = nil, sequenceID: UUID? = nil) -> Bool {
+        if demo { note = "示例不会写入剪贴板。点「开启记录」开始使用。"; return false }
         // Save any pending external copy before replacing the pasteboard.
         poll()
         guard clip.write(pasteboard, plainOnly: plainOnly ?? prefs.plainByDefault ?? false) else {
             note = clip.files.isEmpty ? "复制失败，请重试" : "复制失败，请检查原文件是否还在"
-            return
+            return false
         }
         lastChange = pasteboard.changeCount
         pendingPaste = nil
         dismiss()
-        if !copyOnly && prefs.paste { pasteIfSafe(to: destination, change: lastChange) }
+        if !copyOnly && prefs.paste { pasteIfSafe(to: destination, change: lastChange, sequenceID: sequenceID) }
         else { feedback.display("已复制") }
-    }
-    func delete(_ item:Clip) {
-        closePreview()
-        history.remove(item.id)
-        capacityWarning = ""
-        pruneHistory()
-        persistHistory()
-        index = max(0,min(index,visible.count-1))
+        return true
     }
     func toggleWork(_ item: Clip) {
         changeProtection(item, work: true)
@@ -488,6 +536,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         changeProtection(item, work: false)
     }
     private func changeProtection(_ item: Clip, work: Bool) {
+        let previous = selected?.id
         guard history.clips.contains(where: { $0.id == item.id }) else { return }
         guard work ? history.toggleWork(item.id) : history.toggle(item.id) else {
             note = "移出后会被立即清理，请先提高历史条数上限"
@@ -505,7 +554,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         }
         pruneHistory()
         persistHistory()
-        index = max(0,min(index,visible.count-1))
+        refreshResults(keeping: previous)
     }
 }
 #if !PREVIEW

@@ -72,26 +72,9 @@ struct SettingsView: View {
                 Text("启动时只显示菜单栏图标。首次使用或存档无法解锁时仍会打开面板。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
+            PanelControls(model: model)
             SettingsGroup("快捷键与粘贴") {
-                Picker("呼出面板", selection: $model.prefs.shortcut) {
-                    ForEach(Preferences.keys.indices, id: \.self) { i in
-                        Text(Preferences.keys[i].0).tag(i)
-                    }
-                }.onChange(of: model.prefs.shortcut) { _ in if !model.demo { model.installKey() } }
-                if !model.demo && !model.shortcut {
-                    Text("快捷键不可用，请更换组合。").foregroundStyle(.orange)
-                }
-                Picker("区域截图", selection: Binding(get: { model.prefs.captureShortcut ?? 0 }, set: {
-                    model.prefs.captureShortcut = $0
-                    if !model.demo { model.installCaptureKey() }
-                })) {
-                    ForEach(Preferences.captureKeys.indices, id: \.self) { i in
-                        Text(Preferences.captureKeys[i].0).tag(i)
-                    }
-                }
-                if !model.demo && model.prefs.captureKey.2 != 0 && !model.captureKeyAvailable {
-                    Text("截图快捷键不可用，请换一个组合，或点面板上的相机。").foregroundStyle(.orange)
-                }
+                ShortcutControls(model: model)
                 Text("拖动框选，松开复制，Esc 取消。记录开启时会加入历史并识别文字，暂停时只复制。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Picker("文字格式", selection: Binding(get: { model.prefs.plainByDefault == true },
@@ -127,10 +110,11 @@ struct SettingsView: View {
                     }
                 }
             }
+            BackupControls(model: model)
             StorageControls(model: model)
             SettingsGroup {
                 Button("清空全部记录…", role: .destructive) { confirmClear = true }
-                    .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.prefs.storage == .session))
+                    .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.undoBatch == nil && model.prefs.storage == .session))
             }
         }
     }

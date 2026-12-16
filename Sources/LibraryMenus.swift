@@ -114,8 +114,17 @@ struct MembershipMenu: View {
 struct MergeMenu: View {
     @ObservedObject var model: Controller
     var body: some View {
+        if model.markedIDs.count == 1 {
+            Button("复制", action: model.copySelection).help("复制所选记录  ⌘C")
+        } else {
+            mergeOptions
+        }
+    }
+
+    private var mergeOptions: some View {
         Menu("合并复制") {
             Button("合并复制  ⌘C") { model.mergeCopy() }
+            Button("顺序粘贴", action: model.startSequence)
             Button("合并后编辑…") { model.mergeCopy(edit: true) }
             Divider()
             Picker("顺序", selection: $model.mergeOrder) {

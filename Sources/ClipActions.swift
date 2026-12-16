@@ -3,7 +3,9 @@ import Carbon.HIToolbox
 import UniformTypeIdentifiers
 
 struct DeletionRequest: Identifiable {
+    enum Action { case single, selection, unstar }
     let id = UUID()
+    let action: Action
     let ids: Set<UUID>
     let protectedCount: Int
 }
@@ -25,6 +27,29 @@ extension Clip {
 }
 
 @MainActor extension Controller {
+    // NSTextView's clipboard actions use the system board even if the controller has a private board.
+    func blocksDemoShortcut(_ code: UInt16, modifiers: NSEvent.ModifierFlags) -> Bool {
+        demo && modifiers.contains(.command) && [kVK_ANSI_X, kVK_ANSI_C, kVK_ANSI_V].contains(Int(code))
+    }
+
+    func clearQuery() {
+        query = ""
+        navigating = false
+        focus += 1
+    }
+
+    // A filter may depend on the star, group, or path of the record just changed.
+    func refreshResults(keeping previous: UUID?) {
+        let items = visible
+        reconcileSelection()
+        if let previous, let i = items.firstIndex(where: { $0.id == previous }) {
+            index = i
+        } else {
+            closePreview()
+            index = min(index, max(0, items.count - 1))
+        }
+    }
+
     func resetResults() {
         endSelection()
         index = 0
@@ -99,25 +124,86 @@ extension Clip {
         markedIDs = Set(selectionOrder)
     }
 
+    func copySelection() {
+        guard selecting, !demo else { return }
+        if markedIDs.count == 1, let clip = visible.first(where: { markedIDs.contains($0.id) }) {
+            choose(clip, copyOnly: true)
+        } else if markedIDs.count > 1 {
+            mergeCopy()
+        } else {
+            note = "请先选择要复制的记录"
+        }
+    }
+
     func requestDeletion() {
         guard selecting, deletion == nil else { return }
         let clips = visible.filter { markedIDs.contains($0.id) }
         guard !clips.isEmpty else { return }
-        deletion = DeletionRequest(ids: Set(clips.map(\.id)), protectedCount: clips.filter(\.protected).count)
+        deletion = DeletionRequest(action: .selection, ids: Set(clips.map(\.id)), protectedCount: clips.filter(\.protected).count)
+    }
+
+    func delete(_ item: Clip) {
+        guard !locked, !selecting, deletion == nil,
+              let current = visible.first(where: { $0.id == item.id }) else { return }
+        let request = DeletionRequest(action: .single, ids: [item.id], protectedCount: current.protected ? 1 : 0)
+        if current.protected && !demo { deletion = request }
+        else { confirmDeletion(request) }
     }
 
     func confirmDeletion(_ request: DeletionRequest) {
-        guard selecting else { return }
-        // Never use positions here. New captures can arrive during confirmation.
-        let ids = request.ids.intersection(markedIDs).intersection(visible.map(\.id))
-        endSelection()
+        guard !locked, selecting == (request.action != .single) else { return }
+        deletion = nil
+        var ids = request.ids.intersection(visible.map(\.id))
+        if selecting { ids.formIntersection(markedIDs) }
         guard !ids.isEmpty else { return }
+        if request.action == .unstar {
+            setFavorites(ids, starred: false)
+            return
+        }
+        let previous = selected?.id
+        endSelection()
+        rememberDeletion(ids)
         history.removeAll(in: ids)
         capacityWarning = ""
-        index = min(index, max(0, visible.count - 1))
+        refreshResults(keeping: previous)
         persistHistory()
-        note = "已删除 \(ids.count) 条记录"
+        note = ""
         focus += 1
+    }
+
+    var allSelectedStarred: Bool {
+        !markedIDs.isEmpty && !history.clips.contains { markedIDs.contains($0.id) && !$0.star }
+    }
+
+    func toggleSelectedFavorites() {
+        guard !demo, !locked, selecting, deletion == nil else { return }
+        let ids = markedIDs.intersection(visible.map(\.id))
+        guard !ids.isEmpty else { return }
+        if allSelectedStarred && prefs.storage == .favorites {
+            deletion = DeletionRequest(action: .unstar, ids: ids, protectedCount: ids.count)
+        } else {
+            setFavorites(ids, starred: !allSelectedStarred)
+        }
+    }
+
+    private func setFavorites(_ ids: Set<UUID>, starred: Bool) {
+        let previous = selected?.id
+        var updated = history
+        let changes = history.clips.filter { ids.contains($0.id) && $0.star != starred }
+        guard !changes.isEmpty else { return }
+        let now = Date()
+        for clip in changes {
+            guard updated.toggle(clip.id, now: now) else {
+                note = "取消收藏后会立即清理记录，请先提高上限"
+                return
+            }
+        }
+        history = updated
+        refreshResults(keeping: previous)
+        if markedIDs.isEmpty { endSelection(); focus += 1 }
+        persistHistory()
+        note = starred ? "已收藏 \(changes.count) 条记录" + (prefs.storage == .session ? "，仅本次有效" : "")
+                       : "已取消 \(changes.count) 条收藏"
     }
 
     func startEditing(_ item: Clip) {
@@ -145,8 +231,13 @@ extension Clip {
             if !event.isARepeat { copyDraft() }
             return nil
         }
-        // This menu-bar app has no standard Edit menu to route key equivalents.
-        guard let view = panel.firstResponder as? NSTextView else { return event }
+        return routeTextShortcut(event) ? nil : event
+    }
+
+    // This menu-bar app has no standard Edit menu to route key equivalents.
+    func routeTextShortcut(_ event: NSEvent) -> Bool {
+        guard event.modifierFlags.contains(.command), let view = panel.firstResponder as? NSTextView,
+              view.isEditable else { return false }
         switch event.keyCode {
         case UInt16(kVK_ANSI_A): view.selectAll(nil)
         case UInt16(kVK_ANSI_C): view.copy(nil)
@@ -155,9 +246,9 @@ extension Clip {
         case UInt16(kVK_ANSI_Z):
             if event.modifierFlags.contains(.shift) { view.undoManager?.redo() }
             else { view.undoManager?.undo() }
-        default: return event
+        default: return false
         }
-        return nil
+        return true
     }
 
     func copyPaths(_ item: Clip) {

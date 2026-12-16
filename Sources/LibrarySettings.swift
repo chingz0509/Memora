@@ -49,7 +49,7 @@ struct StorageControls: View {
         let apply = { model.changeLimits(count: n, mb: m, days: d) }
         if removed > 0 && !model.demo {
             pending = PendingChange(title: "调整上限并清理记录？",
-                detail: "按当前用量将清理 \(removed) 条普通记录。确认时按最新内容计算，收藏和分组不受影响，清理无法撤销。",
+                detail: "按当前用量将清理 \(removed) 条普通记录。确认时按最新内容计算，收藏、置顶和分组不受影响，清理无法撤销。",
                 destructive: true, apply: apply)
         } else { apply() }
     }
@@ -58,7 +58,7 @@ struct StorageControls: View {
         let ids = Set(clips.map(\.id))
         let bytes = clips.reduce(0) { $0 + $1.size }
         pending = PendingChange(title: "清理 \(ids.count) 条普通记录？",
-            detail: "可释放约 \(size(bytes))。收藏、分组和原文件不受影响。此操作无法撤销。", destructive: true) {
+            detail: "可释放约 \(size(bytes))。收藏、置顶、分组和原文件不受影响。此操作无法撤销。", destructive: true) {
             model.cleanRegular(ids)
         }
     }
@@ -75,7 +75,7 @@ struct StorageControls: View {
             }
             ProgressView(value: min(1, Double(used) / Double(prefs.budget)))
                 .tint(used * 10 >= prefs.budget * 9 ? .orange : .accentColor)
-            Text("收藏与分组 \(size(reserved)) · 普通 \(size(used - reserved)) · 剩余 \(size(max(0, prefs.budget - used)))")
+            Text("收藏、置顶与分组 \(size(reserved)) · 普通 \(size(used - reserved)) · 剩余 \(size(max(0, prefs.budget - used)))")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Picker("历史条数上限", selection: Binding(get: { prefs.limit }, set: { limits(count: $0) })) {
                 ForEach([50,100,200,500], id: \.self) { n in Text("\(n) 条").tag(n) }
@@ -114,7 +114,7 @@ struct StorageControls: View {
                     Picker("普通记录保留", selection: Binding(get: { prefs.days }, set: { limits(days: $0) })) {
                         ForEach([1,7,30], id: \.self) { days in Text("\(days) 天").tag(days) }
                     }.disabled(model.locked)
-                    Text("取消最后一个收藏或分组标记后，保留期从移出时重新计算。")
+                    Text("取消最后一个收藏、置顶或分组标记后，保留期从移出时重新计算。")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
             }

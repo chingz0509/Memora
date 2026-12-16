@@ -125,6 +125,7 @@ struct Tile: View {
     var shortcut: Int? = nil
     var selecting = false
     var mergeNumber: Int?
+    var cardHeight: CGFloat = 236
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -201,12 +202,19 @@ struct Tile: View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(spacing: 0) {
             header
+            if item.pinnedAt != nil || item.memo != nil {
+                HStack(spacing: 5) {
+                    if item.pinnedAt != nil { Image(systemName: "pin.fill").foregroundStyle(Color.accentColor) }
+                    Text(item.memo ?? "已置顶").lineLimit(1).help(item.memo ?? "已置顶")
+                    Spacer(minLength: 0)
+                }.font(.callout).padding(.horizontal, 13).padding(.bottom, 6)
+            }
             Divider().padding(.horizontal, 10).opacity(0.45)
             preview.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .padding(7)
         }
-        .frame(width: 224, height: 236)
+        .frame(width: 224, height: cardHeight)
         .foregroundStyle(scheme == .dark ? Color(white: 0.96) : Color(red: 0.06, green: 0.07, blue: 0.11))
         .background(scheme == .dark ? Color(white: 0.18).opacity(0.96) : Color.white.opacity(0.93), in: shape)
         .compositingGroup()

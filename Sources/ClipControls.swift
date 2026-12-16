@@ -1,5 +1,13 @@
 import SwiftUI
 
+private struct SelectionFavoriteButton: View {
+    @ObservedObject var model: Controller
+    var body: some View {
+        Button(model.allSelectedStarred ? "取消收藏" : "收藏", action: model.toggleSelectedFavorites)
+            .disabled(model.markedIDs.isEmpty).help("全部已收藏时取消收藏，否则收藏未加星的记录  ⌘D")
+    }
+}
+
 struct ClipMenu: View {
     @ObservedObject var model: Controller
     let clip: Clip
@@ -8,6 +16,7 @@ struct ClipMenu: View {
         if model.selecting {
             Button(model.markedIDs.contains(clip.id) ? "取消选中" : "选中") { model.mark(clip) }
             if !model.demo {
+                SelectionFavoriteButton(model: model)
                 MembershipMenu(model: model, ids: model.markedIDs)
                 MergeMenu(model: model)
             }
@@ -22,6 +31,12 @@ struct ClipMenu: View {
             }
             Button("复制到剪贴板") { model.choose(clip, copyOnly: true) }.disabled(model.demo)
             if !model.demo {
+                Button(clip.pinnedAt == nil ? "置顶  ⌘P" : "取消置顶  ⌘P") { model.togglePin(clip) }
+                Button(clip.memo == nil ? "添加备注…" : "编辑备注…") { model.memoTarget = clip }
+                if model.tab == .favorites {
+                    Button("收藏前移") { model.moveFavorite(clip, offset: -1) }
+                    Button("收藏后移") { model.moveFavorite(clip, offset: 1) }
+                }
                 if clip.hasFormatting {
                     Button(model.prefs.paste ? "按原格式粘贴  ⌥↩" : "按原格式复制  ⌥↩") {
                         model.choose(clip, plainOnly: false)
@@ -39,6 +54,11 @@ struct ClipMenu: View {
                         Button("打开文件") { model.accessFiles(clip, reveal: false) }
                     }
                     Button("在访达中显示") { model.accessFiles(clip, reveal: true) }
+                    ForEach(clip.files.indices, id: \.self) { i in
+                        if !FileManager.default.fileExists(atPath: clip.files[i].path) {
+                            Button("重新定位「\(clip.files[i].lastPathComponent)」…") { model.findReplacement(clip, at: i) }
+                        }
+                    }
                     Button("复制文件路径") { model.copyPaths(clip) }
                 }
                 if clip.kind == .picture {
@@ -56,7 +76,7 @@ struct ClipMenu: View {
             if !model.demo { MembershipMenu(model: model, ids: [clip.id]) }
             Divider()
             Button("多选…") { model.beginSelection(); model.mark(clip) }
-            Button("删除", role: .destructive) { model.delete(clip) }
+            Button(clip.protected && !model.demo ? "删除…" : "删除", role: .destructive) { model.delete(clip) }
         }
     }
 }
@@ -74,10 +94,15 @@ struct SelectionBar: View {
             if !model.demo {
                 ViewThatFits(in: .horizontal) {
                     HStack {
+                        Button("顺序粘贴", action: model.startSequence).disabled(model.markedIDs.count < 2)
+                            .help("按卡片编号逐条使用，⌃⌥⌘V 继续。未启用直接粘贴时只复制。")
+                        SelectionFavoriteButton(model: model)
                         MembershipMenu(model: model, ids: model.markedIDs)
                         MergeMenu(model: model)
                     }.fixedSize()
                     Menu("操作") {
+                        Button("顺序粘贴", action: model.startSequence).disabled(model.markedIDs.count < 2)
+                        SelectionFavoriteButton(model: model)
                         MembershipMenu(model: model, ids: model.markedIDs)
                         MergeMenu(model: model)
                     }.fixedSize()
