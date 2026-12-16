@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.1/Memora-0.5.1-Build11-Universal.zip">免费下载 Memora 0.5.1 通用测试版（构建 11）</a></strong> · ZIP · 6.9 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.2/Memora-0.5.2-Build12-Universal.zip">免费下载 Memora 0.5.2 通用测试版（构建 12）</a></strong> · ZIP · 7.0 MB<br>
   macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证<br>
-  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.1">版本说明与校验值</a>
+  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.2">版本说明与校验值</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,13 @@
 1. 打开 Memora，点「开启记录」。先复制「周六看展」，等一秒，再复制「下午三点」。
 2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
 3. 常用内容按 <kbd>⌘D</kbd> 收藏。还可以按来源应用、文件名或内容类型搜索。
+
+## 0.5.2 构建 12 · 剪贴板可靠性改进
+
+- 连续复制时加快检查。搜索、选择和预览期间收到新内容，仍选中原来的卡片。
+- 容量不足以接纳新内容时保留原记录。清空历史后跳过清空前尚未收录的内容。
+- 取消最后一个收藏或工作标记后，重新计算普通记录保留期。存档解锁失败时暂停记录，可在历史记录设置里重试。
+- 复制和直接粘贴有操作提示。未能发送粘贴指令时，请按提示手动粘贴。
 
 ## 0.5.1 检查更新
 

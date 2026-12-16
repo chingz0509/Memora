@@ -5,7 +5,6 @@ import SwiftUI
 
     var active = false
     private var process: Process?
-    private var toast: NSPanel?
 
     func cancel() {
         if let process, process.isRunning { process.terminate() }
@@ -38,8 +37,13 @@ import SwiftUI
             }
         }
     }
+}
 
+@MainActor final class ActionFeedback {
+    private var toast: NSPanel?
+    private(set) var message: String?
     func hideMessage() {
+        message = nil
         toast?.orderOut(nil)
         toast = nil
     }
@@ -66,6 +70,7 @@ import SwiftUI
         window.contentView = content
         window.orderFrontRegardless()
         toast = window
+        self.message = message
         DispatchQueue.main.asyncAfter(deadline: .now() + (success ? 1.5 : 3)) { [weak self, weak window] in
             if self?.toast === window { self?.hideMessage() }
         }
@@ -79,7 +84,7 @@ import SwiftUI
     }
 
     func canRecordScreenshot(from bundle: String) -> Bool {
-        recording && !demo && prefs.excluded[bundle] == nil && Clip.allowed(types: [], app: bundle)
+        recording && !demo && !locked && prefs.excluded[bundle] == nil && Clip.allowed(types: [], app: bundle)
     }
 
     func captureRegion() {
@@ -93,7 +98,7 @@ import SwiftUI
         let recordAtStart = canRecordScreenshot(from: source)
         let wasVisible = panel.isVisible
         screenshot.active = true
-        screenshot.hideMessage()
+        feedback.hideMessage()
         if wasVisible { dismiss() }
         let previous = pasteboard.changeCount
         Task { @MainActor in
@@ -106,14 +111,14 @@ import SwiftUI
                 show()
                 needsCapturePermission = true
             case .failed:
-                screenshot.display("无法启动系统截图工具", success: false)
+                feedback.display("无法启动系统截图工具", success: false)
             case .cancelled:
                 if wasVisible { show() }
             case .copied:
                 let current = targetApp?.bundleIdentifier ?? ""
                 if let message = finishScreenshot(after: previous, allowed: recordAtStart &&
                     canRecordScreenshot(from: source) && canRecordScreenshot(from: current)) {
-                    screenshot.display(message)
+                    feedback.display(message)
                 } else if wasVisible {
                     show()
                 }
@@ -130,7 +135,6 @@ import SwiftUI
         guard allowed, recording, !demo else { return "截图已复制 · 未记录" }
         guard let clip = Clip.read(pasteboard, app: "", name: "区域截图"), clip.kind == .picture,
               pasteboard.changeCount == count else { return "截图已复制 · 未加入历史" }
-        insertClip(clip)
-        return history.clips.first?.id == clip.id ? "截图已复制 · 已加入历史" : "截图已复制 · 历史空间已满"
+        return insertClip(clip) ? "截图已复制 · 已加入历史" : "截图已复制 · 历史空间已满"
     }
 }

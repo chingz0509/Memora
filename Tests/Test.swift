@@ -1,6 +1,37 @@
 import AppKit
 @main struct Test {
+    static func checkCapacity() {
+        var history = History()
+        let mb = 1024 * 1024
+        for n in 1...4 {
+            history.insert(Clip(kind: .picture, content: "image", image: Data(repeating: UInt8(n), count: 15 * mb),
+                                star: n <= 2, work: n > 2))
+        }
+        history.insert(.plain("first", from: "Test"))
+        history.insert(.plain("second", from: "Test"))
+        let ids = history.clips.map(\.id)
+        let tooLarge = Clip(kind: .picture, content: "big", image: Data(repeating: 5, count: 6 * mb))
+        precondition(!history.insert(tooLarge) && history.clips.map(\.id) == ids)
+        history.insert(.plain("first", from: "Test"))
+        precondition(history.clips.count == 6 && history.clips.first?.content == "first")
+        let remaining = history.budget - history.clips.filter(\.protected).reduce(0) { $0 + $1.size }
+        let fits = Clip(kind: .picture, content: "ok", image: Data(repeating: 6, count: remaining - "ok".utf8.count))
+        precondition(history.insert(fits) && history.clips.count == 5 && history.clips.first?.id == fits.id)
+        history.limit = 3
+        history.prune(days: 0)
+        precondition(history.clips.count == 4 && !history.insert(.plain("new", from: "Test")))
+        let work = history.clips.first(where: { $0.work })!
+        precondition(!history.toggleWork(work.id))
+        history.limit = 4
+        precondition(history.toggle(work.id) && history.toggleWork(work.id))
+        precondition(history.clips.first(where: { $0.id == work.id })?.unprotectedAt == nil)
+        let now = Date()
+        precondition(history.toggle(work.id, now: now))
+        precondition(history.clips.first(where: { $0.id == work.id })?.unprotectedAt == now)
+        print("Capacity rejection, fitting replacement, lowered limits and dual protection passed")
+    }
     static func main() {
+        checkCapacity()
         var history = History()
         let s = Clip.plain("一段内容",from:"备忘录")
         let u = Clip.plain("https://EXAMPLE.org",from:"Safari")

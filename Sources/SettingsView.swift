@@ -105,6 +105,16 @@ struct SettingsView: View {
     }
     private var history: some View {
         Group {
+            if !model.storageMessage.isEmpty {
+                SettingsGroup {
+                    Text(model.storageMessage).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
+                    if model.locked {
+                        Button("重试解锁") { model.loadArchive() }
+                    } else if model.saveFailed {
+                        Button("重新保存") { model.persistHistory() }
+                    }
+                }
+            }
             SettingsGroup("本机存储") {
                 LabeledContent("加密保存到这台 Mac") { Toggle("", isOn: Binding(get: { model.prefs.persist }, set: { value in
                     if value { confirmSave = true } else { confirmErase = true }
@@ -112,6 +122,8 @@ struct SettingsView: View {
                 Text(model.prefs.persist ? "保存本次已有和新复制的内容。收藏和工作分组不过期。密钥存入系统钥匙串。" : "仅在本次运行中保留。退出时，历史、收藏和工作分组都会清空。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if model.prefs.persist {
+                    Text("取消最后一个收藏或工作标记后，普通记录的保留期从移出时重新计算。")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Picker("普通记录保留", selection: $model.prefs.days) {
                         ForEach([1,7,30], id: \.self) { days in Text(String(days) + " 天").tag(days) }
                     }.onChange(of: model.prefs.days) { _ in model.pruneHistory() }
@@ -121,9 +133,11 @@ struct SettingsView: View {
                 }.onChange(of: model.prefs.limit) { _ in model.pruneHistory() }
                 Text("总容量约 64 MB。调低上限会立即清理较早的普通记录，优先保留收藏和工作。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                if !model.capacityWarning.isEmpty {
+                    Text(model.capacityWarning).font(.callout).foregroundStyle(.orange)
+                }
             }
             SettingsGroup {
-                if !model.storageMessage.isEmpty { Text(model.storageMessage).foregroundStyle(.orange) }
                 Button("清空全部记录…", role: .destructive) { confirmClear = true }
                     .disabled(model.demo || (model.history.clips.isEmpty && !model.prefs.persist))
             }
@@ -132,7 +146,7 @@ struct SettingsView: View {
     private var privacy: some View {
         Group {
             SettingsGroup("暂停与恢复") {
-                Button(model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)
+                Button(model.locked ? "解锁历史…" : model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)
                 Text("会跳过部分密码管理器与标为保密的内容。复制密码、验证码等信息前，建议先暂停。")
                     .font(.callout).foregroundStyle(.secondary)
             }

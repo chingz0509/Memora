@@ -41,12 +41,16 @@ To save both existing and new clips, turn on **加密保存到这台 Mac** under
 
 The default limit is 100 clips. You can also choose 50, 200 or 500. The content budget is approximately 64 MiB. Older regular clips are evicted first, sometimes before their expiration date. If protected clips fill the available space, new clips cannot be added. Lowering limits may remove regular clips immediately.
 
+Starting in 0.5.2, a clip that cannot fit even after evicting all regular clips is skipped without changing history. Removing the last Favorite or Work flag restarts the regular retention period and preserves the original copy time. If protected clips already exceed the limit, raise the limit before removing the last flag.
+
 ## Archive and deletion
 
 The AES-GCM encrypted archive lives at `~/Library/Application Support/Memora/history-v1.enc`. The login keychain holds the key. If the key is unavailable or authentication fails, Memora leaves the original archive untouched. UserDefaults stores preferences and app exclusions separately.
 
+If the archive cannot be unlocked, recording pauses. Check your keychain and click **重试解锁** (Retry unlock) in History settings, then resume manually. If a write fails, check disk space and your keychain and choose **重新保存** (Retry save) before quitting. Turning off storage or clearing history deletes the original archive.
+
 - **Turn off encrypted storage** and confirm to remove the archive. Current clips remain available in memory until you quit.
-- **Clear all records** to remove history, favorites, Work clips and the archive. Recording continues if it was enabled.
+- **Clear all records** to remove history, favorites, Work clips and the archive. Copies pending at the time of clearing are skipped. Recording continues if it was enabled.
 - Neither action clears the current system clipboard, backups or copies held by other apps.
 
 Direct paste is optional. It requires Accessibility access to send ⌘V to the original app. You can always paste manually.

@@ -49,13 +49,19 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var status: NSStatusItem!
     var panel: Tray!
     lazy var pasteboard = NSPasteboard.general
-    var lastChange = 0
+    var lastChange = 0 { didSet { pendingRead = nil } }
+    private var pendingRead: (owner: pid_t?, attempts: Int)?
     var timer: Timer?
+    private var fastPollingUntil: TimeInterval = 0
+    @Published var capacityWarning = ""
+    @Published var accessDenied = false
     var hotKey: EventHotKeyRef?
     var captureHotKey: EventHotKeyRef?
     @Published var captureKeyAvailable = false
     @Published var needsCapturePermission = false
     let screenshot = RegionCapture()
+    let feedback = ActionFeedback()
+    var pendingPaste: Int?
     var systemShots: SystemShotMonitor?
     @Published var screenshotFolder: URL?
     @Published var screenshotWarning = ""
@@ -72,6 +78,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     lazy var writer = ArchiveWriter(archive)
     @Published var locked = false
     @Published var storageMessage = ""
+    @Published var saveFailed = false
     @Published var prefs = Preferences() {
         didSet {
             #if !PREVIEW
@@ -180,7 +187,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         screenshot.cancel()
-        guard !demo, prefs.persist, !writer.flush() else { return .terminateNow }
+        guard !demo, prefs.persist, !writer.flush() || (locked && !history.clips.isEmpty) else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "部分记录未能保存"
         alert.informativeText = "退出可能丢失更改。请检查钥匙串和磁盘空间。"
@@ -212,6 +219,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             EventHotKeyID(signature: 0x4D454D4F, id: 2), GetApplicationEventTarget(), 0, &captureHotKey) == noErr
     }
     func record() {
+        guard !locked else {
+            if panel != nil { showHistorySettings() }
+            return
+        }
         let firstRun = demo
         if demo {
             demo = false
@@ -222,6 +233,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             installKey()
         }
         timer?.invalidate()
+        timer = nil
         recording.toggle()
         note = ""
         refreshStatus()
@@ -230,37 +242,76 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         refreshSystemShots()
         if recording {
             lastChange = pasteboard.changeCount
-            let t = Timer(timeInterval:0.48,repeats:true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.poll() }
-            }
-            t.tolerance = 0.06
-            RunLoop.main.add(t,forMode:.common)
-            timer = t
+            fastPollingUntil = 0
+            schedulePoll()
+        } else {
+            pendingRead = nil
+            accessDenied = false
         }
     }
+    private func schedulePoll() {
+        let interval = ProcessInfo.processInfo.systemUptime < fastPollingUntil ? 0.04 : 0.10
+        guard timer?.timeInterval != interval else { return }
+        timer?.invalidate()
+        let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.poll() }
+        }
+        t.tolerance = interval * 0.1
+        RunLoop.main.add(t, forMode: .common)
+        timer = t
+    }
     func poll() {
-        guard recording, !screenshot.active else {return}
+        guard recording, !demo, !locked, !screenshot.active else {return}
         if prefs.collectScreenshots == true && prefs.screenshotDirectory == nil && Date() >= nextFolderCheck {
             refreshSystemShots()
         }
         let pb = pasteboard
         let count = pb.changeCount
-        guard count != lastChange else {return}
+        if timer != nil {
+            if count != lastChange { fastPollingUntil = ProcessInfo.processInfo.systemUptime + 1.5 }
+            schedulePoll()
+        }
+        let retry = count == lastChange ? pendingRead : nil
+        guard count != lastChange || retry != nil else {return}
         lastChange = count
         let app = NSWorkspace.shared.frontmostApplication
+        if let retry, retry.owner != app?.processIdentifier { return }
         if let id = app?.bundleIdentifier, prefs.excluded[id] != nil { return }
-        guard var clip = Clip.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用"), pb.changeCount == count else {return}
+        if #available(macOS 15.4, *) {
+            let denied = pb.accessBehavior == .alwaysDeny
+            if denied != accessDenied { accessDenied = denied }
+            if accessDenied { return }
+        }
+        // A writer can claim the pasteboard before publishing any types.
+        // Retry only an empty revision, with the same foreground app.
+        let attempts = retry?.attempts ?? 0
+        if attempts < 2, pb.types?.isEmpty != false {
+            pendingRead = (app?.processIdentifier, attempts + 1)
+            return
+        }
+        guard var clip = Clip.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用"),
+              recording, lastChange == count, pb.changeCount == count else {return}
         clip.sourceIcon = app?.icon
         insertClip(clip)
     }
-    func insertClip(_ clip: Clip) {
-        let previewID = previewing ? selected?.id : nil
-        history.insert(clip)
-        index = previewID.flatMap { id in visible.firstIndex { $0.id == id } } ?? 0
-        if previewing && selected?.id != previewID { closePreview() }
-        note = history.clips.first?.id == clip.id ? "" : "空间已满，请移除部分收藏或工作卡片"
+    @discardableResult
+    func insertClip(_ clip: Clip) -> Bool {
+        guard !locked else { return false }
+        let previous = (previewing || !query.isEmpty || (navigating && panel?.isVisible == true)) ? selected : nil
+        guard history.insert(clip) else {
+            capacityWarning = "空间不足，上一条未收录。请检查条数上限、收藏和工作分组。"
+            return false
+        }
+        capacityWarning = ""
+        if let previous, let position = visible.firstIndex(where: { $0.id == previous.id }) {
+            index = position
+        } else {
+            index = 0
+            if previewing && selected?.identity != previous?.identity { closePreview() }
+        }
         persistHistory()
         recognizeNextImage()
+        return true
     }
     func windowDidResignKey(_ n: Notification) {
         // Finish the current focus change before hiding. Menu tracking can
@@ -298,6 +349,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         guard panel.attachedSheet == nil, !screenshot.active else { return }
         closePreview()
         destination = targetApp
+        poll()
         pruneHistory()
         let pointer = point ?? NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
@@ -305,6 +357,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if !panel.isVisible {
             query = ""
             tab = .history
+            navigating = false
             note = ""
         }
         // A nonactivating panel can take keyboard focus without switching away
@@ -352,28 +405,43 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
     func choose(_ clip: Clip, copyOnly: Bool = false) {
         if demo { note = "示例不会写入剪贴板。点「开启记录」开始使用。"; return }
-        guard clip.write(pasteboard) else {note = "复制失败，请检查原文件是否还在"; return}
+        // Save any pending external copy before replacing the pasteboard.
+        poll()
+        guard clip.write(pasteboard) else {
+            note = clip.files.isEmpty ? "复制失败，请重试" : "复制失败，请检查原文件是否还在"
+            return
+        }
         lastChange = pasteboard.changeCount
+        pendingPaste = nil
         dismiss()
         if !copyOnly && prefs.paste { pasteIfSafe(to: destination, change: lastChange) }
+        else { feedback.display("已复制") }
     }
     func delete(_ item:Clip) {
         closePreview()
         history.remove(item.id)
+        capacityWarning = ""
         pruneHistory()
         persistHistory()
         index = max(0,min(index,visible.count-1))
     }
     func toggleWork(_ item: Clip) {
-        if tab == .work { closePreview() }
-        history.toggleWork(item.id)
-        pruneHistory()
-        persistHistory()
-        index = min(index, max(0, visible.count - 1))
+        changeProtection(item, work: true)
     }
     func favorite(_ item:Clip) {
-        if tab == .favorites { closePreview() }
-        history.toggle(item.id)
+        changeProtection(item, work: false)
+    }
+    private func changeProtection(_ item: Clip, work: Bool) {
+        guard history.clips.contains(where: { $0.id == item.id }) else { return }
+        guard work ? history.toggleWork(item.id) : history.toggle(item.id) else {
+            note = "移出后会被立即清理，请先提高历史条数上限"
+            return
+        }
+        if tab == (work ? .work : .favorites) { closePreview() }
+        if let updated = history.clips.first(where: { $0.id == item.id }), !updated.protected {
+            capacityWarning = ""
+            if prefs.persist { note = "已移回普通记录，保留期从现在起算（\(prefs.days) 天）" }
+        }
         pruneHistory()
         persistHistory()
         index = max(0,min(index,visible.count-1))

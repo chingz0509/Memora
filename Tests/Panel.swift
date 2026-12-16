@@ -1,7 +1,103 @@
 import AppKit
+import CryptoKit
 
 // Exercise the real event loop without registering a hotkey or using the system clipboard.
 @main struct PanelTest {
+    @MainActor static func testReliability(_ model: Controller, board: NSPasteboard) async {
+        model.demo = false
+        model.clearHistory()
+        model.dismiss()
+        let first = Clip.plain("match A", from: "test")
+        let second = Clip.plain("match B", from: "test")
+        precondition(first.write(board))
+        model.record()
+        precondition(model.recording && model.timer != nil)
+        model.poll()
+        precondition(model.history.clips.isEmpty)
+        for i in 0..<8 {
+            precondition(Clip.plain("burst-\(i)", from: "test").write(board))
+            try? await Task.sleep(for: .milliseconds(150))
+        }
+        precondition(model.history.clips.map(\.content) == (0..<8).reversed().map { "burst-\($0)" })
+        precondition(model.timer!.timeInterval < 0.06)
+        board.clearContents()
+        model.poll()
+        precondition(board.setString("delayed", forType: .string))
+        model.poll()
+        precondition(model.history.clips.first?.content == "delayed")
+        board.clearContents()
+        model.poll()
+        model.clearHistory()
+        model.poll()
+        precondition(model.history.clips.isEmpty)
+        print("Delayed writer and cancellation of pending reads passed")
+        precondition(first.write(board))
+        let count = board.changeCount
+        model.clearHistory()
+        model.poll()
+        precondition(model.history.clips.isEmpty && board.changeCount == count)
+        precondition(second.write(board))
+        model.show()
+        precondition(model.selected?.content == second.content)
+        model.insertClip(first)
+        model.query = "match"
+        model.select(1)
+        let chosen = model.selected!.id
+        model.insertClip(.plain("unrelated", from: "test"))
+        precondition(model.selected?.id == chosen && model.index == 1)
+        model.insertClip(.plain("match C", from: "test"))
+        precondition(model.selected?.id == chosen && model.index == 2)
+        model.togglePreview()
+        model.insertClip(.plain("match D", from: "test"))
+        precondition(model.previewing && model.selected?.id == chosen && model.index == 3)
+        model.closePreview()
+        let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        let before = board.changeCount
+        model.choose(Clip(kind: .files, content: "missing", files: [missing]))
+        precondition(model.panel.isVisible && board.changeCount == before && model.note.contains("失败"))
+        precondition(Clip.plain("pending", from: "test").write(board))
+        model.choose(model.selected!, copyOnly: true)
+        model.poll()
+        precondition(model.history.clips.first?.content == "pending" && board.string(forType: .string) == second.content)
+        precondition(model.feedback.message == "已复制")
+        model.prefs.paste = true
+        model.destination = nil
+        model.choose(first)
+        precondition(model.feedback.message?.contains("⌘V") == true && board.string(forType: .string) == first.content)
+        model.prefs.paste = false
+        model.feedback.hideMessage()
+        model.record()
+        precondition(!model.recording && model.timer == nil)
+        model.clearHistory()
+        model.show()
+        print("8/8 private copies at 150 ms, clear boundary, pending copy, stable selection and paste fallback passed")
+    }
+
+    @MainActor static func testSaveFailure() async throws {
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let key = SymmetricKey(size: .bits256)
+        var canSave = false
+        let archive = Archive(url: folder.appendingPathComponent("test.enc")) { _ in
+            guard canSave else { throw VaultError.unavailable }
+            return key
+        }
+        let model = Controller(archive: archive)
+        model.restore(Preferences(started: true, persist: true))
+        model.insertClip(.plain("retry", from: "test"))
+        precondition(!model.writer.flush())
+        for _ in 0..<50 where !model.saveFailed { try await Task.sleep(for: .milliseconds(20)) }
+        precondition(model.saveFailed && !model.storageMessage.isEmpty && model.feedback.message != nil)
+        model.feedback.hideMessage()
+        canSave = true
+        model.persistHistory()
+        precondition(model.writer.flush())
+        for _ in 0..<50 where model.saveFailed { try await Task.sleep(for: .milliseconds(20)) }
+        let saved = try archive.load()
+        precondition(!model.saveFailed && model.storageMessage.isEmpty && saved.first?.content == "retry")
+        print("Save failure feedback and retry passed")
+    }
+
     @MainActor static func testImage() -> Data {
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1080, pixelsHigh: 200,
             bitsPerSample: 8, samplesPerPixel: 4, hasAlpha: true, isPlanar: false,
@@ -72,7 +168,7 @@ import AppKit
         }
         await waitForSelector()
         precondition(board.data(forType: .png) == photo.image && model.history.clips.isEmpty && !model.recognizing)
-        model.screenshot.hideMessage()
+        model.feedback.hideMessage()
         print("Region selection, cancellation, shortcut migration, OCR, pause, exclusions and deduplication passed")
     }
 
@@ -181,6 +277,9 @@ import AppKit
             model.toggle()
             await settle()
             checkPanel("Shortcut callback")
+            await testReliability(model, board: board)
+            try! await testSaveFailure()
+            let afterReliability = board.changeCount
             model.demo = false
             model.history = History()
             for i in (1...10).reversed() {
@@ -188,7 +287,7 @@ import AppKit
             }
             model.query = "Even"
             key(25, "9", .command)
-            precondition(panel.isVisible && board.changeCount == before)
+            precondition(panel.isVisible && board.changeCount == afterReliability)
             key(19, "2", .command)
             precondition(!panel.isVisible && board.string(forType: .string) == "item 4")
             model.show()

@@ -21,7 +21,7 @@ enum ShelfTab: String, CaseIterable {
 struct Clip: Identifiable, Codable {
     // Derived text and transient UI images never belong to the archive.
     enum CodingKeys: String, CodingKey {
-        case id, kind, content, image, files, source, time, star, work, title
+        case id, kind, content, image, files, source, time, star, work, title, unprotectedAt
     }
     private(set) var id = UUID()
     let kind: Kind
@@ -32,6 +32,8 @@ struct Clip: Identifiable, Codable {
     var time = Date()
     var star = false
     var work = false
+    var unprotectedAt: Date?
+    var protected: Bool { star || work }
     var sourceIcon: NSImage?
     var linkPreview: NSImage?
     var title: String?
@@ -110,7 +112,7 @@ struct History {
     mutating func prune(days: Int, now: Date = Date()) {
         if days > 0 {
             let cutoff = now.addingTimeInterval(-Double(days) * 86400)
-            for clip in clips where !clip.star && !clip.work && clip.time < cutoff {
+            for clip in clips where !clip.protected && (clip.unprotectedAt ?? clip.time) < cutoff {
                 remove(clip.id)
             }
         }
@@ -119,33 +121,54 @@ struct History {
     private mutating func trim() {
         var bytes = clips.reduce(0) { $0 + $1.size }
         while clips.count > limit || bytes > budget {
-            guard let item = clips.last(where: {!$0.star && !$0.work}) else { break }
+            guard let item = clips.last(where: { !$0.protected }) else { break }
             bytes -= item.size
             remove(item.id)
         }
     }
-    mutating func insert(_ clip: Clip) {
+    @discardableResult
+    mutating func insert(_ clip: Clip) -> Bool {
         var fresh = clip
         let key = fresh.identity
-        if let old = clips.first(where: { keys[$0.id] == key }) {
+        let old = clips.first(where: { keys[$0.id] == key })
+        if let old {
             fresh.star = old.star
             fresh.work = old.work
             if case .finished = old.recognition { fresh.recognition = old.recognition }
-            remove(old.id)
         }
+        // Reject before evicting anything if even removing every regular clip
+        // would leave too little room. Protected clips also load above a lowered limit.
+        if !fresh.protected {
+            let reserved = clips.lazy.filter(\.protected)
+            guard reserved.count < limit, reserved.reduce(fresh.size, { $0 + $1.size }) <= budget else { return false }
+        }
+        if let old { remove(old.id) }
         clips.insert(fresh, at: 0)
         keys[fresh.id] = key
         trim()
+        return true
     }
     mutating func remove(_ id: UUID) {
         clips.removeAll { $0.id == id }
         keys.removeValue(forKey: id)
     }
-    mutating func toggle(_ id: UUID) {
-        if let i = clips.firstIndex(where: {$0.id == id}) { clips[i].star.toggle() }
+    @discardableResult
+    mutating func toggle(_ id: UUID, now: Date = Date()) -> Bool {
+        toggleProtection(id, flag: \.star, now: now)
     }
-    mutating func toggleWork(_ id: UUID) {
-        if let i = clips.firstIndex(where: { $0.id == id }) { clips[i].work.toggle() }
+    @discardableResult
+    mutating func toggleWork(_ id: UUID, now: Date = Date()) -> Bool {
+        toggleProtection(id, flag: \.work, now: now)
+    }
+    private mutating func toggleProtection(_ id: UUID, flag: WritableKeyPath<Clip, Bool>, now: Date) -> Bool {
+        guard let i = clips.firstIndex(where: { $0.id == id }) else { return false }
+        var item = clips[i]
+        item[keyPath: flag].toggle()
+        // Never turn the only evictable clip into an immediate deletion.
+        guard item.protected || clips.count <= limit else { return false }
+        item.unprotectedAt = item.protected ? nil : now
+        clips[i] = item
+        return true
     }
     func search(_ q: String, tab: ShelfTab) -> [Clip] {
         let terms = q.split(whereSeparator: \.isWhitespace)

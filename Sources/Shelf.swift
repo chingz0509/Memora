@@ -6,7 +6,7 @@ struct Shelf: View {
     @Environment(\.colorScheme) private var scheme
 
     private var recordLabel: String {
-        model.demo ? "开启记录" : model.recording ? "暂停记录" : "继续记录"
+        model.locked ? "解锁历史…" : model.demo ? "开启记录" : model.recording ? "暂停记录" : "继续记录"
     }
 
     private var options: some View {
@@ -124,6 +124,7 @@ struct Shelf: View {
         case .work: return "右键点击卡片，选择「加入工作」"
         case .history:
             if model.demo { return "点「开启记录」开始使用 Memora" }
+            if model.locked { return "存档未解锁，记录已暂停" }
             return model.recording ? "去其他应用复制一段文字，再回来看看" : "记录已暂停"
         }
     }
@@ -136,7 +137,7 @@ struct Shelf: View {
                     .font(.system(size: 30)).foregroundStyle(.secondary)
                 Text(emptyHint).font(.headline)
                 if model.query.isEmpty {
-                    Button(model.retentionHint + " · 设置…", action: model.openSettings).buttonStyle(.link)
+                    Button(model.retentionHint + " · 设置…", action: model.showHistorySettings).buttonStyle(.link)
                 }
             }.frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -165,6 +166,7 @@ struct Shelf: View {
                 }
                 .onAppear { if let id = model.selected?.id { reader.scrollTo(id) } }
                 .onChange(of: model.selected?.id) { id in if let id { reader.scrollTo(id) } }
+                .onChange(of: model.index) { _ in if let id = model.selected?.id { reader.scrollTo(id) } }
             }
         }
     }
@@ -188,10 +190,7 @@ struct Shelf: View {
         .background(.regularMaterial, in: shape)
         .overlay(shape.strokeBorder(.white.opacity(scheme == .dark ? 0.19 : 0.72)))
         .overlay(alignment: .bottom) {
-            if !model.storageMessage.isEmpty {
-                Button(model.storageMessage, action: model.openSettings)
-                    .padding(10).background(.regularMaterial, in: Capsule())
-            } else if !model.note.isEmpty {
+            if !model.note.isEmpty {
                 Text(model.note).font(.callout).padding(.horizontal, 16).padding(.vertical, 9)
                     .background(.thickMaterial, in: Capsule()).shadow(radius: 4)
                     .padding(.bottom, 12).allowsHitTesting(false)
@@ -199,6 +198,15 @@ struct Shelf: View {
                         try? await Task.sleep(for: .seconds(3))
                         if !Task.isCancelled { model.note = "" }
                     }
+            } else if !model.storageMessage.isEmpty {
+                Button(model.storageMessage, action: model.showHistorySettings)
+                    .padding(10).background(.regularMaterial, in: Capsule())
+            } else if model.accessDenied {
+                Text("无法读取剪贴板，请在系统设置中允许 Memora 访问后重新复制。")
+                    .padding(10).background(.regularMaterial, in: Capsule())
+            } else if !model.capacityWarning.isEmpty {
+                Button(model.capacityWarning, action: model.showHistorySettings)
+                    .padding(10).background(.regularMaterial, in: Capsule())
             } else if !model.previewing {
                 UpdateReminder(checker: model.updates, show: model.showUpdates)
             }

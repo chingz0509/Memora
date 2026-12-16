@@ -47,9 +47,19 @@ import Security
         for clip in restored.reversed() { history.insert(clip) }
         history.prune(days: 7, now: now)
         precondition(history.clips.map(\.id) == Array(clips.prefix(3)).map(\.id))
-        history.toggle(clips[2].id)
+        history.toggle(clips[2].id, now: now)
         history.prune(days: 7, now: now)
-        precondition(history.clips.count == 2 && history.clips[1].work)
+        precondition(history.clips.count == 3 && history.clips[2].time == old)
+        try store.save(history.clips)
+        let afterRestart = try store.load()
+        precondition(afterRestart[2].unprotectedAt == now)
+        var restarted = History()
+        for item in afterRestart.reversed() { restarted.insert(item) }
+        restarted.prune(days: 7, now: now.addingTimeInterval(6 * 86400))
+        precondition(restarted.clips.count == 3)
+        restarted.prune(days: 7, now: now.addingTimeInterval(8 * 86400))
+        precondition(restarted.clips.count == 1 && restarted.clips[0].work)
+        try data.write(to: url)
         history.limit = 1
         history.prune(days: 7)
         precondition(history.clips.count == 1 && history.clips[0].work)

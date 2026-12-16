@@ -22,13 +22,24 @@ import CryptoKit
         precondition(!next.demo && !next.recording && next.visible.count == 1)
         precondition(next.selected?.star == true && next.selected?.work == true && next.selected?.id == sample.id)
         let original = try Data(contentsOf: store.url)
-        let locked = Controller(archive: Archive(url: store.url) { _ in throw VaultError.unavailable })
+        var available = false
+        let locked = Controller(archive: Archive(url: store.url) { _ in
+            guard available else { throw VaultError.unavailable }
+            return key
+        })
         locked.restore(saved)
-        locked.history.insert(.plain("temporary", from: "test"))
+        locked.record()
+        precondition(locked.timer == nil && !locked.canRecordScreenshot(from: "test"))
+        precondition(!locked.insertClip(.plain("temporary", from: "test")))
+        precondition(!locked.recording && locked.history.clips.isEmpty && locked.retentionHint.contains("暂停"))
         locked.persistHistory()
         precondition(locked.locked && locked.writer.flush())
         let unchanged = try Data(contentsOf: store.url)
         precondition(unchanged == original)
+        available = true
+        locked.loadArchive()
+        precondition(!locked.locked && locked.storageMessage.isEmpty && !locked.recording)
+        precondition(locked.selected?.id == sample.id)
         next.setPersistence(false)
         precondition(!next.prefs.persist && !FileManager.default.fileExists(atPath: store.url.path))
         print("Opt-in, restart, protected restore, locked archive and disable passed")

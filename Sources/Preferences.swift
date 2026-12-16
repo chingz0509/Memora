@@ -46,7 +46,9 @@ struct Preferences: Codable {
 
 @MainActor extension Controller {
     var retentionHint: String {
-        prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏与工作不过期" : "仅本次使用，退出即清空"
+        if locked { return "存档未解锁，记录已暂停" }
+        if prefs.persist && !storageMessage.isEmpty { return "本机保存异常，请检查历史记录设置" }
+        return prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏与工作不过期" : "仅本次使用，退出即清空"
     }
     func loadState() {
         #if !PREVIEW
@@ -62,33 +64,50 @@ struct Preferences: Codable {
         guard prefs.started else { return }
         demo = false
         history = History(limit: prefs.limit)
-        if prefs.persist {
-            do {
-                let clips = try archive.load()
-                for clip in clips.reversed() { history.insert(clip) }
-                history.prune(days: prefs.days)
-                if history.clips.count != clips.count { persistHistory() }
-                recognizeNextImage()
-            } catch {
-                locked = true
-                storageMessage = "未能解锁历史，原文件已保留。请检查钥匙串后重启。"
-            }
+        if prefs.persist { loadArchive() }
+    }
+    func loadArchive() {
+        guard prefs.persist, !demo, !recording, history.clips.isEmpty else { return }
+        do {
+            let clips = try archive.load()
+            var restored = History(limit: prefs.limit)
+            for clip in clips.reversed() { restored.insert(clip) }
+            restored.prune(days: prefs.days)
+            history = restored
+            locked = false
+            storageMessage = ""
+            if history.clips.count != clips.count { persistHistory() }
+            recognizeNextImage()
+        } catch {
+            locked = true
+            storageMessage = "存档未解锁，记录已暂停。原文件已保留，请检查钥匙串后重试。"
         }
     }
     func persistHistory() {
         guard !demo, prefs.persist, !locked else { return }
         writer.submit(history.clips) { [weak self] ok in
-            self?.storageMessage = ok ? "" : "加密保存失败，部分更改未写入。请检查钥匙串和磁盘。"
+            guard let self else { return }
+            if !ok && !self.saveFailed {
+                self.feedback.display("加密保存失败，请检查历史记录设置", success: false)
+            }
+            self.saveFailed = !ok
+            self.storageMessage = ok ? "" : "加密保存失败，部分更改未写入。请检查钥匙串和磁盘。"
         }
     }
     func pruneHistory() {
         guard !demo else { return }
         let count = history.clips.count
+        let selection = panel?.isVisible == true ? selected?.id : nil
+        if history.limit != prefs.limit { capacityWarning = "" }
         history.limit = prefs.limit
         history.prune(days: prefs.persist ? prefs.days : 0)
         if count != history.clips.count {
-            closePreview()
-            index = min(index, max(0, visible.count - 1))
+            if let selection, let position = visible.firstIndex(where: { $0.id == selection }) {
+                index = position
+            } else {
+                closePreview()
+                index = min(index, max(0, visible.count - 1))
+            }
             persistHistory()
         }
     }
@@ -97,6 +116,7 @@ struct Preferences: Codable {
         if !value {
             do { try writer.clear() }
             catch { storageMessage = "无法移除本地记录，请检查文件权限后重试。"; return }
+            saveFailed = false
             locked = false
             storageMessage = ""
         }
@@ -104,13 +124,21 @@ struct Preferences: Codable {
         if value { pruneHistory(); persistHistory() }
     }
     func clearHistory() {
+        // Ignore copies made before Clear, even if the timer hasn't seen them yet.
+        // Do not touch the system pasteboard in demo or while paused.
+        let boundary = recording && !demo ? pasteboard.changeCount : nil
         if !demo && prefs.persist {
             do { try writer.clear() }
             catch { storageMessage = "清空失败，请检查文件权限。"; return }
+            saveFailed = false
             locked = false
             storageMessage = ""
         }
         closePreview()
+        if let boundary { lastChange = boundary }
+        pendingPaste = nil
+        capacityWarning = ""
+        note = ""
         history = History(limit: prefs.limit)
         index = 0
         query = ""
@@ -119,6 +147,10 @@ struct Preferences: Codable {
     }
     func showUpdates() {
         settingsPage = 3
+        openSettings()
+    }
+    func showHistorySettings() {
+        settingsPage = 1
         openSettings()
     }
     func openSettings() {
@@ -155,17 +187,31 @@ struct Preferences: Codable {
         return app
     }
     func pasteIfSafe(to target: NSRunningApplication?, change: Int) {
-        guard let target, !target.isTerminated, AXIsProcessTrusted() else { return }
+        guard let target, !target.isTerminated, AXIsProcessTrusted() else {
+            feedback.display("已复制，无法直接粘贴。请按 ⌘V", success: false)
+            return
+        }
+        pendingPaste = change
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            guard let self, !self.panel.isVisible, !target.isTerminated,
+            guard let self, self.pendingPaste == change else { return }
+            self.pendingPaste = nil
+            guard self.pasteboard.changeCount == change else {
+                self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
+                return
+            }
+            guard !self.panel.isVisible, !target.isTerminated, !self.screenshot.active,
                   self.targetApp?.processIdentifier == target.processIdentifier,
-                  self.pasteboard.changeCount == change, AXIsProcessTrusted(),
+                  AXIsProcessTrusted(),
                   let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
-                  let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else { return }
+                  let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
+                self.feedback.display("已复制，未发送粘贴指令。请按 ⌘V", success: false)
+                return
+            }
             down.flags = .maskCommand
             up.flags = .maskCommand
             down.postToPid(target.processIdentifier)
             up.postToPid(target.processIdentifier)
+            self.feedback.display("已发送粘贴指令")
         }
     }
 }
