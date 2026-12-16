@@ -11,6 +11,8 @@ struct Shelf: View {
 
     private var options: some View {
         Menu {
+            Button(model.captureKeyAvailable ? "区域截图　" + model.prefs.captureKey.0 : "区域截图",
+                   action: model.captureRegion).disabled(model.demo)
             Button("设置…", action: model.openSettings).keyboardShortcut(",")
             Button(recordLabel, action: model.record)
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
@@ -76,10 +78,20 @@ struct Shelf: View {
             .fixedSize()
             Spacer(minLength: 0)
             HStack(spacing: 10) {
-                if width >= 900, model.selected != nil {
+                if width >= 980, model.selected != nil {
                     Button(action: model.togglePreview) {
                         Label(model.query.isEmpty ? "空格预览" : "⌘Y 预览", systemImage: "eye").font(.callout)
                     }.buttonStyle(.plain).foregroundStyle(.secondary).help("预览选中卡片  ⌘Y")
+                }
+                if !mini {
+                    Button(action: model.captureRegion) {
+                        Image(systemName: "camera.viewfinder")
+                            .font(.system(size: 18, weight: .medium))
+                            .frame(width: 28, height: 28).contentShape(Rectangle())
+                    }.buttonStyle(.plain)
+                    .disabled(model.demo)
+                    .accessibilityLabel("区域截图")
+                    .help(model.demo ? "开启记录后可用区域截图" : model.captureHint)
                 }
                 Button(action: model.record) {
                     HStack(spacing: 6) {
@@ -189,6 +201,16 @@ struct Shelf: View {
             }
         }
         .onChange(of: model.previewing) { if $0 { focused = false } }
+        .alert("允许 Memora 截取屏幕区域", isPresented: $model.needsCapturePermission) {
+            Button("取消", role: .cancel) {}
+            Button("打开系统设置") {
+                if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture") {
+                    NSWorkspace.shared.open(url)
+                }
+            }
+        } message: {
+            Text("请在「隐私与安全性」的屏幕录制权限中允许 Memora，然后重新尝试截图。Memora 仅在你主动框选时截图。")
+        }
         .alert("清空所有记录、收藏和工作分组？", isPresented: $model.clear) {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearHistory() }

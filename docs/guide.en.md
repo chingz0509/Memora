@@ -19,15 +19,22 @@ Press ⌘1 through ⌘9 to use one of the first nine results in the current tab 
 
 Copy an image containing text. Once local recognition finishes, you can search for words in the image. Press Space and choose **复制文字**, or right-click the card and choose **复制图片文字**. Both actions copy only the text. Return still uses the original image. Check the result against the image for errors. File paths do not trigger recognition.
 
+### Region capture (0.5.0 build 9)
+
+After starting recording for the first time, press ⌥⌘A or click the camera on the panel. Drag to select a region, then release to copy the image or press Esc to cancel. No file is saved to the desktop. Follow the macOS prompt for [screen recording permission](https://support.apple.com/guide/mac-help/mchld6aa7d23/mac) when you first use it.
+
+With recording on, search for **区域截图** or words in the image after recognition finishes. When paused or when the foreground app is excluded, the screenshot goes only to the clipboard. Oversized images and images that cannot fit in history are still available to paste. Change or disable the shortcut in General. The **…** menu also provides access on narrow screens.
+
 ### Try a Mac screenshot
 
-With recording on, press Control + Shift + Command + 4 and drag over some sample text. [macOS copies the screenshot to the clipboard](https://support.apple.com/en-us/102646). Once recognition finishes, press ⇧⌘V, search for the words, preview the image and choose **复制文字**. This version has no built-in screenshot button.
+With recording on, press Control + Shift + Command + 4 and drag over some sample text. [macOS copies the screenshot to the clipboard](https://support.apple.com/en-us/102646). Once recognition finishes, press ⇧⌘V, search for the words, preview the image and choose **复制文字**.
 
 ## Keyboard shortcuts
 
 | Keys | Action |
 | --- | --- |
 | ⇧⌘V | Toggle the panel after starting recording. Three alternate shortcuts are available in General |
+| ⌥⌘A | Capture a region or press Esc to cancel (build 9 and later) |
 | ⌘F | Focus search. Separate keywords with spaces |
 | Space or ⌘Y | Toggle preview for the selected clip |
 | ⌘1–9 | Use the corresponding clip in the current results |

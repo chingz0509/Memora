@@ -16,6 +16,65 @@ import AppKit
         return rep.representation(using: .png, properties: [:])!
     }
 
+    @MainActor static func testCapture(_ model: Controller, board: NSPasteboard, photo: Clip) async {
+        func waitForSelector() async {
+            for _ in 0..<100 where model.screenshot.active {
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+            precondition(!model.screenshot.active)
+        }
+        let oldData = Data(#"{"started":true,"persist":true,"days":7,"limit":100,"resume":false,"paste":false,"shortcut":1,"excluded":{}}"#.utf8)
+        let prefs = try! JSONDecoder().decode(Preferences.self, from: oldData)
+        precondition(prefs.captureKey.0 == "⌥⌘A" && prefs.persist && prefs.shortcut == 1)
+        precondition(Preferences(captureShortcut: 3).captureKey.2 == 0)
+        precondition(Preferences(captureShortcut: 99).captureKey.0 == "⌥⌘A")
+        model.clearHistory()
+        model.recording = true
+        model.prefs.excluded["test.excluded"] = "Excluded"
+        precondition(!model.canRecordScreenshot(from: "test.excluded"))
+        precondition(!model.canRecordScreenshot(from: "com.agilebits.onepassword"))
+        precondition(model.canRecordScreenshot(from: "test.allowed"))
+        model.lastChange = board.changeCount
+        let before = board.changeCount
+        model.show()
+        model.beginRegionCapture {
+            precondition(!model.panel.isVisible)
+            return .cancelled
+        }
+        precondition(model.screenshot.active)
+        model.beginRegionCapture { fatalError("Concurrent capture") }
+        await waitForSelector()
+        precondition(model.panel.isVisible && board.changeCount == before && model.history.clips.isEmpty)
+        model.beginRegionCapture {
+            precondition(photo.write(board))
+            model.poll()
+            precondition(model.history.clips.isEmpty)
+            return .copied
+        }
+        await waitForSelector()
+        guard let shot = model.history.clips.first else { fatalError("Screenshot was not recorded") }
+        precondition(shot.source == "区域截图" && shot.identity == photo.identity && !model.panel.isVisible)
+        model.poll()
+        precondition(model.history.clips.count == 1 && model.history.clips.first?.id == shot.id)
+        for _ in 0..<600 where model.recognizing { try? await Task.sleep(for: .milliseconds(100)) }
+        precondition(model.history.search("截图 东京 MEMORA", tab: .history).count == 1)
+        model.clearHistory()
+        let excludedChange = board.changeCount
+        precondition(photo.write(board))
+        _ = model.finishScreenshot(after: excludedChange, allowed: false)
+        model.poll()
+        precondition(model.history.clips.isEmpty && !model.recognizing)
+        model.recording = false
+        model.beginRegionCapture {
+            precondition(photo.write(board))
+            return .copied
+        }
+        await waitForSelector()
+        precondition(board.data(forType: .png) == photo.image && model.history.clips.isEmpty && !model.recognizing)
+        model.screenshot.hideMessage()
+        print("Region selection, cancellation, shortcut migration, OCR, pause, exclusions and deduplication passed")
+    }
+
     @MainActor static func main() {
         setbuf(stdout, nil)
         let app = NSApplication.shared
@@ -30,6 +89,10 @@ import AppKit
             }
             await settle()
             let panel = model.panel!
+            // Wait for the WindowServer to finish displaying the non-activating panel.
+            for _ in 0..<10 where !panel.occlusionState.contains(.visible) {
+                await settle()
+            }
             @MainActor func key(_ code: UInt16, _ chars: String, _ mods: NSEvent.ModifierFlags = []) {
                 app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods,
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
@@ -43,10 +106,20 @@ import AppKit
                 guard visible, panel.isKeyWindow, model.demo, !model.recording else { exit(1) }
             }
             checkPanel("Launch")
+            model.beginRegionCapture { fatalError("Demo must never capture") }
+            precondition(!model.screenshot.active)
+            if CommandLine.arguments.contains("--capture-only") {
+                model.demo = false
+                await testCapture(model, board: board, photo: Clip(kind: .picture, content: "1080 × 200", image: testImage()))
+                board.releaseGlobally()
+                app.terminate(nil)
+                return
+            }
             let original = panel.frame
             key(49, " ")
             await settle()
-            precondition(model.previewing && panel.frame.height > original.height)
+            precondition(model.previewing && panel.frame.height > original.height,
+                         "Preview state \(model.previewing), key \(panel.isKeyWindow), frame \(panel.frame)")
             key(124, "\u{F703}")
             await settle()
             precondition(model.selected?.kind == .text)
@@ -69,9 +142,12 @@ import AppKit
             await settle()
             precondition(model.query == "s " && !model.previewing, "Search lost whitespace: \(model.query)")
             key(125, "\u{F701}")
+            precondition(model.navigating && model.selected != nil,
+                         "Down key: key=\(panel.isKeyWindow), navigating=\(model.navigating), results=\(model.visible.count), marked=\(editor.hasMarkedText())")
             key(49, " ")
+            precondition(model.previewing, "Space key: key=\(panel.isKeyWindow), query=\(model.query), marked=\(editor.hasMarkedText())")
             await settle()
-            precondition(model.previewing)
+            precondition(model.previewing, "Preview closed while waiting, key=\(panel.isKeyWindow)")
             key(49, " ")
             await settle()
             precondition(!model.previewing && model.query == "s ")
@@ -164,6 +240,7 @@ import AppKit
             precondition(!model.recognizing && model.history.clips.isEmpty)
             model.recording = false
             print("File preview, Vision, OCR search, text copy, original image and stale result passed")
+            await testCapture(model, board: board, photo: photo)
             model.openSettings()
             await settle()
             precondition(!panel.isVisible && model.settingsWindow?.isVisible == true)

@@ -15,7 +15,7 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.0/Memora-0.5.0-Universal.zip">免费下载 Memora 0.5.0 通用测试版</a></strong> · ZIP · 6.7 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.5.0/Memora-0.5.0-Build9-Universal.zip">免费下载 Memora 0.5.0 通用测试版（构建 9）</a></strong> · ZIP · 6.8 MB<br>
   macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证<br>
   <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.5.0">版本说明与校验值</a>
 </p>
@@ -49,7 +49,10 @@
 
 ## 0.5.0 新功能
 
-按空格预览整条内容，按 ⌘1–9 使用当前结果的前九张卡片。图片文字也可以搜了。Memora 在 Mac 上识别文字，打开图片预览即可复制识别结果。
+- **区域截图**　按 ⌥⌘A 拖动框选，松开复制，Esc 取消。构建 9 新增，首次使用需允许屏幕录制。
+- **本地 OCR**　搜索截图里的中英文，预览时可复制图片文字。
+- **空格预览**　查看完整文字、图片和文件，用方向键切换。
+- **⌘1–9**　快速使用当前结果中的前九张卡片，沿用直接粘贴设置。
 
 ## 由你决定记多久
 

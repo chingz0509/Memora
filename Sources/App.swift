@@ -9,7 +9,15 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var id = EventHotKeyID()
     GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
     guard id.signature == 0x4D454D4F else {return OSStatus(eventNotHandledErr)}
-    DispatchQueue.main.async { (NSApp.delegate as? Controller)?.toggle() }
+    let action = id.id
+    DispatchQueue.main.async {
+        guard let controller = NSApp.delegate as? Controller else { return }
+        switch action {
+        case 1: controller.toggle()
+        case 2: controller.captureRegion()
+        default: break
+        }
+    }
     return noErr
 }
 
@@ -44,6 +52,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var lastChange = 0
     var timer: Timer?
     var hotKey: EventHotKeyRef?
+    var captureHotKey: EventHotKeyRef?
+    @Published var captureKeyAvailable = false
+    @Published var needsCapturePermission = false
+    let screenshot = RegionCapture()
     var monitor: Any?
     var settingsWindow: NSWindow?
     var destination: NSRunningApplication?
@@ -154,6 +166,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         show()
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        screenshot.cancel()
         guard !demo, prefs.persist, !writer.flush() else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "部分记录未能保存"
@@ -175,6 +188,15 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             installedHandler = true
         }
         shortcut = RegisterEventHotKey(UInt32(prefs.hotkey.1), UInt32(prefs.hotkey.2), EventHotKeyID(signature:0x4D454D4F,id:1), GetApplicationEventTarget(), 0, &hotKey) == noErr
+        installCaptureKey()
+    }
+    func installCaptureKey() {
+        if let old = captureHotKey { UnregisterEventHotKey(old); captureHotKey = nil }
+        captureKeyAvailable = false
+        let key = prefs.captureKey
+        guard !demo, installedHandler, key.2 != 0 else { return }
+        captureKeyAvailable = RegisterEventHotKey(UInt32(key.1), UInt32(key.2),
+            EventHotKeyID(signature: 0x4D454D4F, id: 2), GetApplicationEventTarget(), 0, &captureHotKey) == noErr
     }
     func record() {
         let firstRun = demo
@@ -203,7 +225,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         }
     }
     func poll() {
-        guard recording else {return}
+        guard recording, !screenshot.active else {return}
         let pb = pasteboard
         let count = pb.changeCount
         guard count != lastChange else {return}
@@ -212,6 +234,9 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if let id = app?.bundleIdentifier, prefs.excluded[id] != nil { return }
         guard var clip = Clip.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用"), pb.changeCount == count else {return}
         clip.sourceIcon = app?.icon
+        insertClip(clip)
+    }
+    func insertClip(_ clip: Clip) {
         let previewID = previewing ? selected?.id : nil
         history.insert(clip)
         index = previewID.flatMap { id in visible.firstIndex { $0.id == id } } ?? 0
@@ -253,7 +278,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
 
     func show(under point: NSPoint? = nil) {
-        guard panel.attachedSheet == nil else { return }
+        guard panel.attachedSheet == nil, !screenshot.active else { return }
         closePreview()
         destination = targetApp
         pruneHistory()

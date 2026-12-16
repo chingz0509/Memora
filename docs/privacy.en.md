@@ -10,6 +10,10 @@ On first launch, the panel shows built-in samples. Recording starts only when yo
 
 Memora skips some password managers and entries marked confidential or temporary. Passwords and verification codes copied from websites, chats or documents can still be captured. **Click the green dot to pause before copying sensitive information.**
 
+## Region capture
+
+Starting with 0.5.0 build 9, Memora requests screen recording permission and opens the macOS region selector only when you invoke capture. Releasing the mouse copies the image to the system clipboard without creating a desktop file. When recording is paused or the foreground app is excluded, the image stays out of history and OCR. Exclusions rely on the foreground app and cannot mask other windows in a selection. Check the area before releasing the mouse.
+
 ## Image text
 
 Memora uses Apple Vision on the Mac to recognize text in recorded images. The results are available for search and copying and stay in memory. The archive contains no separate OCR text. Memora processes images again when restoring the encrypted archive. Sensitive text in screenshots can appear in searches.

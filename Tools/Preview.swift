@@ -57,6 +57,7 @@ import CryptoKit
                 model.demo = false
                 model.recording = true
                 model.shortcut = true
+                model.captureKeyAvailable = true
                 model.history = History()
                 model.history.insert(.plain("https://example.org/notes", from: "浏览器"))
                 model.history.insert(.plain("#FFFFEE", from: "示例"))

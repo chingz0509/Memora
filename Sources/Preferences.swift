@@ -12,6 +12,18 @@ struct Preferences: Codable {
     var paste = false
     var shortcut = 0
     var excluded: [String: String] = [:]
+    // An absent value in older archives selects the default shortcut.
+    var captureShortcut: Int?
+    static let captureKeys: [(String, Int, Int)] = [
+        ("⌥⌘A", kVK_ANSI_A, optionKey | cmdKey),
+        ("⇧⌘A", kVK_ANSI_A, shiftKey | cmdKey),
+        ("⌃⌥A", kVK_ANSI_A, controlKey | optionKey),
+        ("关闭", kVK_ANSI_A, 0)
+    ]
+    var captureKey: (String, Int, Int) {
+        let index = captureShortcut ?? 0
+        return Self.captureKeys.indices.contains(index) ? Self.captureKeys[index] : Self.captureKeys[0]
+    }
     static let keys: [(String, Int, Int)] = [
         ("⇧⌘V", kVK_ANSI_V, shiftKey | cmdKey),
         ("⌥⌘V", kVK_ANSI_V, optionKey | cmdKey),

@@ -35,6 +35,9 @@ struct SettingsView: View {
     private var version: String {
         Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.5.0"
     }
+    private var buildNumber: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "9"
+    }
     private let sections = ["通用", "历史记录", "隐私", "关于"]
     private let symbols = ["gearshape", "clock.arrow.circlepath", "hand.raised", "info.circle"]
 
@@ -79,6 +82,19 @@ struct SettingsView: View {
                 if !model.demo && !model.shortcut {
                     Text("快捷键不可用，请更换组合。").foregroundStyle(.orange)
                 }
+                Picker("区域截图", selection: Binding(get: { model.prefs.captureShortcut ?? 0 }, set: {
+                    model.prefs.captureShortcut = $0
+                    if !model.demo { model.installCaptureKey() }
+                })) {
+                    ForEach(Preferences.captureKeys.indices, id: \.self) { i in
+                        Text(Preferences.captureKeys[i].0).tag(i)
+                    }
+                }
+                if !model.demo && model.prefs.captureKey.2 != 0 && !model.captureKeyAvailable {
+                    Text("截图快捷键不可用，请换一个组合，或点面板上的相机。").foregroundStyle(.orange)
+                }
+                Text("拖动框选，松开复制，Esc 取消。记录开启时会加入历史并识别文字，暂停时只复制。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 LabeledContent("回车、双击或 ⌘1–9 直接粘贴") { Toggle("", isOn: $model.prefs.paste).labelsHidden() }
                 if model.prefs.paste && !trusted {
                     Text("需要辅助功能权限。未授权时仅复制，请按 ⌘V 粘贴。").foregroundStyle(.secondary)
@@ -168,7 +184,7 @@ struct SettingsView: View {
                     case 1: history
                     case 2: privacy
                     default:
-                        SettingsGroup("Memora \(version)") {
+                    SettingsGroup("Memora \(version) · 构建 \(buildNumber)") {
                             Text("让复制拥有记忆。").font(.headline)
                             Text("本地运行，不上传剪贴板内容，不收集使用统计。")
                             Text("欢迎向邀请你的人反馈使用场景、操作步骤和 macOS 版本。请勿提供剪贴板原文，截图请打码。")
