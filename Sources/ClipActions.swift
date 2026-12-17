@@ -6,8 +6,20 @@ struct DeletionRequest: Identifiable {
     enum Action { case single, selection, unstar, unstarSingle }
     let id = UUID()
     let action: Action
-    let ids: Set<UUID>
-    let protectedCount: Int
+    let times: [UUID: Date]
+    let protectedIDs: Set<UUID>
+    var count: Int { times.count }
+    var protectedCount: Int { protectedIDs.count }
+
+    init(action: Action, clips: [Clip]) {
+        self.action = action
+        times = Dictionary(uniqueKeysWithValues: clips.map { ($0.id, $0.time) })
+        protectedIDs = Set(clips.filter(\.protected).map(\.id))
+    }
+
+    func matches(_ clip: Clip) -> Bool {
+        times[clip.id] == clip.time && protectedIDs.contains(clip.id) == clip.protected && !clip.expired
+    }
 }
 
 extension Clip {
@@ -139,25 +151,31 @@ extension Clip {
         guard selecting, deletion == nil else { return }
         let clips = visible.filter { markedIDs.contains($0.id) }
         guard !clips.isEmpty else { return }
-        deletion = DeletionRequest(action: .selection, ids: Set(clips.map(\.id)), protectedCount: clips.filter(\.protected).count)
+        deletion = DeletionRequest(action: .selection, clips: clips)
     }
 
     func delete(_ item: Clip) {
         guard !locked, !selecting, deletion == nil,
               let current = visible.first(where: { $0.id == item.id }) else { return }
-        let request = DeletionRequest(action: .single, ids: [item.id], protectedCount: current.protected ? 1 : 0)
+        let request = DeletionRequest(action: .single, clips: [current])
         if current.protected && !demo { deletion = request }
         else { confirmDeletion(request) }
     }
 
     func confirmDeletion(_ request: DeletionRequest) {
         guard !locked, selecting == (request.action == .selection || request.action == .unstar) else { return }
+        // A copy can still be on the pasteboard when the user confirms.
+        poll()
         deletion = nil
-        var ids = request.ids.intersection(visible.map(\.id))
+        var ids = Set(visible.filter(request.matches).map(\.id))
         if selecting { ids.formIntersection(markedIDs) }
-        guard !ids.isEmpty else { return }
+        let skipped = request.count - ids.count
+        guard !ids.isEmpty else {
+            note = "记录已变化，已跳过全部 \(skipped) 条"
+            return
+        }
         if request.action == .unstar || request.action == .unstarSingle {
-            setFavorites(ids, starred: false)
+            setFavorites(ids, starred: false, skipped: skipped)
             return
         }
         let previous = selected?.id
@@ -167,7 +185,7 @@ extension Clip {
         capacityWarning = ""
         refreshResults(keeping: previous)
         persistHistory()
-        note = ""
+        note = skipped == 0 ? "" : "已删除 \(ids.count) 条，跳过 \(skipped) 条已变化的记录"
         focus += 1
     }
 
@@ -180,13 +198,13 @@ extension Clip {
         let ids = markedIDs.intersection(visible.map(\.id))
         guard !ids.isEmpty else { return }
         if allSelectedStarred && prefs.storage == .favorites {
-            deletion = DeletionRequest(action: .unstar, ids: ids, protectedCount: ids.count)
+            deletion = DeletionRequest(action: .unstar, clips: visible.filter { ids.contains($0.id) })
         } else {
             setFavorites(ids, starred: !allSelectedStarred)
         }
     }
 
-    private func setFavorites(_ ids: Set<UUID>, starred: Bool) {
+    private func setFavorites(_ ids: Set<UUID>, starred: Bool, skipped: Int = 0) {
         let previous = selected?.id
         var updated = history
         let changes = history.clips.filter { ids.contains($0.id) && $0.star != starred }
@@ -202,8 +220,18 @@ extension Clip {
         refreshResults(keeping: previous)
         if markedIDs.isEmpty { endSelection(); focus += 1 }
         persistHistory()
-        note = starred ? "已收藏 \(changes.count) 条记录" + (prefs.storage == .session ? "，仅本次有效" : "")
-                       : "已取消 \(changes.count) 条收藏"
+        note = favoriteMessage(starred: starred, count: changes.count)
+        if skipped > 0 { note += "，跳过 \(skipped) 条已变化的记录" }
+    }
+
+    func favoriteMessage(starred: Bool, count: Int) -> String {
+        let action = starred ? "已收藏" : "已取消收藏"
+        let summary = count == 1 ? action : "\(action) \(count) 条"
+        switch prefs.storage {
+        case .session: return summary + "，仅本次有效，退出后清空"
+        case .favorites: return summary + (starred ? "，退出后保留" : "，退出后清空")
+        case .all: return summary
+        }
     }
 
     func startEditing(_ item: Clip) {

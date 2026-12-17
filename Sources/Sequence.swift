@@ -44,8 +44,11 @@ import Carbon.HIToolbox
             }
             return
         }
-        guard !demo, !locked, let id = sequenceIDs.first, pendingPaste == nil,
-              panel?.attachedSheet == nil, !screenshot.active, draft == nil, !selecting else { return }
+        guard !demo, !locked, let id = sequenceIDs.first else { return }
+        if let reason = sequenceBlocker {
+            sequenceFeedback(reason)
+            return
+        }
         guard let item = history.clips.first(where: { $0.id == id && !$0.expired }) else {
             sequenceFeedback("记录已移除，请打开面板跳过或结束")
             return
@@ -69,8 +72,17 @@ import Carbon.HIToolbox
         feedback.display("已复制，请按 ⌘V · " + hint)
     }
 
+    private var sequenceBlocker: String? {
+        if pendingPaste != nil { return "正在粘贴，请稍候" }
+        if screenshot.active { return "请先完成或取消截图" }
+        if panel?.attachedSheet != nil { return "请先处理面板中的对话框" }
+        if draft != nil { return "顺序粘贴已暂停，请回到面板完成或取消编辑" }
+        if selecting { return "顺序粘贴已暂停，请先退出多选" }
+        return nil
+    }
+
     private func sequenceFeedback(_ text: String) {
-        if panel?.isVisible == true { note = text }
+        if panel?.isVisible == true && panel?.attachedSheet == nil { note = text }
         else { feedback.display(text, success: false) }
     }
 }

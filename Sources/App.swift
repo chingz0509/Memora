@@ -142,6 +142,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             #if !PREVIEW
             prefs.save()
             #endif
+            if oldValue.resume != prefs.resume { refreshStatus() }
         }
     }
 
@@ -323,6 +324,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         guard status != nil else { return }
         status.button?.image = Brand.statusImage(side: 19, filled: recording)
         status.button?.toolTip = "打开 Memora · " + (skipNext ? "将跳过下一次复制" : recording ? "正在记录" : pauseHint ?? "未记录")
+            + (demo || locked ? "" : prefs.resume ? " · 下次启动自动记录" : " · 下次启动不自动记录")
         status.button?.setAccessibilityLabel("打开 Memora")
     }
     func installKey() {
@@ -349,8 +351,14 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             if panel != nil { showHistorySettings() }
             return
         }
+        let firstRun = demo
         cancelResume()
         setRecording(!recording)
+        guard !firstRun else { return }
+        let state = recording ? "已继续记录" : "已暂停记录"
+        let message = state + (prefs.resume ? "，下次启动将自动记录" : "，下次启动不会自动记录")
+        if panel?.isVisible == true { note = message }
+        else { feedback.display(message) }
     }
     func setRecording(_ enabled: Bool) {
         guard enabled != recording, !locked else { return }
@@ -368,13 +376,13 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         timer = nil
         recording = enabled
         note = ""
-        refreshStatus()
         if firstRun && prefs.storage == .session { note = "退出即清空。可在设置 → 历史记录中加密保存收藏或全部内容。" }
         if !recording && prefs.resume && prefs.pauseUntil == nil { prefs.resume = false }
+        refreshStatus()
         refreshSystemShots()
         if recording {
             lastChange = pasteboard.changeCount
-            fastPollingUntil = 0
+            fastPollingUntil = ProcessInfo.processInfo.systemUptime + 1.5
             schedulePoll()
         } else {
             skipNext = false
@@ -383,7 +391,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         }
     }
     private func schedulePoll() {
-        let interval = ProcessInfo.processInfo.systemUptime < fastPollingUntil ? 0.04 : 0.10
+        // Start fast too: waiting for the first slow poll loses the head of a burst.
+        let interval = ProcessInfo.processInfo.systemUptime < fastPollingUntil ? 0.02 : 0.06
         guard timer?.timeInterval != interval else { return }
         timer?.invalidate()
         let t = Timer(timeInterval: interval, repeats: true) { [weak self] _ in
@@ -445,7 +454,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         guard !locked else { return false }
         if history.clips.contains(where: \.expired) { pruneHistory() }
         let previous = (previewing || !query.isEmpty || (navigating && panel?.isVisible == true)) ? selected : nil
-        guard history.insert(clip) else {
+        guard history.insert(clip, promoteUsed: prefs.promoteUsed == true) else {
             capacityWarning = "空间不足，上一条未收录。请检查容量上限、收藏和分组。"
             return false
         }
@@ -585,8 +594,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
     func favorite(_ item:Clip) {
         guard !locked, deletion == nil, !selecting else { return }
-        if !demo, prefs.storage == .favorites, history.clips.contains(where: { $0.id == item.id && $0.star }) {
-            deletion = DeletionRequest(action: .unstarSingle, ids: [item.id], protectedCount: 1)
+        if !demo, prefs.storage == .favorites, let current = history.clips.first(where: { $0.id == item.id && $0.star }) {
+            deletion = DeletionRequest(action: .unstarSingle, clips: [current])
             return
         }
         changeProtection(item, work: false)
@@ -599,8 +608,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return
         }
         if tab == (work ? .work : .favorites) { closePreview() }
-        if !work && !item.star && prefs.storage == .session && !demo {
-            note = "已收藏，仅本次有效。可在历史记录设置中单独保存收藏。"
+        if !work && !demo, let updated = history.clips.first(where: { $0.id == item.id }) {
+            note = favoriteMessage(starred: updated.star, count: 1)
         }
         if let updated = history.clips.first(where: { $0.id == item.id }), !updated.protected {
             capacityWarning = ""

@@ -172,6 +172,37 @@ import CryptoKit
         print("Region selection, cancellation, shortcut migration, OCR, pause, exclusions and deduplication passed")
     }
 
+    @MainActor static func testSearchLayout(_ model: Controller) {
+        func searchField(in view: NSView) -> NSTextField? {
+            if let field = view as? NSTextField, field.stringValue == "预算" { return field }
+            for child in view.subviews {
+                if let field = searchField(in: child) { return field }
+            }
+            return nil
+        }
+
+        model.history = History()
+        model.sourceFilter = "Microsoft Visual Studio Code"
+        for index in 1...100 {
+            model.history.insert(.plain("预算表 \(index)", from: model.sourceFilter!))
+        }
+        model.query = "预算"
+        model.index = 99
+        for width: CGFloat in [620, 780, 850, 965, 1040, 1160, 1190] {
+            let height = model.prefs.height
+            let root = Shelf(model: model).frame(width: width, height: height)
+            let host = NSHostingView(rootView: root)
+            let bounds = NSRect(x: 0, y: 0, width: width, height: height)
+            let window = NSWindow(contentRect: bounds, styleMask: [.borderless], backing: .buffered, defer: false)
+            window.contentView = host
+            host.layoutSubtreeIfNeeded()
+            window.displayIfNeeded()
+            guard let field = searchField(in: host) else { fatalError("Missing search field") }
+            precondition(field.frame.width >= 90 && !window.isVisible, "Search collapsed at \(width)")
+        }
+        print("Search input with long app name and three-digit position passed at seven widths")
+    }
+
     @MainActor static func testOffscreen(_ model: Controller, board: NSPasteboard) {
         // Leave the app delegate unset so launch cannot show the tray or claim focus.
         let frame = Controller.panelFrame(in: NSRect(x: 0, y: 0, width: 1280, height: 800),
@@ -197,6 +228,7 @@ import CryptoKit
         model.chooseNumber(1)
         precondition(board.string(forType: .string) == "item 4" && model.feedback.message == "已复制")
         precondition(!panel.isVisible && !panel.isKeyWindow && !NSApp.windows.contains(where: { $0.isVisible }))
+        testSearchLayout(model)
         print("Offscreen panel layout and filtered shortcuts passed. Foreground interaction tests skipped.")
     }
 
@@ -469,7 +501,7 @@ import CryptoKit
                 precondition(model.markedIDs.count == 2)
                 key(51, "\u{7f}", .command)
                 await settle()
-                precondition(model.deletion?.ids.count == 2 && model.history.clips.count == 2)
+                precondition(model.deletion?.count == 2 && model.history.clips.count == 2)
                 precondition(panel.attachedSheet != nil, "Missing confirmation sheet")
                 model.deletion = nil
                 await settle()

@@ -167,6 +167,7 @@ struct ClipEditor: View {
             .accessibilityLabel("编辑副本")
             HStack {
                 Text("收起保留草稿，退出后清空。")
+                if !model.sequenceIDs.isEmpty { Text("顺序粘贴已暂停 · 剩余 \(model.sequenceIDs.count) 条") }
                 Spacer()
                 Text("\(model.draft?.count ?? 0) 字").monospacedDigit()
             }.font(.callout).foregroundStyle(.secondary)

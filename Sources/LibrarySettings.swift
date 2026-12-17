@@ -46,7 +46,7 @@ struct StorageControls: View {
         var projected = history
         projected.limit = n
         projected.budget = m * 1_048_576
-        projected.prune(days: prefs.storage == .all ? d : 0)
+        projected.prune(days: prefs.storage == .all ? d : 0, promoteUsed: prefs.promoteUsed == true)
         let removed = history.clips.count - projected.clips.count
         let before = Dictionary(uniqueKeysWithValues: history.clips.map { ($0.id, $0.time) })
         let apply = {
@@ -92,7 +92,8 @@ struct StorageControls: View {
             Picker("内容容量上限", selection: Binding(get: { mb }, set: { limits(capacity: $0) })) {
                 ForEach([32,64,128,256], id: \.self) { n in Text("\(n) MiB").tag(n) }
             }
-            Text("按内容大小估算，含格式与文件路径。达到任一上限时优先移除较早的普通记录。")
+            Text("按内容大小估算，含格式与文件路径。达到任一上限时优先移除" +
+                 (prefs.promoteUsed == true ? "最久未使用的普通记录。" : "较早复制的普通记录。"))
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             if !model.capacityWarning.isEmpty {
                 Text(model.capacityWarning).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)

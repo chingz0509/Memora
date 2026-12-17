@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.4/Memora-0.6.4-Build19-Universal.zip">Download Memora 0.6.4 for Mac (build 19)</a></strong> · ZIP · 8.1 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.5/Memora-0.6.5-Build20-Universal.zip">Download Memora 0.6.5 for Mac (build 20)</a></strong> · ZIP · 8.2 MB<br>
   macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple<br>
-  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.4">Release notes and checksum</a>
+  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.5">Release notes and checksum</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,13 @@ Unzip the download and drag Memora to Applications. The beta targets Apple silic
 1. Open Memora and click **开启记录** (Start recording). Copy “Saturday exhibition”, wait a second, then copy “3 PM”.
 2. Press <kbd>⇧⌘V</kbd> and search for “exhibition”. Select the first clip, press <kbd>Return</kbd> to copy it, then <kbd>⌘V</kbd> to paste.
 3. Press <kbd>⌘D</kbd> to star a clip. You can also search by source app, file name or content type.
+
+## 0.6.5 build 20 · Everyday reliability
+
+- Search stays readable on narrow panels with long app names. Memora checks the clipboard more often when recording starts and during rapid copies.
+- Deletion and unstar confirmations skip clips copied again while the prompt was open. Undo reports restored, merged and expired clips separately.
+- Sequential paste explains why it paused. Recording controls show what happens at the next launch. Draft and favorite messages reflect storage preferences, and save warnings appear separately.
+- With promotion enabled, capacity cleanup removes the least recently used regular clips first. Retention periods and explicit expiration dates stay unchanged.
 
 ## 0.6.4 build 19 · Privacy and retention
 

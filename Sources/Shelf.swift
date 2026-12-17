@@ -53,7 +53,7 @@ struct Shelf: View {
         }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("更多操作")
     }
 
-    private var typeFilter: some View {
+    private func typeFilter(showLabel: Bool) -> some View {
         Menu {
             Picker("类型", selection: $model.kind) {
                 Text("全部类型").tag(Kind?.none)
@@ -85,10 +85,13 @@ struct Shelf: View {
         } label: {
             HStack(spacing: 4) {
                 Image(systemName: !model.hasFilters ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                if let source = model.sourceFilter {
-                    Text(verbatim: source.isEmpty ? "未知来源" : source).font(.callout).lineLimit(1).frame(maxWidth: 65)
-                } else if model.dateFilter != .all { Text(model.dateFilter.title).font(.callout) }
-                else if let kind = model.kind { Text(kind.rawValue).font(.callout) }
+                if showLabel {
+                    if let source = model.sourceFilter {
+                        let name = source.isEmpty ? "未知来源" : source
+                        Text(verbatim: name.count > 7 ? String(name.prefix(6)) + "…" : name).font(.callout)
+                    } else if model.dateFilter != .all { Text(model.dateFilter.title).font(.callout) }
+                    else if let kind = model.kind { Text(kind.rawValue).font(.callout) }
+                }
             }
             .foregroundStyle(!model.hasFilters ? Color.secondary : Color.accentColor)
         }
@@ -97,42 +100,45 @@ struct Shelf: View {
     }
 
     private func toolbar(width: CGFloat) -> some View {
-        let compact = width < 780
-        let mini = width < 550
+        let compact = width < 1040
+        let mini = width < 730
         return HStack(spacing: mini ? 6 : compact ? 12 : 18) {
-            if !mini {
+            if width >= 620 {
                 MemoraWordmark(compact: compact)
             }
             HStack(spacing: 9) {
-                typeFilter
+                typeFilter(showLabel: width >= 1160)
                 TextField("搜索", text: $model.query).textFieldStyle(.plain).focused($focused)
+                    .frame(minWidth: width < 560 ? 64 : 96)
                     .onAppear { focused = true }
                     .onChange(of: model.focus) { _ in focused = true }
                     .simultaneousGesture(TapGesture().onEnded { model.navigating = false })
                 if !model.query.isEmpty {
-                    Text("\(model.visible.isEmpty ? 0 : model.index + 1)/\(model.visible.count)")
-                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
-                        .help("当前位置 / 匹配记录数")
+                    if width >= 560 {
+                        Text("\(model.visible.isEmpty ? 0 : model.index + 1)/\(model.visible.count)")
+                            .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                            .help("当前位置 / 匹配记录数")
+                    }
                     Button(action: model.clearQuery) { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).accessibilityLabel("清除搜索")
                 }
             }
-            .font(.system(size: 15)).padding(.horizontal, 13).frame(maxWidth: 236, minHeight: 34)
+            .font(.system(size: 15)).padding(.horizontal, 13).frame(maxWidth: mini ? 240 : compact ? 280 : 340, minHeight: 34)
             .background(.primary.opacity(0.045), in: Capsule())
             .overlay(Capsule().strokeBorder(.primary.opacity(0.065)))
             .help("搜索内容、图片文字、来源、类型、分组或文件路径  ⌘F")
-            .padding(.trailing, width > 960 ? 24 : 0)
+            .layoutPriority(1)
 
             GroupTabs(model: model, compact: compact, mini: mini)
             Spacer(minLength: 0)
             HStack(spacing: 10) {
-                if width >= 960 || model.keepOpen {
+                if width >= 960 || (model.keepOpen && !mini) {
                     Button { model.keepOpen.toggle() } label: {
                         Image(systemName: model.keepOpen ? "pin.fill" : "pin")
                             .foregroundStyle(model.keepOpen ? Color.accentColor : .secondary)
                     }.buttonStyle(.plain).help("保持面板打开").accessibilityLabel("保持面板打开")
                 }
-                if width >= 1120, model.selected != nil {
+                if width >= 1120, model.recording, model.selected != nil {
                     Button(action: model.togglePreview) {
                         Label(model.query.isEmpty ? "空格预览" : "⌘Y 预览", systemImage: "eye").font(.callout)
                     }.buttonStyle(.plain).foregroundStyle(.secondary).help("预览选中卡片  ⌘Y")
@@ -143,7 +149,7 @@ struct Shelf: View {
                             .frame(width: 26, height: 28).contentShape(Rectangle())
                     }.buttonStyle(.plain).help("多选 · ⌘ 点选或 ⇧ 连选").accessibilityLabel("多选")
                 }
-                if !mini {
+                if width >= 660 {
                     Button(action: model.captureRegion) {
                         Image(systemName: "camera.viewfinder")
                             .font(.system(size: 18, weight: .medium))
@@ -168,7 +174,7 @@ struct Shelf: View {
                     Button(recordLabel, action: model.record)
                     PauseOptions(model: model)
                 }
-                if !compact {
+                if width >= 850 {
                     Button(action: model.openSettings) { Image(systemName: "gearshape").font(.system(size: 16)) }
                         .buttonStyle(.plain).help("设置  ⌘,")
                 }
@@ -218,7 +224,7 @@ struct Shelf: View {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, clip in
                             Tile(item: clip, active: model.selecting ? model.markedIDs.contains(clip.id) : model.index == i,
                                  pin: { model.favorite(clip) }, shortcut: !model.selecting && i < 9 ? i + 1 : nil,
-                                 selecting: model.selecting, mergeNumber: numbers[clip.id], cardHeight: model.prefs.height - 88,
+                                 selecting: model.selecting, mergeNumber: numbers[clip.id], cardHeight: model.prefs.height - 88 - warningHeight,
                                  dragModel: model.demo || model.selecting ? nil : model,
                                  query: model.query, groupNames: model.groups.filter { clip.groupIDs?.contains($0.id) == true }.map(\.name))
                                 .overlay {
@@ -247,21 +253,62 @@ struct Shelf: View {
         }
     }
 
+    private var warningHeight: CGFloat {
+        model.storageMessage.isEmpty && !model.accessDenied && model.capacityWarning.isEmpty ? 0 : 28
+    }
+
+    private func warningText(_ message: String, short: String) -> some View {
+        ViewThatFits(in: .horizontal) {
+            Text(message).fixedSize()
+            Text(short)
+        }
+        .accessibilityLabel(message)
+        .help(message)
+    }
+
+    // Persistent failures need their own space, even during a timed undo or a draft.
+    @ViewBuilder private var warnings: some View {
+        if warningHeight > 0 {
+            HStack(spacing: 16) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                if !model.storageMessage.isEmpty {
+                    Button(action: model.showHistorySettings) {
+                        warningText(model.storageMessage, short: model.locked ? "存档未解锁" : "保存异常 · 查看设置")
+                    }
+                }
+                if model.accessDenied {
+                    warningText("无法读取剪贴板，请在系统设置中允许 Memora 访问后重新复制", short: "无剪贴板访问权限")
+                }
+                if !model.capacityWarning.isEmpty {
+                    Button(action: model.showHistorySettings) {
+                        warningText(model.capacityWarning, short: String(model.capacityWarning.prefix { $0 != "，" && $0 != "。" }))
+                    }
+                }
+            }
+            .lineLimit(1).font(.callout).buttonStyle(.link)
+            .padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: warningHeight)
+            .background(.orange.opacity(0.10))
+        }
+    }
+
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: 19, style: .continuous)
         GeometryReader { geometry in
-            if model.draft != nil {
-                ClipEditor(model: model)
-            } else if model.previewing, let clip = model.selected {
-                ClipPreview(model: model, clip: clip).id(clip.id)
-            } else {
-                VStack(spacing: 0) {
+            VStack(spacing: 0) {
+                if model.draft != nil {
+                    warnings
+                    ClipEditor(model: model)
+                } else if model.previewing, let clip = model.selected {
+                    warnings
+                    ClipPreview(model: model, clip: clip).id(clip.id)
+                } else {
                     if model.selecting {
                         SelectionBar(model: model)
                     } else {
                         toolbar(width: geometry.size.width)
                     }
                     Divider().padding(.horizontal, 14).opacity(0.55)
+                    warnings
                     cards.frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
             }
@@ -272,48 +319,48 @@ struct Shelf: View {
         .background(.regularMaterial, in: shape)
         .overlay(shape.strokeBorder(.white.opacity(scheme == .dark ? 0.19 : 0.72)))
         .overlay(alignment: .bottom) {
-            if !model.note.isEmpty {
-                Text(model.note).font(.callout).padding(.horizontal, 16).padding(.vertical, 9)
-                    .background(.thickMaterial, in: Capsule()).shadow(radius: 4)
-                    .padding(.bottom, 12).allowsHitTesting(false)
-                    .task(id: model.note) {
-                        try? await Task.sleep(for: .seconds(3))
-                        if !Task.isCancelled { model.note = "" }
+            VStack(spacing: 0) {
+                if !model.note.isEmpty {
+                    Text(model.note).font(.callout).padding(.horizontal, 16).padding(.vertical, 9)
+                        .background(.thickMaterial, in: Capsule()).shadow(radius: 4)
+                        .padding(.bottom, 12).allowsHitTesting(false)
+                        .task(id: model.note) {
+                            try? await Task.sleep(for: .seconds(3))
+                            if !Task.isCancelled { model.note = "" }
+                        }
+                }
+                if model.draft == nil && !model.selecting {
+                    HStack(spacing: 8) {
+                        if model.skipNext {
+                            Button(model.sequenceIDs.isEmpty ? "将跳过下一次复制 · 取消" : "取消跳过", action: model.toggleSkip)
+                                .buttonStyle(.plain).padding(9).background(.regularMaterial, in: Capsule())
+                        }
+                        if !model.sequenceIDs.isEmpty {
+                            SequenceControls(model: model)
+                        }
+                        if let undo = model.undoBatch, !model.previewing {
+                            Button(model.sequenceIDs.isEmpty ? "已删除 \(undo.clips.count) 条 · 撤销  ⌘Z" : "撤销删除", action: model.undoDeletion)
+                                .buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 8)
+                                .background(.thickMaterial, in: Capsule()).shadow(radius: 3)
+                        }
+                    }.padding(.bottom, 10)
+                    if !model.previewing && model.note.isEmpty && !model.skipNext && model.sequenceIDs.isEmpty &&
+                        model.undoBatch == nil && warningHeight == 0 {
+                        UpdateReminder(checker: model.updates, show: model.showUpdates)
                     }
-            } else if model.skipNext {
-                Button("将跳过下一次复制 · 取消", action: model.toggleSkip)
-                    .buttonStyle(.plain).padding(9).background(.regularMaterial, in: Capsule()).padding(.bottom, 10)
-            } else if model.selecting || model.draft != nil {
-                EmptyView()
-            } else if !model.sequenceIDs.isEmpty {
-                SequenceControls(model: model).padding(.bottom, 10)
-            } else if let undo = model.undoBatch, !model.previewing {
-                Button("已删除 \(undo.clips.count) 条 · 撤销  ⌘Z", action: model.undoDeletion)
-                    .buttonStyle(.plain).padding(.horizontal, 14).padding(.vertical, 8)
-                    .background(.thickMaterial, in: Capsule()).shadow(radius: 3).padding(.bottom, 10)
-            } else if !model.storageMessage.isEmpty {
-                Button(model.storageMessage, action: model.showHistorySettings)
-                    .padding(10).background(.regularMaterial, in: Capsule())
-            } else if model.accessDenied {
-                Text("无法读取剪贴板，请在系统设置中允许 Memora 访问后重新复制。")
-                    .padding(10).background(.regularMaterial, in: Capsule())
-            } else if !model.capacityWarning.isEmpty {
-                Button(model.capacityWarning, action: model.showHistorySettings)
-                    .padding(10).background(.regularMaterial, in: Capsule())
-            } else if !model.previewing {
-                UpdateReminder(checker: model.updates, show: model.showUpdates)
+                }
             }
         }
         .onChange(of: model.previewing) { if $0 { focused = false } }
         .alert(item: $model.deletion) { request in
             if request.action == .unstar || request.action == .unstarSingle {
-                return Alert(title: Text("取消 \(request.ids.count) 条收藏？"),
+                return Alert(title: Text("取消 \(request.count) 条收藏？"),
                              message: Text("仅保存收藏时，这些记录会从加密存档移除。当前面板仍可使用到退出。"),
                              primaryButton: .destructive(Text("取消收藏")) { model.confirmDeletion(request) },
                              secondaryButton: .cancel(Text("保留收藏")))
             }
             let protected = request.protectedCount > 0 ? "其中 \(request.protectedCount) 条已收藏、置顶或加入分组。" : ""
-            return Alert(title: Text(request.action == .single ? "删除这条受保护的记录？" : "删除选中的 \(request.ids.count) 条记录？"),
+            return Alert(title: Text(request.action == .single ? "删除这条受保护的记录？" : "删除选中的 \(request.count) 条记录？"),
                          message: Text((request.action == .single ? "" : protected) + "记录会从历史、收藏和所有分组中移除。30 秒内可撤销最近一次删除。原文件不受影响。"),
                          primaryButton: .destructive(Text("删除")) { model.confirmDeletion(request) },
                          secondaryButton: .cancel(Text("取消")))
@@ -332,7 +379,7 @@ struct Shelf: View {
             Button("取消", role: .cancel) {}
             Button("清理并撤销", role: .destructive) { model.confirmUndo(proposal) }
         } message: { proposal in
-            Text("将清理最早的 \(proposal.removals.count) 条旧普通记录，清理无法撤销。将保留新复制、重新复制和受保护的记录。也可取消并提高历史上限。")
+            Text("将清理 \(proposal.removals.count) 条普通记录，清理无法撤销。将保留新复制、重新复制和受保护的记录。也可取消并提高历史上限。")
         }
         .sheet(item: $model.expiryTarget) { ExpirySheet(model: model, clip: $0) }
         .sheet(item: $model.detailTarget) { ClipDetails(model: model, clip: $0) }

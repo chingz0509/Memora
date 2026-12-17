@@ -58,7 +58,7 @@ import SwiftUI
         guard prefs.pauseUntil != nil else { return }
         cancelResume()
         prefs.resume = false
-        note = "已取消定时恢复，记录仍暂停"
+        note = "已取消定时恢复，下次启动不会自动记录"
         refreshStatus()
     }
 }

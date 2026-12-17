@@ -56,7 +56,11 @@ extension Clip {
         resetFilters()
         tab = .history
         refreshResults(keeping: item.id)
-        note = prefs.storage == .all ? "已另存为新记录" : "已另存，未加星时仅本次有效"
+        switch prefs.storage {
+        case .session: note = "已另存，退出后清空，包括收藏"
+        case .favorites: note = "已另存，加星后才会在退出时保留"
+        case .all: note = "已另存为新记录"
+        }
         focus += 1
     }
 

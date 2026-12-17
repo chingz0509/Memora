@@ -125,10 +125,14 @@ enum PortableBackup {
     }
 
     private func restoreDeletion(approved: Set<UUID>?) {
-        guard let batch = undoBatch, batch.deadline > Date() else { discardUndo(); return }
+        guard let batch = undoBatch else { return }
+        guard batch.deadline > Date() else {
+            discardUndo()
+            note = "撤销时间已过"
+            return
+        }
         do {
             try mergeLibrary(LibrarySnapshot(clips: batch.clips, groups: groups), undo: batch, approved: approved)
-            if undoBatch == nil { note = "已撤销删除" }
         } catch RecoveryError.full {
             note = "没有足够的旧记录可腾出空间，请提高容量上限后重试"
         } catch { note = error.localizedDescription }
@@ -150,9 +154,9 @@ enum PortableBackup {
         var bytes = items.reduce(0) { $0 + $1.size }
         var removals = Set<UUID>()
         func fits() -> Bool { items.count - removals.count <= prefs.limit && bytes <= prefs.budget }
-        for clip in items.reversed() {
+        for clip in History.evictionOrder(items, promoteUsed: prefs.promoteUsed == true) {
             if fits() { break }
-            guard !clip.protected, !restored.contains(clip.id), batch.originalTimes[clip.id] == clip.time else { continue }
+            guard !restored.contains(clip.id), batch.originalTimes[clip.id] == clip.time else { continue }
             removals.insert(clip.id)
             bytes -= clip.size
         }
@@ -192,7 +196,15 @@ enum PortableBackup {
         let existing = Dictionary(uniqueKeysWithValues: items.enumerated().map { ($1.id, $0) })
         let liveCount = items.count
         let now = Date()
-        for var clip in snapshot.clips where !clip.expired {
+        let eligible = snapshot.clips.filter { ($0.expiresAt ?? .distantFuture) > now }
+        if undo != nil && eligible.isEmpty {
+            discardUndo()
+            note = "记录已到期，无法恢复"
+            return
+        }
+        var merged = 0
+        var restoredExpiry = false
+        for var clip in eligible {
             let memberships = Set((clip.groupIDs ?? []).compactMap { mapping[$0] })
             clip.groupIDs = memberships.isEmpty ? nil : memberships
             let key = clip.identity
@@ -201,6 +213,12 @@ enum PortableBackup {
             let relocated = local.flatMap { clip.kind == .files && items[$0].kind == .files ? $0 : nil }
             if let i = relocated ?? positions[key] {
                 var current = items[i]
+                merged += 1
+                // Undo must not silently extend a user-defined deletion deadline.
+                if undo != nil, let expiry = clip.expiresAt, expiry < (current.expiresAt ?? .distantFuture) {
+                    current.expiresAt = expiry
+                    restoredExpiry = true
+                }
                 if clip.star && !current.star {
                     current.star = true
                     current.favoriteAt = clip.favoriteAt
@@ -244,6 +262,15 @@ enum PortableBackup {
         discardUndo()
         capacityWarning = ""
         refreshResults(keeping: previous)
+        if let undo {
+            var result: [String] = []
+            if eligible.count > merged { result.append("已恢复 \(eligible.count - merged) 条") }
+            if merged > 0 { result.append("合并 \(merged) 条重复记录") }
+            if restoredExpiry { result.append("沿用较早到期时间") }
+            let expired = undo.clips.count - eligible.count
+            if expired > 0 { result.append("\(expired) 条已到期") }
+            note = result.joined(separator: "，")
+        }
         recognizeNextImage()
     }
 }

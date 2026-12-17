@@ -49,6 +49,8 @@ import CryptoKit
         let _ = NSApplication.shared
         try testRestore()
         let model = Controller()
+        model.pasteboard = .withUniqueName()
+        defer { model.pasteboard.releaseGlobally() }
         precondition(model.demo && !model.recording && model.timer == nil)
         precondition(Set(model.visible.map(\.kind)) == Set(Kind.allCases))
         precondition(model.visible[0].image != nil)
@@ -66,7 +68,17 @@ import CryptoKit
         for (width, dark, suffix) in [(1190.0, false, ""), (1190, true, "-dark"), (640, false, "-compact"),
                                       (420, false, "-mini"), (1190, false, "-offline"), (960, false, "-multi"),
                                       (420, false, "-multimini"), (420, false, "-filter"), (640, true, "-editor"),
-                                      (960, false, "-groups"), (960, false, "-organized"), (640, true, "-search")] {
+                                      (960, false, "-groups"), (960, false, "-organized"), (640, true, "-search"),
+                                      (620, false, "-warnings")] {
+            if suffix == "-warnings" {
+                model.resetFilters()
+                model.query = ""
+                model.delete(model.visible.first { !$0.protected }!)
+                model.skipNext = true
+                model.storageMessage = "加密保存失败，部分更改未写入。请检查钥匙串和磁盘。"
+                model.accessDenied = true
+                model.capacityWarning = "空间不足，上一条未收录。请检查容量上限、收藏和分组。"
+            }
             if suffix == "-search" {
                 model.tab = .history
                 model.sourceFilter = "示例"
@@ -130,6 +142,11 @@ import CryptoKit
             try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: path))
         }
         model.draft = nil
+        model.skipNext = false
+        model.storageMessage = ""
+        model.accessDenied = false
+        model.capacityWarning = ""
+        model.discardUndo()
         model.prefs.persist = true
         for page in 0...4 {
             model.settingsPage = page

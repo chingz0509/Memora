@@ -125,6 +125,7 @@ import CryptoKit
         precondition(model.recording && model.resumeTimer == nil && model.prefs.resume)
         model.record()
         precondition(!model.recording && !model.prefs.resume)
+        precondition(model.feedback.message?.contains("下次启动不会自动记录") == true)
         let next = Controller(archive: archive)
         next.pasteboard = board
         next.restore(saved)
@@ -145,6 +146,16 @@ import CryptoKit
         }
         precondition(!SensitiveText.matches("2026 年度报告"))
         model.quickPause()
+        precondition(model.recording && !model.prefs.resume && model.feedback.message?.contains("下次启动不会自动记录") == true)
+        precondition((model.timer?.timeInterval ?? 1) < 0.04)
+        // Exercise the actual timer, without manually calling poll().
+        for i in 0..<6 {
+            precondition(Clip.plain("burst \(i)", from: "Test").write(board))
+            try await Task.sleep(for: .milliseconds(80))
+        }
+        precondition(model.history.clips.map(\.content) == (0..<6).reversed().map { "burst \($0)" })
+        model.clearHistory()
+        print("Fast first poll, rapid copies, and explicit pause/resume startup status passed")
         model.prefs.filterSensitive = true
         model.prefs.autoClearSeconds = 30
         board.clearContents()

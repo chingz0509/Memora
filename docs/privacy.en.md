@@ -46,7 +46,7 @@ Starting with 0.6.0, choose a scope in **设置 → 历史记录** (Settings →
 
 When saving all clips, Memora checks for expiration on restore, when opening the panel and about once per minute while running. Removing the last star, pin or group membership restarts the regular retention period and preserves the original copy time.
 
-The default limits are 100 clips and 64 MiB. Choose 50, 100, 200 or 500 clips and 32, 64, 128 or 256 MiB. Estimated usage includes formatting and file paths and can differ from the encrypted file size. The oldest regular clips go first when either limit is reached. Memora skips a new clip without changing history if it cannot fit after evicting every regular clip. Lowering limits may remove regular clips early. If protected clips exceed the limits, raise them before removing the last protection.
+The default limits are 100 clips and 64 MiB. Choose 50, 100, 200 or 500 clips and 32, 64, 128 or 256 MiB. Estimated usage includes formatting and file paths and can differ from the encrypted file size. The oldest regular clips go first by default when either limit is reached. From 0.6.5, enabling promotion removes the least recently used regular clips first. Retention periods and explicit deadlines stay unchanged. Memora skips a new clip without changing history if it cannot fit after evicting every regular clip. Lowering limits may remove regular clips early. If protected clips exceed the limits, raise them before removing the last protection.
 
 ## Formatting and combined clips
 

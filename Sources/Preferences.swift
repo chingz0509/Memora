@@ -10,7 +10,7 @@ enum StorageScope: String, CaseIterable, Identifiable {
         switch self {
         case .session: return "退出后清空所有内容，包括收藏和自定义分组。"
         case .favorites: return "仅加密保存加星的记录及分组名称和顺序。未加星的记录，包括分组中的内容，退出后清空。"
-        case .all: return "加密保存本次已有和新复制的内容。收藏、置顶和分组记录不过期。"
+        case .all: return "加密保存本次已有和新复制的内容。收藏、置顶和分组记录不按天清理，手动设置的到期时间仍有效。"
         }
     }
 }
@@ -93,7 +93,7 @@ struct Preferences: Codable {
         if !storageMessage.isEmpty { return "本机保存异常，请检查历史记录设置" }
         if prefs.storage == .favorites { return "仅加密保存收藏 · 其他记录退出即清空" }
         if prefs.persist && prefs.days == 0 { return "本机加密保存 · 不按天清理" }
-        return prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏、置顶与分组不过期" : "仅本次使用，退出即清空"
+        return prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏、置顶与分组不按天清理" : "仅本次使用，退出即清空"
     }
     func loadState() {
         #if !PREVIEW
@@ -118,8 +118,8 @@ struct Preferences: Codable {
         do {
             let library = try archive.loadLibrary()
             var restored = prefs.emptyHistory
-            for clip in library.clips.reversed() where prefs.storage == .all || clip.star { restored.insert(clip) }
-            restored.prune(days: prefs.storage == .all ? prefs.days : 0)
+            for clip in library.clips.reversed() where prefs.storage == .all || clip.star { restored.insert(clip, promoteUsed: prefs.promoteUsed == true) }
+            restored.prune(days: prefs.storage == .all ? prefs.days : 0, promoteUsed: prefs.promoteUsed == true)
             groups = library.groups
             history = restored
             locked = false
@@ -150,7 +150,7 @@ struct Preferences: Codable {
         if history.limit != prefs.limit || history.budget != prefs.budget { capacityWarning = "" }
         history.limit = prefs.limit
         history.budget = prefs.budget
-        history.prune(days: prefs.storage == .all ? prefs.days : 0)
+        history.prune(days: prefs.storage == .all ? prefs.days : 0, promoteUsed: prefs.promoteUsed == true)
         if count != history.clips.count {
             if detailTarget?.expired == true { detailTarget = nil }
             if memoTarget?.expired == true { memoTarget = nil }

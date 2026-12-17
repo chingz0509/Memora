@@ -50,7 +50,6 @@ enum SensitiveText {
             return
         }
         record()
-        feedback.display(recording ? "已继续记录" : "已暂停记录")
     }
 
     func toggleSkip() {

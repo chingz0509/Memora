@@ -4,12 +4,20 @@
 
 ## First launch
 
-Memora 0.6.4 (build 19) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.6.5 (build 20) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+
+## Everyday improvements (0.6.5 build 20 and later)
+
+- On narrow panels, hover over the filter icon to see active filters. Open its menu to change or clear them.
+- Confirming deletion or removing stars skips clips copied again since the prompt opened. Undo reports restored, merged and expired counts separately. When undo merges duplicates, the earlier explicit expiration applies.
+- With promotion enabled, reaching a count or storage limit removes the least recently used regular clips first. Clips never used are ranked by copy time. With promotion off, cleanup follows history order. Using a clip does not extend its retention period.
+- If a draft pauses sequential paste, finish or cancel the edit in the panel, then press ⌃⌥⌘V to continue from the same clip.
+- Pausing or resuming reports whether recording will start on the next launch. Use a timed pause to keep that preference. Draft and favorite messages reflect the current storage scope. Storage, permission and capacity warnings appear separately below the toolbar. Hover for details.
 
 ## Privacy and retention (0.6.4 build 19 and later)
 
@@ -39,7 +47,7 @@ Memora 0.6.4 (build 19) is a universal beta targeting Apple silicon and Intel Ma
 
 **Clear the system clipboard.** In the panel menu or Settings → Privacy, choose 清空系统剪贴板 and confirm. This ends sequential paste and keeps history, favorites and backups. A newer copy during confirmation cancels the action. Delete recorded clips separately.
 
-**Undo at capacity.** Undo preserves the order of recent copies and the original retention period. If space runs out, Memora asks before removing a specified number of the oldest eligible regular clips. That cleanup is irreversible. To keep those clips, or if none qualify, raise the limit and retry within the 30-second window.
+**Undo at capacity.** Undo preserves the order of recent copies and the original retention period. If space runs out, Memora asks before removing a specified number of eligible regular clips. That cleanup is irreversible. To keep those clips, or if none qualify, raise the limit and retry within the 30-second window.
 
 **Favorites and restore.** Favorites-only storage asks before removing even a single star. Restoring a backup keeps the local path for a relocated file card. If the merge would exceed capacity, restore stops without removing existing cards.
 
@@ -168,6 +176,6 @@ Quitting clears all clips by default, including favorites. See [privacy and stor
 
 Memora saves plain text up to 512 KiB, HTTP(S) links, six-digit hex colors and PNG or TIFF images up to 16 MiB and 24 megapixels. RTF and HTML share an additional 2 MiB per clip. Memora tries RTF first and skips formats that exceed the remaining budget. It can extract text from RTF alone and skips HTML without a text representation. Files take precedence over text, then images. A clip stores up to 100 file paths. Moving or deleting an original file may break reuse. Real links show the domain and URL. The photo previews in demo mode are bundled examples.
 
-While recording, Memora checks for clipboard changes about every 100 ms, then every 40 ms for 1.5 seconds after a change. Copies overwritten between checks may still be missed. There is no device sync or unattended installation in this beta.
+Memora checks about every 20 ms for 1.5 seconds after recording starts or a change is detected, then about every 60 ms. Copies overwritten between checks may still be missed. There is no device sync or unattended installation in this beta.
 
 [Report an issue](https://github.com/chingz0509/Memora/issues/new) with your macOS version, steps, expected behavior and actual result. Use sample data only.

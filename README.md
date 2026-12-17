@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.4/Memora-0.6.4-Build19-Universal.zip">免费下载 Memora 0.6.4 通用测试版（构建 19）</a></strong> · ZIP · 8.1 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.5/Memora-0.6.5-Build20-Universal.zip">免费下载 Memora 0.6.5 通用测试版（构建 20）</a></strong> · ZIP · 8.2 MB<br>
   macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证<br>
-  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.4">版本说明与校验值</a>
+  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.5">版本说明与校验值</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,13 @@
 1. 打开 Memora，点「开启记录」。先复制「周六看展」，等一秒，再复制「下午三点」。
 2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
 3. 常用内容按 <kbd>⌘D</kbd> 收藏。还可以按来源应用、文件名或内容类型搜索。
+
+## 0.6.5 构建 20 · 日常体验与可靠性
+
+- 窄面板优先显示搜索词，应用名较长时仍能看清输入。开启记录和连续复制时会更频繁地检查剪贴板。
+- 确认删除或取消收藏时，跳过期间重新复制的记录。撤销会分别显示恢复、合并和已到期的数量。
+- 顺序粘贴暂停时会提示原因。暂停与继续记录会提示下次启动状态，另存与收藏会说明保存范围。保存失败等警告单独显示。
+- 开启「使用历史记录后移到前面」后，容量不足时优先清理最久未使用的普通记录。保留期限和手动到期时间不变。
 
 ## 0.6.4 构建 19 · 隐私与保留期限
 

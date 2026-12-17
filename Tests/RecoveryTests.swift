@@ -148,6 +148,13 @@ import CryptoKit
         model.mark(b)
         model.startSequence()
         precondition(board.string(forType: .string) == a.content && model.sequenceIDs == [b.id])
+        model.startEditing(a)
+        model.dismiss()
+        let revision = board.changeCount
+        model.advanceSequence()
+        precondition(board.changeCount == revision && model.sequenceIDs == [b.id] && model.draft == a.content)
+        precondition(model.feedback.message?.contains("编辑") == true)
+        model.draft = nil
         model.advanceSequence()
         precondition(board.string(forType: .string) == b.content && model.sequenceIDs.isEmpty)
         model.beginSelection()
@@ -263,6 +270,7 @@ import CryptoKit
         precondition(model.draft == "fresh")
         model.saveDraft()
         precondition(model.visible.count == 2 && model.draft == nil && model.selected?.content == "fresh")
+        precondition(model.note.contains("包括收藏"))
         model.prefs.promoteUsed = true
         let copied = model.visible.last!
         model.choose(copied, copyOnly: true)
@@ -297,6 +305,8 @@ import CryptoKit
         model.feedback.hideMessage()
         print("Recopy-safe cleanup, draft persistence, use ordering, batch pin, URL validation, jump, partial files and size warning passed")
 
+        checkDeletionAndRetention(model, board: board)
+
         let combo = RecordedKey.make(code: 0, flags: [.command,.control])!
         precondition(RecordedKey.make(code: 0, flags: [.shift]) == nil)
         model.setCombination(combo, preset: nil, forCapture: false)
@@ -313,5 +323,88 @@ import CryptoKit
             precondition(screen.contains(frame) && frame.width == 800 && frame.height == 384)
         }
         print("Custom shortcut guard, preference round trip, screen positions and dimensions passed")
+    }
+
+    @MainActor static func checkDeletionAndRetention(_ model: Controller, board: NSPasteboard) {
+        model.clearHistory()
+        let a = Clip.plain("repeated", from: "Notes")
+        let b = Clip.plain("other", from: "Notes")
+        model.insertClip(a)
+        model.insertClip(b)
+        model.setRecording(true)
+        model.beginSelection()
+        model.markAll()
+        model.requestDeletion()
+        let request = model.deletion!
+        precondition(Clip.plain(a.content, from: "Mail").write(board))
+        model.confirmDeletion(request)
+        precondition(model.history.clips.map(\.id) == [a.id] && model.note.contains("跳过 1 条"))
+        precondition(model.undoBatch?.clips.map(\.id) == [b.id])
+        model.undoDeletion()
+        precondition(model.history.clips.count == 2)
+        model.setRecording(false)
+        model.favorite(a)
+        model.delete(a)
+        let single = model.deletion!
+        model.insertClip(.plain(a.content, from: "New"))
+        model.confirmDeletion(single)
+        precondition(model.selected?.star == true && model.undoBatch == nil && model.note.contains("跳过全部"))
+        model.clearHistory()
+
+        var due = a
+        due.expiresAt = .distantPast
+        model.undoBatch = UndoBatch(clips: [due], order: [a.id], deadline: .distantFuture)
+        model.undoDeletion()
+        precondition(model.history.clips.isEmpty && model.undoBatch == nil && model.note.contains("无法恢复"))
+        model.undoBatch = UndoBatch(clips: [due, b], order: [a.id,b.id], deadline: .distantFuture)
+        model.undoDeletion()
+        precondition(model.history.clips.map(\.id) == [b.id])
+        precondition(model.note.contains("恢复 1 条") && model.note.contains("1 条已到期"))
+
+        let expiry = Date().addingTimeInterval(120)
+        model.insertClip(a)
+        model.setExpiry(a, date: expiry)
+        model.delete(a)
+        model.insertClip(.plain(a.content, from: "Another app"))
+        model.undoDeletion()
+        precondition(model.selected?.expiresAt == expiry && model.note.contains("合并 1 条"))
+        model.clearHistory()
+
+        model.setStorage(.favorites)
+        model.draft = "favorite draft"
+        model.saveDraft()
+        precondition(model.note.contains("加星后"))
+        model.favorite(model.selected!)
+        precondition(model.note.contains("退出后保留"))
+        model.favorite(model.selected!)
+        let unstar = model.deletion!
+        model.insertClip(.plain("favorite draft", from: "new"))
+        model.confirmDeletion(unstar)
+        precondition(model.selected?.star == true)
+        model.setStorage(.all)
+        model.draft = "persisted draft"
+        model.saveDraft()
+        precondition(model.note == "已另存为新记录")
+        model.clearHistory()
+        model.setStorage(.session)
+
+        model.history.limit = 2
+        model.insertClip(a)
+        model.insertClip(b)
+        model.prefs.promoteUsed = true
+        model.choose(a, copyOnly: true)
+        var bySize = model.history
+        bySize.budget = a.size
+        bySize.prune(days: 0, promoteUsed: true)
+        precondition(bySize.clips.map(\.id) == [a.id])
+        let c = Clip.plain("latest", from: "Notes")
+        model.insertClip(c)
+        precondition(model.history.clips.map(\.id) == [c.id, a.id])
+        precondition(model.history.clips.last?.time == a.time)
+        model.prefs.promoteUsed = false
+        model.insertClip(b)
+        precondition(model.history.clips.map(\.id) == [b.id, c.id])
+        model.clearHistory()
+        print("Recopy during confirmation, partial and expired undo, expiry merge, storage hints and capacity passed")
     }
 }

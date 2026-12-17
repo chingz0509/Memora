@@ -193,7 +193,7 @@ struct History {
         self.limit = limit
         self.budget = budget
     }
-    mutating func prune(days: Int, now: Date = Date()) {
+    mutating func prune(days: Int, now: Date = Date(), promoteUsed: Bool = false) {
         let due = Set(clips.filter { ($0.expiresAt ?? .distantFuture) <= now }.map(\.id))
         if !due.isEmpty { removeAll(in: due) }
         if days > 0 {
@@ -202,18 +202,29 @@ struct History {
                 remove(clip.id)
             }
         }
-        trim()
+        trim(promoteUsed: promoteUsed)
     }
-    private mutating func trim() {
+
+    // Ties keep the original oldest-first order. Manual expiry is independent of use.
+    static func evictionOrder(_ items: [Clip], promoteUsed: Bool) -> [Clip] {
+        let candidates = items.reversed().filter { !$0.protected }
+        guard promoteUsed else { return candidates }
+        return candidates.sorted { ($0.usedAt ?? $0.time) < ($1.usedAt ?? $1.time) }
+    }
+
+    private mutating func trim(promoteUsed: Bool, keeping incoming: UUID? = nil) {
         var bytes = used
-        while clips.count > limit || bytes > budget {
-            guard let item = clips.last(where: { !$0.protected }) else { break }
+        guard clips.count > limit || bytes > budget else { return }
+        var removals = Set<UUID>()
+        for item in Self.evictionOrder(clips, promoteUsed: promoteUsed) where item.id != incoming {
+            if clips.count - removals.count <= limit && bytes <= budget { break }
             bytes -= item.size
-            remove(item.id)
+            removals.insert(item.id)
         }
+        removeAll(in: removals)
     }
     @discardableResult
-    mutating func insert(_ clip: Clip) -> Bool {
+    mutating func insert(_ clip: Clip, promoteUsed: Bool = false) -> Bool {
         var fresh = clip
         let key = fresh.identity
         let old = clips.first(where: { keys[$0.id] == key })
@@ -240,7 +251,7 @@ struct History {
         clips.insert(fresh, at: 0)
         keys[fresh.id] = key
         index[fresh.id] = SearchIndex.fold(fresh.content)
-        trim()
+        trim(promoteUsed: promoteUsed, keeping: fresh.id)
         return true
     }
     // Install a complete change only if it fits, without trimming unrelated records.

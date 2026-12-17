@@ -76,7 +76,8 @@ struct SettingsView: View {
             SettingsGroup("记录顺序") {
                 Toggle("使用历史记录后移到前面", isOn: Binding(
                     get: { model.prefs.promoteUsed == true }, set: { model.prefs.promoteUsed = $0 }))
-                Text("保留原复制时间、置顶和收藏排序。").font(.callout).foregroundStyle(.secondary)
+                Text("开启后，容量不足时优先清理最久未使用的普通记录。复制时间、到期时间和收藏排序不变。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             SettingsGroup("快捷键与粘贴") {
                 ShortcutControls(model: model)
