@@ -2,6 +2,8 @@
 
 # User guide
 
+[Keyboard shortcuts](#keyboard-shortcuts) · [Recording and startup](#recording-and-startup) · [Supported formats](#supported-formats) · [Privacy and storage](privacy.en.md)
+
 ## First launch
 
 Memora 0.6.9 (build 24) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
@@ -160,7 +162,7 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 
 | Keys | Action |
 | --- | --- |
-| ⇧⌘V | Toggle the panel after starting recording. Three alternate shortcuts are available in General |
+| ⇧⌘V | Toggle the panel, including in demo mode. If the shortcut is in use, click the menu bar M to change it |
 | ⌥⌘A | Capture a region or press Esc to cancel (build 9 and later) |
 | ⌘F | Focus search. Separate keywords with spaces |
 | Space or ⌘Y | Toggle preview for the selected clip |

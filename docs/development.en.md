@@ -19,7 +19,7 @@ Optionally run `build/test-archive --test-keychain` to create, read and delete a
 
 ## Icons and campaign assets
 
-The panel, promo and icon share the A3.1 monogram defined in `Sources/Brand.swift`. See the [brand guide and vector layers](brand/README.md). Rebuild the app after regenerating the icon.
+The panel, promo and icon share the A3.1 monogram defined in `Sources/Brand.swift`. See the [brand guide and vector layers](brand/brand.md). Rebuild the app after regenerating the icon.
 
 ```sh
 mkdir -p build
@@ -45,6 +45,8 @@ Keep actual clipboard data, keys, personal feedback and private screenshots out 
 ## Update checks
 
 Publish a tag such as `v0.6.9` with an asset named `Memora-0.6.9-Build24-Universal.zip`. Increase the build number for each rebuild. The checker selects the highest uploaded build of the newest supported version. Start the release notes with bullets. Tests use local fixtures by default. Run `build/test-updates --live` separately to check the public GitHub response.
+
+Keep the full change history in [GitHub Releases](https://github.com/chingz0509/Memora/releases). For each release, update the download link, build number and file size in the [Chinese README](../README.md), [English README](../README.en.md) and [website](index.html). Check the first-launch instructions in both user guides.
 
 ## Encrypted backup format
 

@@ -19,7 +19,7 @@ zsh test.command --panel
 
 ## 图标和演示
 
-`Sources/Brand.swift` 定义面板、宣传片和图标共用的 A3.1 连笔 M。参阅[标志使用规范与矢量图层](brand/README.md)。重新生成图标后再构建。
+`Sources/Brand.swift` 定义面板、宣传片和图标共用的 A3.1 连笔 M。参阅[标志使用规范与矢量图层](brand/brand.md)。重新生成图标后再构建。
 
 ```sh
 mkdir -p build
@@ -45,6 +45,8 @@ build/recruit
 ## 更新检查
 
 在 GitHub 发布时使用标签 `v主版本.次版本.修订号` 和文件名 `Memora-版本-Build构建号-Universal.zip`，按版本、构建号递增。同一标签下检查器优先选用最大的已上传构建号。发布说明开头使用无序列表简述更新。默认测试离线运行，执行 `build/test-updates --live` 可单独检查 GitHub 返回的版本和下载地址。
+
+完整更新记录放在 [GitHub Releases](https://github.com/chingz0509/Memora/releases)。每次发布同步更新[中文首页](../README.md)、[英文首页](../README.en.md)和[官网](index.html)的下载链接、构建号与文件大小，并核对两份使用指南中的首次安装说明。
 
 ## 加密备份格式
 
