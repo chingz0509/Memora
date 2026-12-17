@@ -6,7 +6,7 @@
 
 ## First launch
 
-Memora 0.6.9 (build 24) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.6.9 (build 24) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/en/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
@@ -128,7 +128,7 @@ After **已复制** (Copied), press ⌘V at the destination. **已发送粘贴�
 
 ## Update checks (0.5.1 and later)
 
-For earlier versions, [download the new build](https://chingz0509.github.io/Memora/), save any clips you need and quit the old app. Unzip and replace Memora in Applications. By default quitting clears clips, including favorites.
+For earlier versions, [download the new build](https://chingz0509.github.io/Memora/en/), save any clips you need and quit the old app. Unzip and replace Memora in Applications. By default quitting clears clips, including favorites.
 
 Go to **设置 → 关于** (Settings → About) and click **检查更新**, or open **… → 软件更新** in the panel. Recording is optional. Automatic checks are off by default. If enabled, Memora checks GitHub for public releases including betas about once a day while running. Click the panel reminder for release notes. **跳过此构建** hides reminders for that build only. You can still select **立即下载** in About to download it in your browser. Install and restart manually.
 

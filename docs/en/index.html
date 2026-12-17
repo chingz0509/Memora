@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Memora · Clipboard manager for Mac</title>
+  <meta name="description" content="A clipboard manager for Mac. Find copied text, links, images and files with ⇧⌘V. Search screenshots, save favorites and paste several clips in order.">
+  <link rel="canonical" href="https://chingz0509.github.io/Memora/en/">
+  <link rel="alternate" hreflang="zh-CN" href="https://chingz0509.github.io/Memora/">
+  <link rel="alternate" hreflang="en" href="https://chingz0509.github.io/Memora/en/">
+  <link rel="alternate" hreflang="x-default" href="https://chingz0509.github.io/Memora/">
+  <meta property="og:title" content="Memora · Clipboard manager for Mac">
+  <meta property="og:description" content="A clipboard manager for Mac. Find copied text, links, images and files with ⇧⌘V. Search screenshots, save favorites and paste several clips in order.">
+  <meta property="og:url" content="https://chingz0509.github.io/Memora/en/">
+  <meta property="og:type" content="website">
+  <meta property="og:image" content="https://chingz0509.github.io/Memora/assets/history.png">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="theme-color" media="(prefers-color-scheme:dark)" content="#101217">
+  <link rel="icon" type="image/png" sizes="32x32" href="../assets/favicon-32.png">
+  <link rel="icon" type="image/png" sizes="128x128" href="../assets/favicon-128.png">
+  <link rel="stylesheet" href="../site.css">
+  <script defer src="../site.js"></script>
+</head>
+<body id="top">
+<a class="skip" href="#main">Skip to content</a>
+<header class="wrap">
+  <a href="#top" class="logo"><picture><source media="(prefers-color-scheme:dark)" srcset="../assets/wordmark-dark.png"><img width="132" src="../assets/wordmark.png" alt="Memora"></picture></a>
+  <nav id="nav" aria-label="Main">
+    <a href="#features">Features</a>
+    <a href="#privacy">Privacy</a>
+    <a href="#install">Install</a>
+    <a href="#faq">FAQ</a>
+  </nav>
+  <div class="utilities">
+    <a class="github" href="https://github.com/chingz0509/Memora">GitHub <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+    <a class="language" href="../" lang="zh-CN" hreflang="zh-CN"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>简体中文</a>
+    <button class="menu" aria-label="Navigation menu" aria-expanded="false" aria-controls="nav" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M3 16h18"/></svg></button>
+  </div>
+</header>
+<main id="main">
+  <section class="hero">
+    <div class="wrap">
+      <h1>Give your clipboard <span>a memory.</span></h1>
+      <p class="lead">Clipboard history for Mac.<br>Press <kbd>⇧⌘V</kbd> to find text, images, links and files you copied earlier.</p>
+      <div class="actions">
+        <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Download for Mac</a>
+        <a class="button secondary" href="#features" id="watch"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.9c0-1 1-1.6 1.9-1.1l12 7.1a1.25 1.25 0 0 1 0 2.2l-12 7.1C7 20.7 6 20.1 6 19.1Z" fill="currentColor" stroke="none"/></svg>Watch demo</a>
+      </div>
+      <p class="spec">Free beta 0.6.9 · macOS 13+ · Apple silicon &amp; Intel</p>
+      <p class="interface">The app interface is in Simplified Chinese.</p>
+      <p class="notice">This beta is not notarized by Apple. macOS may block it. <a href="#security">Installation notes</a></p>
+    </div>
+    <div class="stage">
+      <div class="rail" tabindex="0" role="region" aria-label="Memora panel, scroll horizontally">
+        <picture><source media="(prefers-color-scheme:dark)" srcset="../assets/panel-dark.jpg"><img src="../assets/panel.jpg" width="2380" height="648" fetchpriority="high" alt="Memora history with a Mount Fuji photo, Tokyo notes, a travel link, a color and a PDF"></picture>
+      </div>
+      <div class="paging" hidden>
+        <button aria-label="Previous clip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+        <span>Swipe through the clips</span>
+        <button aria-label="Next clip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+      </div>
+    </div>
+  </section>
+  <section class="wrap tour" id="features" aria-labelledby="tour-heading">
+    <h2 id="tour-heading">From your history to your next paste.</h2>
+    <div class="showcase">
+      <div class="scenes">
+        <div class="scene">
+          <h3><button disabled data-step="1" aria-controls="demo"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>Find words in screenshots</button></h3>
+          <p>Filter by app, date or type. Memora recognizes English and Chinese text in images on your Mac, so you can search inside screenshots.</p>
+        </div>
+        <div class="scene">
+          <h3><button disabled data-step="3" aria-controls="demo"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.2 6.5 7.1 1-5.1 5 1.2 7-6.4-3.4-6.4 3.4 1.2-7-5.1-5 7.1-1Z"/></svg>Keep favorites close</button></h3>
+          <p>Star a clip with <kbd>⌘D</kbd> or pin it with <kbd>⌘P</kbd>. Add searchable notes and group saved replies by project.</p>
+        </div>
+        <div class="scene">
+          <h3><button disabled data-step="4" aria-controls="demo"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>Paste several clips in order</button></h3>
+          <p>Command-click clips to combine text or use them in sequence. Edit before copying, or press <kbd>⇧ Return</kbd> for plain text.</p>
+        </div>
+      </div>
+      <figure id="demo">
+        <div class="screen">
+          <img src="../assets/browse.jpg" alt="Open history with ⇧⌘V">
+          <img src="../assets/search.jpg" alt="Search 東京 (Tokyo) to find notes and a screenshot" hidden>
+          <img src="../assets/star.jpg" alt="Press ⌘D to star the notes" hidden>
+          <img src="../assets/favorites.jpg" alt="Open 收藏 (Favorites) to find the notes again" hidden>
+          <img src="../assets/select.jpg" alt="Select the notes and link in order" hidden>
+        </div>
+        <figcaption>
+          <button class="player" hidden aria-label="Play 8-second demo" data-pause="Pause demo" data-play="Play 8-second demo"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.9c0-1 1-1.6 1.9-1.1l12 7.1a1.25 1.25 0 0 1 0 2.2l-12 7.1C7 20.7 6 20.1 6 19.1Z" fill="currentColor" stroke="none"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
+          <span>Open history with ⇧⌘V</span>
+          <button hidden aria-label="Previous step"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button hidden aria-label="Next step"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+        </figcaption>
+        <noscript><a href="../assets/demo.gif">View 8-second demo</a></noscript>
+      </figure>
+    </div>
+  </section>
+  <section class="privacy" id="privacy">
+    <div class="wrap split">
+      <div>
+        <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.8 5v6c0 5 3.4 8.9 8.2 11 4.8-2.1 8.2-6 8.2-11V5Z"/><path d="m8.6 11.6 2.3 2.3 4.8-4.8"/></svg>
+        <h2>On your Mac.<br>On your terms.</h2>
+        <a href="https://github.com/chingz0509/Memora/blob/main/docs/privacy.en.md">Privacy and storage <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      </div>
+      <div>
+        <h3>No account or usage analytics</h3>
+        <p>Explore sample clips first. Only after you click 开启记录 (Start recording) does Memora read new copies. Pause before copying sensitive data, or exclude specific apps.</p>
+        <h3>Quitting clears all clips by default</h3>
+        <p>This includes favorites. To keep clips between sessions, enable encrypted local storage for favorites or all clips in 设置 → 历史记录 (Settings → History). You can also export an encrypted backup.</p>
+      </div>
+    </div>
+  </section>
+  <section class="wrap install" id="install">
+    <h2>Find your last clip in three steps.</h2>
+    <ol>
+      <li><h3>Install Memora</h3><p>Unzip the download, drag Memora to Applications and open it. If macOS blocks it, read the installation notes below.</p></li>
+      <li><h3>Click 开启记录 (Start recording)</h3><p>In Notes, copy “Saturday exhibition”, wait a second, then copy “3 PM”. If macOS asks, allow paste access to record new clips.</p></li>
+      <li><h3>Search with <kbd>⇧⌘V</kbd></h3><p>Search for “exhibition”. Select the sentence, press Return to copy and <kbd>⌘V</kbd> to paste. You can also click M in the menu bar.</p></li>
+    </ol>
+    <aside id="security">
+      <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.8 5v6c0 5 3.4 8.9 8.2 11 4.8-2.1 8.2-6 8.2-11V5Z"/><path d="m8.6 11.6 2.3 2.3 4.8-4.8"/></svg>
+      <div>
+        <h3>Before you install</h3>
+        <p>This beta is ad hoc signed and has not been notarized by Apple. If macOS cannot verify the developer or blocks the app, stop and read <a href="https://support.apple.com/en-us/102445">Apple’s safety guidance</a>. Do not install if the source or integrity is uncertain or macOS warns about damage or malware. Keep system protections enabled.</p>
+        <p>The universal build targets macOS 13 or later. Testing on macOS 13 and Intel hardware is still pending.</p>
+        <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.9">Release notes and SHA-256 checksum <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+      </div>
+    </aside>
+  </section>
+  <section id="faq" class="wrap split faq">
+    <div>
+      <h2>Common questions</h2>
+      <a href="https://github.com/chingz0509/Memora/blob/main/docs/guide.en.md">Read the user guide <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+    </div>
+    <div>
+      <h3>Installation & updates</h3>
+      <details><summary>Which build should I download?</summary><p>There is one universal ZIP for Apple silicon and Intel Macs targeting macOS 13 or later. The app interface is currently in Simplified Chinese.</p></details>
+      <details><summary>How do I update and keep my clips?</summary><p>Use 设置 → 关于 (Settings → About) to check for updates. Automatic checks are off by default. Save important clips and export an encrypted backup before quitting. Replace Memora in Applications with the new version. Storage preferences carry over. Downgrading can cause data loss.</p></details>
+      <h3>Using Memora</h3>
+      <details><summary>What if the shortcut doesn’t work?</summary><p>Click M in the menu bar or reopen Memora, even in demo mode. If another app uses the shortcut, quit that app and click 重试 (Retry) or choose 更换快捷键 (Change shortcut).</p></details>
+      <details><summary>How do I search text in a screenshot?</summary><p>After starting recording, use <kbd>⌥⌘A</kbd> to capture a region. The first capture needs Screen Recording access. Once recognition finishes, use <kbd>⇧⌘V</kbd> to search. You can also opt in to collecting newly saved macOS screenshots under 设置 → 隐私 (Settings → Privacy).</p></details>
+      <details><summary>Can I paste directly or use a queue?</summary><p>Return copies by default. For direct paste, enable it under 设置 → 通用 (Settings → General) and grant Accessibility access. Select clips, click 顺序粘贴 (Paste in order) and advance with <kbd>⌃⌥⌘V</kbd>. Without direct paste, press <kbd>⌘V</kbd> for each item.</p></details>
+      <h3>Privacy & storage</h3>
+      <details><summary>Are clips uploaded? When does Memora go online?</summary><p>History stays on your Mac with no cloud sync. Update checks contact GitHub. Memora contacts a selected website to retrieve its title or icon only after you confirm.</p></details>
+      <details><summary>How long do encrypted clips stay?</summary><p>With favorites-only storage, unstarred clips are cleared on quit. When saving all clips, regular clips last seven days by default, or less if storage fills up. Favorites, pins and grouped clips do not expire by default. Manual expiration dates still apply.</p></details>
+      <p class="feedback"><a href="https://github.com/chingz0509/Memora/issues/new">Report an issue <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a> Reports are public. Please use sample data.</p>
+    </div>
+  </section>
+  <section class="closing">
+    <img src="../assets/favicon-128.png" alt="" width="72" height="72" loading="lazy">
+    <h2>Keep your next copy within reach.</h2>
+    <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>Download for Mac</a>
+    <p class="spec">0.6.9 beta · Build 24 · ZIP · 8.6 MB</p>
+    <p class="notice">This beta is not notarized by Apple. macOS may block it. <a href="#security">Installation notes</a></p>
+  </section>
+</main>
+<footer class="wrap">
+  <a class="logo" href="#top"><picture><source media="(prefers-color-scheme:dark)" srcset="../assets/wordmark-dark.png"><img width="132" src="../assets/wordmark.png" alt="Memora"></picture></a>
+  <a href="https://github.com/chingz0509/Memora/blob/main/docs/guide.en.md">Guide</a>
+  <a href="https://github.com/chingz0509/Memora/blob/main/docs/privacy.en.md">Privacy</a>
+  <a href="https://github.com/chingz0509/Memora/releases">Releases</a>
+  <a href="https://github.com/chingz0509/Memora">GitHub <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+  <a class="language" href="../" lang="zh-CN" hreflang="zh-CN"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>简体中文</a>
+</footer>
+</body>
+</html>

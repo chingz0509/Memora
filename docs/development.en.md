@@ -46,7 +46,7 @@ Keep actual clipboard data, keys, personal feedback and private screenshots out 
 
 Publish a tag such as `v0.6.9` with an asset named `Memora-0.6.9-Build24-Universal.zip`. Increase the build number for each rebuild. The checker selects the highest uploaded build of the newest supported version. Start the release notes with bullets. Tests use local fixtures by default. Run `build/test-updates --live` separately to check the public GitHub response.
 
-Keep the full change history in [GitHub Releases](https://github.com/chingz0509/Memora/releases). For each release, update the download link, build number and file size in the [Chinese README](../README.md), [English README](../README.en.md) and [website](index.html). Check the first-launch instructions in both user guides.
+Keep the full change history in [GitHub Releases](https://github.com/chingz0509/Memora/releases). For each release, update the download link, build number and file size in the [Chinese README](../README.md), [English README](../README.en.md), [Chinese site](index.html) and [English site](en/index.html). Check the first-launch instructions in both user guides.
 
 ## Encrypted backup format
 

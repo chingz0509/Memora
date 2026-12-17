@@ -17,12 +17,12 @@
 <p align="center">
   <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip">Download Memora 0.6.9 beta for Mac</a></strong> · Build 24 · ZIP · 8.6 MB<br>
   macOS 13+ · Apple silicon and Intel · Simplified Chinese interface<br>
-  <a href="https://chingz0509.github.io/Memora/">Website</a> ·
+  <a href="https://chingz0509.github.io/Memora/en/">Website</a> ·
   <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.9">Release notes and checksum</a> ·
   <a href="https://github.com/chingz0509/Memora/releases">All releases</a>
 </p>
 
-> **Before you install** · This beta is ad hoc signed and has not been notarized by Apple. If macOS blocks it, stop and read the [installation notes](https://chingz0509.github.io/Memora/#security). Testing on macOS 13 and Intel hardware is still pending.
+> **Before you install** · This beta is ad hoc signed and has not been notarized by Apple. If macOS blocks it, stop and read the [installation notes](https://chingz0509.github.io/Memora/en/#security). Testing on macOS 13 and Intel hardware is still pending.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/history-dark.png">
