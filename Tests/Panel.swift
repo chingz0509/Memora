@@ -188,7 +188,18 @@ import CryptoKit
         }
         model.query = "预算"
         model.index = 99
-        for width: CGFloat in [620, 780, 850, 965, 1040, 1160, 1190] {
+        // Check both the resume label and the preview action at toolbar breakpoints.
+        let widths: [CGFloat] = [620, 660, 730, 780, 850, 960, 1040, 1120, 1160, 1190]
+        for width in widths {
+            for recording in [false, true] {
+                model.recording = recording
+                checkLayout(width)
+            }
+        }
+        model.recording = false
+        print("Search input with long app name and three-digit position passed at \(widths.count) widths, paused and recording")
+
+        func checkLayout(_ width: CGFloat) {
             let height = model.prefs.height
             let root = Shelf(model: model).frame(width: width, height: height)
             let host = NSHostingView(rootView: root)
@@ -198,9 +209,8 @@ import CryptoKit
             host.layoutSubtreeIfNeeded()
             window.displayIfNeeded()
             guard let field = searchField(in: host) else { fatalError("Missing search field") }
-            precondition(field.frame.width >= 90 && !window.isVisible, "Search collapsed at \(width)")
+            precondition(field.frame.width >= 90 && !window.isVisible, "Search collapsed at \(width), recording: \(model.recording)")
         }
-        print("Search input with long app name and three-digit position passed at seven widths")
     }
 
     @MainActor static func testOffscreen(_ model: Controller, board: NSPasteboard) {

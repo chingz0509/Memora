@@ -37,13 +37,23 @@ struct GroupTabs: View {
     let mini: Bool
     @Environment(\.colorScheme) private var scheme
 
+    private func tabWidth(menu: Bool) -> CGFloat {
+        if mini { return menu ? 54 : 44 }
+        if compact { return menu ? 76 : 60 }
+        return 92
+    }
+
     private func label(_ title: String, active: Bool, menu: Bool = false) -> some View {
-        HStack(spacing: 3) {
+        HStack(spacing: mini ? 3 : 5) {
             Text(title).lineLimit(1).truncationMode(.tail)
-            if menu { Image(systemName: "chevron.down").font(.system(size: 9, weight: .medium)) }
+            if menu {
+                Image(systemName: "chevron.down").font(.system(size: 10, weight: .medium))
+                    .foregroundStyle(.secondary).accessibilityHidden(true)
+            }
         }
-        .font(.system(size: mini ? 13 : 15, weight: active ? .semibold : .regular))
-        .frame(width: mini ? 44 : compact ? 60 : 92, height: 30)
+        .font(.system(size: mini ? 13 : 14, weight: active ? .medium : .regular))
+        .padding(.horizontal, mini ? 5 : 8)
+        .frame(width: tabWidth(menu: menu), height: 30)
         .background {
             if active {
                 RoundedRectangle(cornerRadius: 9).fill(scheme == .dark ? Color(white: 0.32) : .white)
@@ -73,14 +83,7 @@ struct GroupTabs: View {
                 } label: {
                     label(model.activeGroup?.name ?? "工作", active: model.tab == .work || model.activeGroup != nil, menu: true)
                 }
-                .menuStyle(.borderlessButton).menuIndicator(.hidden)
-                .frame(width: mini ? 54 : compact ? 76 : 104, height: 30).clipped()
-                .background {
-                    if model.tab == .work || model.activeGroup != nil {
-                        RoundedRectangle(cornerRadius: 9).fill(scheme == .dark ? Color(white: 0.32) : .white)
-                            .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
-                    }
-                }
+                .menuStyle(.button).menuIndicator(.hidden)
                 .modifier(CardDrop(model: model, destination: .group))
                 .help(model.activeGroup?.name ?? "工作与自定义分组")
             }

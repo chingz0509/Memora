@@ -1,5 +1,62 @@
 import SwiftUI
 
+// Leave a gap in the card outline so it stays distinct from the lens at 17 pt.
+private struct CardLens: Shape {
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        path.move(to: CGPoint(x: 7, y: 12.75))
+        path.addLine(to: CGPoint(x: 3, y: 12.75))
+        path.addQuadCurve(to: CGPoint(x: 1, y: 10.75), control: CGPoint(x: 1, y: 12.75))
+        path.addLine(to: CGPoint(x: 1, y: 4))
+        path.addQuadCurve(to: CGPoint(x: 3, y: 2), control: CGPoint(x: 1, y: 2))
+        path.addLine(to: CGPoint(x: 13.5, y: 2))
+        path.addQuadCurve(to: CGPoint(x: 15.5, y: 4), control: CGPoint(x: 15.5, y: 2))
+        path.addLine(to: CGPoint(x: 15.5, y: 6.25))
+        path.addEllipse(in: CGRect(x: 8.6, y: 7.3, width: 5.9, height: 5.9))
+        path.move(to: CGPoint(x: 13.64, y: 12.34))
+        path.addLine(to: CGPoint(x: 16.2, y: 14.9))
+        let scale = min(rect.width, rect.height) / 17
+        return path.applying(CGAffineTransform(translationX: rect.midX - 8.5 * scale, y: rect.midY - 8.5 * scale)
+            .scaledBy(x: scale, y: scale))
+    }
+}
+
+// Use the same SwiftUI label renderer for buttons and menus. The native
+// borderless menu style substitutes its own symbol size and label layout.
+private struct PanelToolStyle: ButtonStyle {
+    var active = false
+    var inSearch = false
+
+    func makeBody(configuration: Configuration) -> some View {
+        Control(configuration: configuration, active: active, inSearch: inSearch)
+    }
+
+    private struct Control: View {
+        let configuration: ButtonStyleConfiguration
+        let active: Bool
+        let inSearch: Bool
+        @Environment(\.isEnabled) private var enabled
+        private typealias HoverState = State<Bool>
+        @HoverState private var hovering = false
+
+        var body: some View {
+            let tint = active ? Color.accentColor : Color.primary
+            let highlight = configuration.isPressed ? 0.14 : hovering ? 0.07 : 0
+            configuration.label
+                .font(.system(size: 15, weight: .regular))
+                .imageScale(.medium)
+                .symbolRenderingMode(.monochrome)
+                .foregroundStyle(tint.opacity(active ? 1 : 0.8))
+                .frame(minWidth: 32, minHeight: 32)
+                .background(tint.opacity(active && !inSearch ? 0.10 + highlight : highlight),
+                            in: RoundedRectangle(cornerRadius: inSearch ? 16 : 8, style: .continuous))
+                .contentShape(Rectangle())
+                .opacity(enabled ? 1 : 0.38)
+                .onHover { hovering = $0 }
+        }
+    }
+}
+
 struct Shelf: View {
     @ObservedObject var model: Controller
     @FocusState private var focused: Bool
@@ -50,8 +107,10 @@ struct Shelf: View {
             Text(model.shortcut ? model.prefs.hotkey.0 + (model.prefs.paste ? " 唤出　↩ 尝试粘贴" : " 唤出　↩ 复制　⌘V 粘贴") : "快捷键不可用，请点菜单栏图标")
             Button("退出 Memora") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
-            Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 24, height: 28)
-        }.menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize().help("更多操作")
+            Image(systemName: "ellipsis")
+        }
+        .menuStyle(.button).menuIndicator(.hidden)
+        .accessibilityLabel("更多操作").help("更多操作")
     }
 
     private func typeFilter(showLabel: Bool) -> some View {
@@ -94,9 +153,10 @@ struct Shelf: View {
                     else if let kind = model.kind { Text(kind.rawValue).font(.callout) }
                 }
             }
-            .foregroundStyle(!model.hasFilters ? Color.secondary : Color.accentColor)
+            .padding(.horizontal, showLabel && model.hasFilters ? 8 : 0)
         }
-        .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
+        .menuStyle(.button).menuIndicator(.hidden)
+        .buttonStyle(PanelToolStyle(active: model.hasFilters, inSearch: true)).fixedSize()
         .accessibilityLabel("筛选类型、来源应用、日期和收藏排序").help((model.kind?.rawValue ?? "全部类型") + " · " + model.dateFilter.title + " · " + (model.sourceFilter ?? "全部应用"))
     }
 
@@ -108,7 +168,7 @@ struct Shelf: View {
                 MemoraWordmark(compact: compact, markSize: compact ? 22 : 24)
                     .frame(width: compact ? 32 : nil)
             }
-            HStack(spacing: 9) {
+            HStack(spacing: 4) {
                 typeFilter(showLabel: width >= 1160)
                 TextField("搜索", text: $model.query).textFieldStyle(.plain).focused($focused)
                     .frame(minWidth: width < 560 ? 64 : 96)
@@ -121,11 +181,13 @@ struct Shelf: View {
                             .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
                             .help("当前位置 / 匹配记录数")
                     }
-                    Button(action: model.clearQuery) { Image(systemName: "xmark.circle.fill") }
-                        .buttonStyle(.plain).accessibilityLabel("清除搜索")
+                    Button(action: model.clearQuery) { Image(systemName: "xmark.circle") }
+                        .buttonStyle(PanelToolStyle(inSearch: true)).accessibilityLabel("清除搜索")
                 }
             }
-            .font(.system(size: 15)).padding(.horizontal, 13).frame(maxWidth: mini ? 240 : compact ? 280 : 340, minHeight: 34)
+            .font(.system(size: 15))
+            .padding(.leading, 3).padding(.trailing, model.query.isEmpty ? 13 : 3)
+            .frame(maxWidth: mini ? 240 : compact ? 280 : 340, minHeight: 34)
             .background(.primary.opacity(0.045), in: Capsule())
             .overlay(Capsule().strokeBorder(.primary.opacity(0.065)))
             .help("搜索内容、图片文字、来源、类型、分组或文件路径  ⌘F")
@@ -133,30 +195,32 @@ struct Shelf: View {
 
             GroupTabs(model: model, compact: compact, mini: mini)
             Spacer(minLength: 0)
-            HStack(spacing: 10) {
+            HStack(spacing: 4) {
                 if width >= 960 || (model.keepOpen && !mini) {
                     Button { model.keepOpen.toggle() } label: {
                         Image(systemName: model.keepOpen ? "pin.fill" : "pin")
-                            .foregroundStyle(model.keepOpen ? Color.accentColor : .secondary)
-                    }.buttonStyle(.plain).help("保持面板打开").accessibilityLabel("保持面板打开")
+                    }.buttonStyle(PanelToolStyle(active: model.keepOpen))
+                    .help("保持面板打开").accessibilityLabel("保持面板打开")
+                    .accessibilityValue(model.keepOpen ? "已开启" : "已关闭")
                 }
-                if width >= 1120, model.recording, model.selected != nil {
+                if width >= 1120, !model.demo, model.selected != nil {
                     Button(action: model.togglePreview) {
-                        Label(model.query.isEmpty ? "空格预览" : "⌘Y 预览", systemImage: "eye").font(.callout)
-                    }.buttonStyle(.plain).foregroundStyle(.secondary).help("预览选中卡片  ⌘Y")
+                        CardLens()
+                            .stroke(style: StrokeStyle(lineWidth: 1.18, lineCap: .round, lineJoin: .round))
+                            .frame(width: 17, height: 17)
+                    }
+                    .accessibilityLabel("预览选中卡片")
+                    .help(model.query.isEmpty || model.navigating ? "预览选中卡片  空格或 ⌘Y" : "预览选中卡片  ⌘Y")
                 }
                 if width >= 850, !model.visible.isEmpty {
                     Button(action: model.beginSelection) {
-                        Image(systemName: "checklist").font(.system(size: 17, weight: .medium))
-                            .frame(width: 26, height: 28).contentShape(Rectangle())
-                    }.buttonStyle(.plain).help("多选 · ⌘ 点选或 ⇧ 连选").accessibilityLabel("多选")
+                        Image(systemName: "checklist")
+                    }.help("多选 · ⌘ 点选或 ⇧ 连选").accessibilityLabel("多选")
                 }
                 if width >= 660 {
                     Button(action: model.captureRegion) {
                         Image(systemName: "camera.viewfinder")
-                            .font(.system(size: 18, weight: .medium))
-                            .frame(width: 28, height: 28).contentShape(Rectangle())
-                    }.buttonStyle(.plain)
+                    }
                     .disabled(model.demo)
                     .accessibilityLabel("区域截图")
                     .help(model.demo ? "开启记录后可用区域截图" : model.captureHint)
@@ -164,31 +228,28 @@ struct Shelf: View {
                 Button(action: model.record) {
                     HStack(spacing: 6) {
                         if model.demo {
-                            Image(systemName: "play.fill").font(.caption).foregroundStyle(Color.accentColor)
+                            Image(systemName: "play.fill").font(.system(size: 11))
                         } else {
-                            Circle().fill(model.recording ? Color.green : Color.orange).frame(width: 10, height: 10)
+                            Circle().fill(model.recording ? Color.green : Color.orange).frame(width: 8, height: 8)
                         }
                         if !model.recording {
                             Text((!compact ? model.pauseHint : nil) ?? recordLabel)
-                                .font(.system(size: 13, weight: .medium))
+                                .font(.system(size: 13, weight: model.demo ? .medium : .regular))
                         }
-                    }.frame(minWidth: 24, minHeight: 30)
-                        .padding(.horizontal, model.demo ? (mini ? 7 : 9) : 0)
-                        .background(model.demo ? Color.accentColor.opacity(0.12) : .clear, in: Capsule())
-                        .contentShape(Rectangle())
+                    }.padding(.horizontal, model.recording ? 0 : 8)
                 }
-                .buttonStyle(.plain).accessibilityLabel(recordLabel)
+                .buttonStyle(PanelToolStyle(active: model.demo)).accessibilityLabel(recordLabel)
                 .help((model.pauseHint ?? recordLabel) + " · " + model.retentionHint + " · 右键定时暂停")
                 .contextMenu {
                     Button(recordLabel, action: model.record)
                     PauseOptions(model: model)
                 }
                 if width >= 850 {
-                    Button(action: model.openSettings) { Image(systemName: "gearshape").font(.system(size: 16)) }
-                        .buttonStyle(.plain).help("设置  ⌘,")
+                    Button(action: model.openSettings) { Image(systemName: "gearshape") }
+                        .accessibilityLabel("设置").help("设置  ⌘,")
                 }
                 options
-            }.fixedSize()
+            }.buttonStyle(PanelToolStyle()).fixedSize()
         }
         .padding(.horizontal, mini ? 10 : 24).frame(height: 62)
     }

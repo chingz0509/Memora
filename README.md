@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.8/Memora-0.6.8-Build23-Universal.zip">免费下载 Memora 0.6.8 通用测试版（构建 23）</a></strong> · ZIP · 8.6 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip">免费下载 Memora 0.6.9 通用测试版（构建 24）</a></strong> · ZIP · 8.6 MB<br>
   macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证，首次打开可能被拦截<br>
-  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.8">版本说明与校验值</a>
+  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.9">版本说明与校验值</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,12 @@
 1. 打开 Memora，点「开启记录」。先复制「周六看展」，等一秒，再复制「下午三点」。
 2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
 3. 常用内容按 <kbd>⌘D</kbd> 收藏。还可以按来源应用、文件名或内容类型搜索。
+
+## 0.6.9 构建 24 · 工具栏与卡片预览
+
+- 宽面板的预览按钮换成了卡片放大镜。暂停记录时也能点它查看已有卡片，悬停可查看快捷键。
+- 统一了筛选、置顶、多选、截图、设置和更多按钮的图标粗细、间距与点击范围。分组箭头移到名称右侧。
+- 工具栏不再常驻显示预览快捷键。窄面板仍可按 <kbd>⌘Y</kbd> 预览，输入搜索词时空格仍可正常分词。
 
 ## 0.6.8 构建 23 · 首次使用与面板唤出
 

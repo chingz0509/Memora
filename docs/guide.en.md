@@ -4,7 +4,7 @@
 
 ## First launch
 
-Memora 0.6.8 (build 23) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.6.9 (build 24) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
@@ -132,7 +132,7 @@ Go to **设置 → 关于** (Settings → About) and click **检查更新**, or 
 
 ## Preview, numbered shortcuts and image text
 
-Press Space to see full text, a larger image or a file. Use the arrow keys to move between clips. Space or Esc returns to the selected card. While typing a search, Space still separates keywords. Press ⌘Y to preview directly, or select a card with ↑ or ↓ before pressing Space. For a group of files, choose a file to preview. Copying still uses the entire group.
+Press Space to see full text, a larger image or a file. On panels at least 1120 points wide, click the card with a magnifying glass to preview a saved clip, even while recording is paused. Use the arrow keys to move between clips. Space or Esc returns to the selected card. While typing a search, Space still separates keywords. Press ⌘Y to preview directly, or select a card with ↑ or ↓ before pressing Space. For a group of files, choose a file to preview. Copying still uses the entire group.
 
 Press ⌘1 through ⌘9 to use one of the first nine results in the current tab and search. Press ⌘V to paste by default. With direct paste enabled and Accessibility access granted, numbered shortcuts attempt to paste into the original app just like Return.
 
