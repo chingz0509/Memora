@@ -26,7 +26,7 @@ struct ClipGroup: Identifiable, Codable, Equatable {
 struct Clip: Identifiable, Codable {
     // Derived text and transient UI images never belong to the archive.
     enum CodingKeys: String, CodingKey {
-        case pinnedAt, favoriteAt, favoriteRank, memo
+        case expiresAt, usedAt, pinnedAt, favoriteAt, favoriteRank, memo
         case id, kind, content, image, files, source, time, star, work, title, unprotectedAt, groupIDs, rtf, html
     }
     fileprivate(set) var id = UUID()
@@ -42,6 +42,9 @@ struct Clip: Identifiable, Codable {
     var groupIDs: Set<UUID>?
     var rtf: Data?
     var html: Data?
+    var expiresAt: Date?
+    var expired: Bool { expiresAt.map { $0 <= Date() } ?? false }
+    var usedAt: Date?
     var pinnedAt: Date?
     var favoriteAt: Date?
     var favoriteRank: Int?
@@ -106,11 +109,12 @@ struct Clip: Identifiable, Codable {
           !types.contains(where: {privateTypes.contains($0.lowercased())})
     }
 
-    static func read(_ board: NSPasteboard, app: String, name: String) -> Clip? {
+    static func read(_ board: NSPasteboard, app: String, name: String, rejected: (String) -> Void = { _ in }) -> Clip? {
         guard let types = board.types, allowed(types: types.map(\.rawValue), app: app) else { return nil }
         if types.contains(.fileURL) {
             guard let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly:true]) as? [URL],
-                !urls.isEmpty, urls.count <= 100 else { return nil }
+                !urls.isEmpty else { return nil }
+            guard urls.count <= 100 else { rejected("一次最多记录 100 个文件"); return nil }
             return Clip(kind: .files, content: urls.map(\.lastPathComponent).joined(separator: "\n"), files: urls, source: name)
         }
         // Keep HTML opaque. Never render it or resolve links while recording.
@@ -123,15 +127,19 @@ struct Clip: Identifiable, Codable {
         let rtf = payload(.rtf, remaining: maxRich)
         if let text = board.string(forType: .string) ?? board.string(forType: .URL) ??
             rtf.flatMap({ NSAttributedString(rtf: $0, documentAttributes: nil)?.string }),
-           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, text.utf8.count <= 524288 {
+           !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            guard text.utf8.count <= 524288 else { rejected("文本超过 512 KiB"); return nil }
             var clip = plain(text, from: name)
             clip.rtf = rtf
             clip.html = payload(.html, remaining: maxRich - (rtf?.count ?? 0))
             return clip
         }
-        if let data = board.data(forType: .png) ?? board.data(forType: .tiff),
-           data.count <= 16*1024*1024, let rep = NSBitmapImageRep(data: data),
-           Double(rep.pixelsWide) * Double(rep.pixelsHigh) <= 24_000_000 {
+        if let data = board.data(forType: .png) ?? board.data(forType: .tiff) {
+            guard data.count <= 16*1024*1024 else { rejected("图片超过 16 MiB"); return nil }
+            guard let rep = NSBitmapImageRep(data: data) else { rejected("无法读取图片"); return nil }
+            guard Double(rep.pixelsWide) * Double(rep.pixelsHigh) <= 24_000_000 else {
+                rejected("图片超过 2400 万像素"); return nil
+            }
             return Clip(kind: .picture, content: "\(rep.pixelsWide) × \(rep.pixelsHigh)", image: data, source: name)
         }
         return nil
@@ -186,9 +194,11 @@ struct History {
         self.budget = budget
     }
     mutating func prune(days: Int, now: Date = Date()) {
+        let due = Set(clips.filter { ($0.expiresAt ?? .distantFuture) <= now }.map(\.id))
+        if !due.isEmpty { removeAll(in: due) }
         if days > 0 {
             let cutoff = now.addingTimeInterval(-Double(days) * 86400)
-            for clip in clips where !clip.protected && (clip.unprotectedAt ?? clip.time) < cutoff {
+            for clip in clips where !clip.protected && clip.expiresAt == nil && (clip.unprotectedAt ?? clip.time) < cutoff {
                 remove(clip.id)
             }
         }
@@ -210,6 +220,7 @@ struct History {
         if let old {
             // A repeated copy moves the same card. Keep selection, group actions and OCR attached.
             fresh.id = old.id
+            fresh.expiresAt = old.expiresAt
             fresh.star = old.star
             fresh.work = old.work
             fresh.pinnedAt = old.pinnedAt

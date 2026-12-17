@@ -50,6 +50,10 @@ import SwiftUI
 
     func display(_ message: String, success: Bool = true) {
         hideMessage()
+        #if PREVIEW
+        // Automated checks inspect the message without presenting a desktop overlay.
+        self.message = message
+        #else
         let pointer = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
         let content = NSHostingView(rootView:
@@ -74,6 +78,7 @@ import SwiftUI
         DispatchQueue.main.asyncAfter(deadline: .now() + (success ? 1.5 : 3)) { [weak self, weak window] in
             if self?.toast === window { self?.hideMessage() }
         }
+        #endif
     }
 }
 
@@ -132,7 +137,9 @@ import SwiftUI
         let count = pasteboard.changeCount
         guard count != previous else { return nil }
         lastChange = count
+        scheduleAutoClear(count)
         guard allowed, recording, !demo else { return "截图已复制 · 未记录" }
+        if consumeSkip() { return "截图已复制 · 已跳过记录" }
         guard let clip = Clip.read(pasteboard, app: "", name: "区域截图"), clip.kind == .picture,
               pasteboard.changeCount == count else { return "截图已复制 · 未加入历史" }
         return insertClip(clip) ? "截图已复制 · 已加入历史" : "截图已复制 · 历史空间已满"

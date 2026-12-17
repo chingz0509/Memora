@@ -251,6 +251,52 @@ import CryptoKit
         model.demo = false
         print("Source filters, snippet highlights, changed clipboard, independent clearing and demo protection passed")
 
+        let older = Clip.plain("repeat", from: "Test")
+        model.insertClip(older)
+        let captured = [older.id: older.time]
+        model.insertClip(.plain("repeat", from: "New"))
+        model.cleanConfirmed(captured)
+        precondition(model.selected?.source == "New")
+        model.startEditing(model.selected!)
+        model.draft = "fresh"
+        model.dismiss()
+        precondition(model.draft == "fresh")
+        model.saveDraft()
+        precondition(model.visible.count == 2 && model.draft == nil && model.selected?.content == "fresh")
+        model.prefs.promoteUsed = true
+        let copied = model.visible.last!
+        model.choose(copied, copyOnly: true)
+        precondition(model.visible.first?.id == copied.id && model.visible.first?.time == copied.time)
+        model.beginSelection()
+        model.markAll()
+        model.pinSelection()
+        precondition(model.allSelectedPinned && model.visible.allSatisfy(\.protected))
+        model.pinSelection()
+        precondition(!model.allSelectedPinned && !model.visible.contains(where: \.protected))
+        model.endSelection()
+        precondition(Clip.plain("https://example.org/test", from: "").webURL?.host == "example.org")
+        precondition(Clip(kind: .link, content: "file:///tmp/x").webURL == nil)
+        precondition(MatchNavigator.ranges("🌈 GO 去 go", "go 去").map(\.location) == [3,6,8])
+        let available = folder.appendingPathComponent("available")
+        try Data("ok".utf8).write(to: available)
+        let pair = Clip(kind: .files, content: "available\nmissing", files: [available, missing])
+        model.insertClip(pair)
+        let rev = board.changeCount
+        precondition(!model.choose(pair) && board.changeCount == rev)
+        let partial = model.partialFiles!
+        precondition(partial.available == [available])
+        model.partialFiles = nil
+        model.confirmPartial(partial)
+        precondition(Clip.read(board, app: "", name: "")?.files == [available])
+        precondition(model.history.clips.first?.files.count == 2)
+        board.clearContents()
+        board.setString(String(repeating:"x", count:524289), forType:.string)
+        var reason = ""
+        precondition(Clip.read(board, app:"", name:"", rejected: { reason = $0 }) == nil && reason.contains("512"))
+        model.clearHistory()
+        model.feedback.hideMessage()
+        print("Recopy-safe cleanup, draft persistence, use ordering, batch pin, URL validation, jump, partial files and size warning passed")
+
         let combo = RecordedKey.make(code: 0, flags: [.command,.control])!
         precondition(RecordedKey.make(code: 0, flags: [.shift]) == nil)
         model.setCombination(combo, preset: nil, forCapture: false)

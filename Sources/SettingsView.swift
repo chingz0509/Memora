@@ -73,6 +73,11 @@ struct SettingsView: View {
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
             PanelControls(model: model)
+            SettingsGroup("记录顺序") {
+                Toggle("使用历史记录后移到前面", isOn: Binding(
+                    get: { model.prefs.promoteUsed == true }, set: { model.prefs.promoteUsed = $0 }))
+                Text("保留原复制时间、置顶和收藏排序。").font(.callout).foregroundStyle(.secondary)
+            }
             SettingsGroup("快捷键与粘贴") {
                 ShortcutControls(model: model)
                 Text("拖动框选，松开复制，Esc 取消。记录开启时会加入历史并识别文字，暂停时只复制。")
@@ -123,6 +128,7 @@ struct SettingsView: View {
 
     private var privacy: some View {
         Group {
+            PrivacyControls(model: model)
             SettingsGroup("暂停与恢复") {
                 HStack {
                     Button(model.locked ? "解锁历史…" : model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)

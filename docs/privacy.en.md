@@ -18,7 +18,7 @@ Memora skips some password managers and entries marked confidential or temporary
 
 Timed pauses store a local deadline and resume automatically. To stay paused, cancel automatic resumption before the deadline. Silent launch only affects panel visibility.
 
-Drafts are excluded from the history archive. The Copy button sends the edited result to the system clipboard. Saving a PNG creates a separate, unencrypted image at the chosen location. Clearing history leaves that file intact.
+Hidden drafts stay in memory. Saving a separate clip follows the storage scope. Dragging shares content with the drop target. Opening a link sends it to the default browser. The Copy button sends the edited result to the system clipboard. Saving a PNG creates a separate, unencrypted image at the chosen location. Clearing history leaves that file intact.
 
 ## Region capture
 
@@ -40,7 +40,7 @@ Memora uses Apple Vision on the Mac to recognize text in recorded images. The re
 | --- | --- | --- | --- |
 | Session only (default) | Cleared on quit | Cleared on quit | Cleared on quit |
 | Encrypted favorites only | Cleared on quit | Cleared on quit | No time limit |
-| Encrypt all clips | Seven days by default, with one- and 30-day options | No time limit | No time limit |
+| Encrypt all clips | Seven days by default, configurable from 1–3650 days or no age limit | No time limit | No time limit |
 
 Starting with 0.6.0, choose a scope in **设置 → 历史记录** (Settings → History). Both encrypted modes save group names and order. Switching from all to favorites only removes unstarred clips from the archive after confirmation. They remain available during this session. In favorites-only mode, unstarring a clip removes it from the archive.
 
@@ -51,6 +51,14 @@ The default limits are 100 clips and 64 MiB. Choose 50, 100, 200 or 500 clips an
 ## Formatting and combined clips
 
 Starting in 0.6.0, text clips can include RTF or HTML. Formatting may include links and information hidden in the preview. Memora does not render HTML. Choosing plain text affects output only. The original clip retains available formats. Edited and combined results go to the system clipboard as plain text. Use **合并后编辑** to review full paths and recognized image text before sharing.
+
+## App Lock and timed cleanup (0.6.4 and later)
+
+App Lock is opt-in and uses [Mac authentication](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication). Memora receives no fingerprint or system password. The lock gates history and settings in the interface. Archive encryption, the system clipboard and other apps are separate. Turning the lock off also requires authentication. Recording and timers continue while locked.
+
+Optional sensitive filtering checks newly copied external text. It can make mistakes and does not inspect images or past history. Skipping, filtering and timed clearing are independent. Clipboard timers run while the app is running and may be delayed during sleep. An old timer cannot clear a new copy.
+
+An explicit clip deadline travels with the archive and backup and overrides the usual protection rules. Expiration leaves originals, separate backups and the system clipboard intact. If the app was closed or storage unavailable, cleanup happens on the next successful load. Older builds may ignore or discard deadlines.
 
 ## Search and clipboard (0.6.2 build 17 and later)
 

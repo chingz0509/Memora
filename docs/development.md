@@ -5,11 +5,15 @@
 项目使用 SwiftUI 和 AppKit。构建需要支持 arm64 和 x86_64 目标的 Swift 编译器及 macOS SDK。最低版本读取自 Info.plist，两种架构分别编译后合并为一个应用。在仓库根目录运行以下命令。
 
 ```sh
-zsh build.command build/v062
+zsh build.command build/v064
 zsh test.command --panel
 ```
 
-产物为 `build/v062/Memora.app`。测试使用模拟数据、隔离存档与独立剪贴板。需要已登录的图形会话，会短暂显示测试面板并在 build 下生成预览。可选执行 `build/test-archive --test-keychain`，创建、读取并删除一个随机命名的临时钥匙串条目。系统登录项和跨应用粘贴请在用户授权后手测。
+产物为 `build/v064/Memora.app`。测试使用模拟数据、隔离存档与独立剪贴板。请在已登录的图形会话中运行。上面的命令在后台检查面板布局和筛选后的快捷选择，并将预览保存到 `build/`，不会显示面板或抢占键盘焦点。
+
+只有在可以占用桌面时，才运行 `zsh test.command --panel --interactive`。它会额外打开小面板、预览和设置窗口，测试真实的键盘焦点、点击和弹窗交互。
+
+可选执行 `build/test-archive --test-keychain`，创建、读取并删除一个随机命名的临时钥匙串条目。系统登录项和跨应用粘贴请在用户授权后手测。
 
 ## 图标和演示
 

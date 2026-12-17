@@ -40,6 +40,9 @@ struct ClipPreview: View {
             Spacer(minLength: 0)
             Button { model.detailTarget = clip } label: { Image(systemName: "info.circle") }
                 .help("内容详情").accessibilityLabel("内容详情")
+            if clip.kind == .link && !model.demo {
+                Menu("链接") { LinkCommands(model: model, clip: clip) }.fixedSize()
+            }
             if clip.hasFormatting {
                 Menu("格式") {
                     Button("原格式  ⌥↩") { model.choose(clip, plainOnly: false) }
@@ -66,11 +69,17 @@ struct ClipPreview: View {
     }
 
     private func textContent(_ text: String) -> some View {
-        ScrollView {
-            SearchText.label(text, query: model.query).font(.system(size: 16)).lineSpacing(5)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(20)
+        Group {
+            if !model.query.isEmpty && !model.demo {
+                MatchNavigator(text: text, query: model.query)
+            } else {
+                ScrollView {
+                    SearchText.label(text, query: model.query).font(.system(size: 16)).lineSpacing(5)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(20)
+                }
+            }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(.background, in: RoundedRectangle(cornerRadius: 12))

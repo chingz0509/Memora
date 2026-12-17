@@ -216,7 +216,7 @@ extension Clip {
 
     func copyDraft() {
         guard let draft, !draft.isEmpty, !demo else { return }
-        choose(.plain(draft, from: "Memora"), copyOnly: true)
+        if choose(.plain(draft, from: "Memora"), copyOnly: true) { self.draft = nil; focus += 1 }
     }
 
     func handleEditorKey(_ event: NSEvent) -> NSEvent? {
@@ -258,6 +258,7 @@ extension Clip {
 
     func accessFiles(_ item: Clip, reveal: Bool) {
         guard !demo, let first = item.files.first else { return }
+        if reveal && offerAvailableFiles(item, reveal: true) { return }
         guard item.files.allSatisfy({ $0.isFileURL && FileManager.default.fileExists(atPath: $0.path) }) else {
             note = "找不到原文件，可能已被移动或删除。仍可复制原路径。"
             return

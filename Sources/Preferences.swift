@@ -32,6 +32,11 @@ struct Preferences: Codable {
     var pauseUntil: Date?
     var favoritesOnly: Bool?
     var capacityMiB: Int?
+    var appLock: Bool?
+    var filterSensitive: Bool?
+    var privacyKeys: Bool?
+    var autoClearSeconds: Int?
+    var promoteUsed: Bool?
     var plainByDefault: Bool?
     var favoriteSort: String?
     var panelWidth: Int?
@@ -87,6 +92,7 @@ struct Preferences: Codable {
         if locked { return "存档未解锁，记录已暂停" }
         if !storageMessage.isEmpty { return "本机保存异常，请检查历史记录设置" }
         if prefs.storage == .favorites { return "仅加密保存收藏 · 其他记录退出即清空" }
+        if prefs.persist && prefs.days == 0 { return "本机加密保存 · 不按天清理" }
         return prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏、置顶与分组不过期" : "仅本次使用，退出即清空"
     }
     func loadState() {
@@ -102,6 +108,7 @@ struct Preferences: Codable {
         prefs = saved
         guard prefs.started else { return }
         demo = false
+        interfaceLocked = prefs.appLock == true
         history = prefs.emptyHistory
         groups = []
         if prefs.storage != .session { loadArchive() }
@@ -145,6 +152,10 @@ struct Preferences: Codable {
         history.budget = prefs.budget
         history.prune(days: prefs.storage == .all ? prefs.days : 0)
         if count != history.clips.count {
+            if detailTarget?.expired == true { detailTarget = nil }
+            if memoTarget?.expired == true { memoTarget = nil }
+            if expiryTarget?.expired == true { expiryTarget = nil }
+            if partialFiles?.original.expired == true { partialFiles = nil }
             reconcileSelection()
             if let selection, let position = visible.firstIndex(where: { $0.id == selection }) {
                 index = position
@@ -182,11 +193,12 @@ struct Preferences: Codable {
         if scope == .all { pruneHistory() }
     }
     func clearClipboard(ifUnchanged expected: Int) {
-        guard !demo else { return }
+        guard !demo, !interfaceLocked else { return }
         let message: String
         if pasteboard.changeCount != expected {
             message = "剪贴板已更新，已保留新内容"
         } else {
+            cancelAutoClear()
             lastChange = pasteboard.clearContents()
             pendingPaste = nil
             stopSequence()
@@ -197,6 +209,7 @@ struct Preferences: Codable {
     }
 
     func clearHistory() {
+        guard !interfaceLocked else { return }
         // Ignore copies made before Clear, even if the timer hasn't seen them yet.
         // Do not touch the system pasteboard in demo or while paused.
         let boundary = recording && !demo ? pasteboard.changeCount : nil
@@ -210,7 +223,9 @@ struct Preferences: Codable {
         discardUndo()
         stopSequence()
         memoTarget = nil
+        expiryTarget = nil
         detailTarget = nil
+        partialFiles = nil
         resetFilters()
         closePreview()
         endSelection()
@@ -236,18 +251,38 @@ struct Preferences: Codable {
         openSettings()
     }
     func openSettings() {
-        dismiss()
+        if interfaceLocked {
+            requestAccess { [weak self] in self?.openSettings() }
+            return
+        }
+        panel.orderOut(nil)
+        endSelection()
+        closePreview()
         if settingsWindow == nil {
             let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 620, height: 470),
                                   styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
             window.title = "Memora 设置"
             window.isReleasedWhenClosed = false
+            window.delegate = self
             window.contentView = NSHostingView(rootView: SettingsView(model: self))
             window.center()
             settingsWindow = window
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    func windowDidMiniaturize(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === settingsWindow, prefs.appLock == true else { return }
+        lockNow()
+    }
+
+    func windowWillClose(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window === settingsWindow, panel?.isVisible != true {
+            authContext?.invalidate()
+            authContext = nil
+            if prefs.appLock == true { interfaceLocked = true }
+        }
     }
 
     func pickExcluded() {
@@ -282,7 +317,7 @@ struct Preferences: Codable {
                 self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
                 return
             }
-            guard !self.panel.isVisible, !target.isTerminated, !self.screenshot.active,
+            guard (!self.panel.isVisible || (self.keepOpen && !self.panel.isKeyWindow)), !target.isTerminated, !self.screenshot.active,
                   self.targetApp?.processIdentifier == target.processIdentifier,
                   AXIsProcessTrusted(),
                   let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),

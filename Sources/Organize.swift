@@ -42,6 +42,7 @@ struct ResultKey: Equatable {
     let source: String?
     let interval: Range<Date>?
     let sort: FavoriteSort
+    let promote: Bool
 }
 
 @MainActor extension Controller {
@@ -70,7 +71,7 @@ struct ResultKey: Equatable {
 
     func filteredCards() -> [Clip] {
         let sort = tab == .favorites ? favoriteSort : .recent
-        let key = ResultKey(query: query, tab: tab, kind: kind, source: sourceFilter, interval: dateFilter.interval(), sort: sort)
+        let key = ResultKey(query: query, tab: tab, kind: kind, source: sourceFilter, interval: dateFilter.interval(), sort: sort, promote: prefs.promoteUsed == true)
         if let cached = resultCache, cached.key == key { return cached.items }
         let matches = history.search(query, tab: tab, kind: kind, groups: groups, source: sourceFilter, interval: key.interval)
         let results = sortedCards(matches, sort: sort)
@@ -79,11 +80,15 @@ struct ResultKey: Equatable {
     }
 
     private func sortedCards(_ items: [Clip], sort: FavoriteSort) -> [Clip] {
-        if sort == .recent && !items.contains(where: { $0.pinnedAt != nil }) { return items }
+        let promote = prefs.promoteUsed == true && tab != .favorites
+        if !promote && sort == .recent && !items.contains(where: { $0.pinnedAt != nil }) { return items }
         return items.sorted { a,b in
             if (a.pinnedAt != nil) != (b.pinnedAt != nil) { return a.pinnedAt != nil }
             switch sort {
-            case .recent: return (a.pinnedAt ?? a.time) > (b.pinnedAt ?? b.time)
+            case .recent:
+                let left = a.pinnedAt ?? (promote ? a.usedAt : nil) ?? a.time
+                let right = b.pinnedAt ?? (promote ? b.usedAt : nil) ?? b.time
+                return left > right
             case .added: return (a.favoriteAt ?? a.time) > (b.favoriteAt ?? b.time)
             case .oldest: return a.time < b.time
             case .manual: return (a.favoriteRank ?? Int.max) < (b.favoriteRank ?? Int.max)

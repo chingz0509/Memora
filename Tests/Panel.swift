@@ -1,4 +1,4 @@
-import AppKit
+import SwiftUI
 import CryptoKit
 
 // Exercise the real event loop without registering a hotkey or using the system clipboard.
@@ -172,12 +172,47 @@ import CryptoKit
         print("Region selection, cancellation, shortcut migration, OCR, pause, exclusions and deduplication passed")
     }
 
+    @MainActor static func testOffscreen(_ model: Controller, board: NSPasteboard) {
+        // Leave the app delegate unset so launch cannot show the tray or claim focus.
+        let frame = Controller.panelFrame(in: NSRect(x: 0, y: 0, width: 1280, height: 800),
+                                          under: nil, prefs: model.prefs)
+        let panel = Tray(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
+                         backing: .buffered, defer: false)
+        model.panel = panel
+        model.demo = false
+        model.history = History()
+        for i in (1...10).reversed() {
+            model.history.insert(.plain("item \(i)", from: i.isMultiple(of: 2) ? "Even" : "Odd"))
+        }
+        let host = NSHostingView(rootView: Shelf(model: model))
+        host.sizingOptions = []
+        panel.contentView = host
+        host.layoutSubtreeIfNeeded()
+        panel.displayIfNeeded()
+        precondition(host.bounds.size == frame.size)
+        model.query = "Even"
+        let before = board.changeCount
+        model.chooseNumber(8)
+        precondition(board.changeCount == before)
+        model.chooseNumber(1)
+        precondition(board.string(forType: .string) == "item 4" && model.feedback.message == "已复制")
+        precondition(!panel.isVisible && !panel.isKeyWindow && !NSApp.windows.contains(where: { $0.isVisible }))
+        print("Offscreen panel layout and filtered shortcuts passed. Foreground interaction tests skipped.")
+    }
+
     @MainActor static func main() {
         setbuf(stdout, nil)
         let app = NSApplication.shared
         let model = Controller()
         let board = NSPasteboard.withUniqueName()
         model.pasteboard = board
+        model.prefs.panelWidth = 620
+        model.prefs.panelHeight = 284
+        guard CommandLine.arguments.contains("--interactive") else {
+            testOffscreen(model, board: board)
+            board.releaseGlobally()
+            return
+        }
         app.setActivationPolicy(.accessory)
         app.delegate = model
         Task { @MainActor in
@@ -193,7 +228,6 @@ import CryptoKit
             @MainActor func key(_ code: UInt16, _ chars: String, _ mods: NSEvent.ModifierFlags = []) {
                 // A nonactivating panel may lose focus while a UI test is running.
                 // Never send synthetic keys to another window.
-                if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
                 precondition(panel.isKeyWindow, "Cannot target the test panel")
                 app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods,
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
@@ -277,7 +311,14 @@ import CryptoKit
                 model.detailTarget = nil
                 for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
                 precondition(panel.attachedSheet == nil)
-                print("App filter reset and content details sheet passed")
+                model.keepOpen = true
+                model.choose(rich, copyOnly: true)
+                await settle()
+                precondition(panel.isVisible && board.string(forType: .string) == "first")
+                model.keepOpen = false
+                model.show()
+                await settle()
+                print("Keep-open mode, app filter reset and content details sheet passed")
                 model.beginSelection()
                 model.markAll()
                 key(2, "d", .command)
@@ -347,7 +388,26 @@ import CryptoKit
                     context: nil, characters: "b", charactersIgnoringModifiers: "b",
                     isARepeat: false, keyCode: 11)!)
                 precondition(model.prefs.hotkey.0 == "⌃⌥B" && model.recordingKey == nil)
+                model.simulatedAuthentication = true
+                model.setAppLock(true)
                 settings.close()
+                await settle()
+                precondition(model.interfaceLocked)
+                model.simulatedAuthentication = false
+                model.toggle()
+                await settle()
+                precondition(!panel.isVisible && model.interfaceLocked)
+                model.simulatedAuthentication = true
+                model.show()
+                await settle()
+                precondition(panel.isVisible && !model.interfaceLocked)
+                model.expiryTarget = model.selected
+                await settle()
+                precondition(panel.attachedSheet != nil)
+                model.lockNow()
+                await settle()
+                precondition(!panel.isVisible && model.interfaceLocked && model.expiryTarget == nil)
+                print("Locked settings and panel, simulated authentication and expiry dialog passed")
                 print("Custom panel dimensions, undo, pin, note sheet, calendar and settings shortcut recorder passed")
                 board.releaseGlobally()
                 app.terminate(nil)
@@ -385,7 +445,6 @@ import CryptoKit
                 precondition(model.kind == nil)
                 @MainActor func clickCard(_ number: Int, flags: NSEvent.ModifierFlags) async {
                     // Like key(), target the nonactivating test panel even after the editor closed.
-                    if !panel.isKeyWindow { panel.makeKeyAndOrderFront(nil) }
                     precondition(panel.isVisible && panel.isKeyWindow, "Cannot target the test panel for a click")
                     let point = NSPoint(x: 100 + number * 234, y: 125)
                     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {

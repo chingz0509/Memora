@@ -156,7 +156,7 @@ enum MergeOrder: String, CaseIterable {
     }
 
     func changeLimits(count: Int, mb: Int, days: Int) {
-        guard !locked, [50,100,200,500].contains(count), [32,64,128,256].contains(mb), [1,7,30].contains(days) else { return }
+        guard !locked, [50,100,200,500].contains(count), [32,64,128,256].contains(mb), (0...3650).contains(days) else { return }
         let protected = history.clips.filter(\.protected).count
         guard count >= protected || count >= prefs.limit,
               history.protectedBytes <= mb * 1024 * 1024 || mb >= (prefs.capacityMiB ?? 64) else {

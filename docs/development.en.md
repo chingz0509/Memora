@@ -5,11 +5,13 @@
 Memora uses SwiftUI and AppKit. The Swift compiler and macOS SDK must support arm64 and x86_64. The build reads the minimum OS from Info.plist and combines both slices before signing. Run these commands from the repository root.
 
 ```sh
-zsh build.command build/v062
+zsh build.command build/v064
 zsh test.command --panel
 ```
 
-The ad hoc signed app is built at `build/v062/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The test panel appears briefly and previews are saved under `build/`.
+The ad hoc signed app is built at `build/v064/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The command above checks panel layout and filtered shortcut selection offscreen and saves previews under `build/` without taking keyboard focus.
+
+Run `zsh test.command --panel --interactive` only when the desktop is available. It also opens a compact panel, previews and settings to test keyboard focus, clicks and sheets.
 
 Optionally run `build/test-archive --test-keychain` to create, read and delete a temporary keychain entry with a random name. Verify login items and cross-app paste manually with the user's consent.
 
@@ -36,7 +38,7 @@ Keep actual clipboard data, keys, personal feedback and private screenshots out 
 
 ## Update checks
 
-Publish a tag such as `v0.6.2` with an asset named `Memora-0.6.2-Build17-Universal.zip`. Increase the build number for each rebuild. The checker selects the highest uploaded build of the newest supported version. Start the release notes with bullets. Tests use local fixtures by default. Run `build/test-updates --live` separately to check the public GitHub response.
+Publish a tag such as `v0.6.4` with an asset named `Memora-0.6.4-Build19-Universal.zip`. Increase the build number for each rebuild. The checker selects the highest uploaded build of the newest supported version. Start the release notes with bullets. Tests use local fixtures by default. Run `build/test-updates --live` separately to check the public GitHub response.
 
 ## Encrypted backup format
 

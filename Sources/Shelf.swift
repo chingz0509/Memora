@@ -21,6 +21,11 @@ struct Shelf: View {
             if model.recording || model.pauseHint != nil {
                 Menu(model.pauseHint ?? "定时暂停") { PauseOptions(model: model) }
             }
+            if model.recording {
+                Button(model.skipNext ? "取消跳过下一次复制" : "跳过下一次复制", action: model.toggleSkip)
+            }
+            if model.prefs.appLock == true { Button("立即锁定", action: model.lockNow) }
+            Toggle("保持面板打开", isOn: $model.keepOpen)
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
             Divider()
             if let clip = model.selected {
@@ -105,6 +110,9 @@ struct Shelf: View {
                     .onChange(of: model.focus) { _ in focused = true }
                     .simultaneousGesture(TapGesture().onEnded { model.navigating = false })
                 if !model.query.isEmpty {
+                    Text("\(model.visible.isEmpty ? 0 : model.index + 1)/\(model.visible.count)")
+                        .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
+                        .help("当前位置 / 匹配记录数")
                     Button(action: model.clearQuery) { Image(systemName: "xmark.circle.fill") }
                         .buttonStyle(.plain).accessibilityLabel("清除搜索")
                 }
@@ -118,7 +126,13 @@ struct Shelf: View {
             GroupTabs(model: model, compact: compact, mini: mini)
             Spacer(minLength: 0)
             HStack(spacing: 10) {
-                if width >= 1070, model.selected != nil {
+                if width >= 960 || model.keepOpen {
+                    Button { model.keepOpen.toggle() } label: {
+                        Image(systemName: model.keepOpen ? "pin.fill" : "pin")
+                            .foregroundStyle(model.keepOpen ? Color.accentColor : .secondary)
+                    }.buttonStyle(.plain).help("保持面板打开").accessibilityLabel("保持面板打开")
+                }
+                if width >= 1120, model.selected != nil {
                     Button(action: model.togglePreview) {
                         Label(model.query.isEmpty ? "空格预览" : "⌘Y 预览", systemImage: "eye").font(.callout)
                     }.buttonStyle(.plain).foregroundStyle(.secondary).help("预览选中卡片  ⌘Y")
@@ -205,6 +219,7 @@ struct Shelf: View {
                             Tile(item: clip, active: model.selecting ? model.markedIDs.contains(clip.id) : model.index == i,
                                  pin: { model.favorite(clip) }, shortcut: !model.selecting && i < 9 ? i + 1 : nil,
                                  selecting: model.selecting, mergeNumber: numbers[clip.id], cardHeight: model.prefs.height - 88,
+                                 dragModel: model.demo || model.selecting ? nil : model,
                                  query: model.query, groupNames: model.groups.filter { clip.groupIDs?.contains($0.id) == true }.map(\.name))
                                 .overlay {
                                     if model.selecting && model.index == i {
@@ -265,6 +280,9 @@ struct Shelf: View {
                         try? await Task.sleep(for: .seconds(3))
                         if !Task.isCancelled { model.note = "" }
                     }
+            } else if model.skipNext {
+                Button("将跳过下一次复制 · 取消", action: model.toggleSkip)
+                    .buttonStyle(.plain).padding(9).background(.regularMaterial, in: Capsule()).padding(.bottom, 10)
             } else if model.selecting || model.draft != nil {
                 EmptyView()
             } else if !model.sequenceIDs.isEmpty {
@@ -300,6 +318,14 @@ struct Shelf: View {
                          primaryButton: .destructive(Text("删除")) { model.confirmDeletion(request) },
                          secondaryButton: .cancel(Text("取消")))
         }
+        .alert("部分文件已失效", isPresented: Binding(
+            get: { model.partialFiles != nil }, set: { if !$0 { model.partialFiles = nil } }
+        ), presenting: model.partialFiles) { request in
+            Button("取消", role: .cancel) {}
+            Button(request.reveal ? "显示可用文件" : "仅复制可用文件") { model.confirmPartial(request) }
+        } message: { request in
+            Text("共 \(request.original.files.count) 项，其中 \(request.available.count) 项可用。原记录和文件不会改变。")
+        }
         .alert("撤销需要腾出空间", isPresented: Binding(
             get: { model.undoProposal != nil }, set: { if !$0 { model.undoProposal = nil } }
         ), presenting: model.undoProposal) { proposal in
@@ -308,6 +334,7 @@ struct Shelf: View {
         } message: { proposal in
             Text("将清理最早的 \(proposal.removals.count) 条旧普通记录，清理无法撤销。将保留新复制、重新复制和受保护的记录。也可取消并提高历史上限。")
         }
+        .sheet(item: $model.expiryTarget) { ExpirySheet(model: model, clip: $0) }
         .sheet(item: $model.detailTarget) { ClipDetails(model: model, clip: $0) }
         .clipboardConfirmation(model, request: $clearRequest)
         .sheet(item: $model.memoTarget) { MemoSheet(model: model, clip: $0) }

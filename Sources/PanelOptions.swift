@@ -60,6 +60,10 @@ extension Preferences {
         }
         let desired = forCapture ? next.captureKey : next.hotkey
         let other = forCapture ? next.hotkey : next.captureKey
+        if prefs.privacyKeys == true && ((desired.1,desired.2) == Self.pauseKey || (desired.1,desired.2) == Self.skipKey) {
+            keyHint = "与隐私快捷键冲突，请换一个组合。"
+            return
+        }
         guard (desired.1,desired.2) != (other.1,other.2), (desired.1,desired.2) != Self.nextKey else {
             keyHint = "与面板、截图或顺序粘贴快捷键重复，已保留原设置。"
             return

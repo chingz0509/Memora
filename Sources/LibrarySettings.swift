@@ -11,6 +11,8 @@ private struct PendingChange: Identifiable {
 struct StorageControls: View {
     @ObservedObject var model: Controller
     private typealias Pending = State<PendingChange?>
+    private typealias Days = State<String>
+    @Days private var customDays = ""
     @Pending private var pending: PendingChange?
     private var prefs: Preferences { model.prefs }
     private var history: History { model.history }
@@ -46,20 +48,27 @@ struct StorageControls: View {
         projected.budget = m * 1_048_576
         projected.prune(days: prefs.storage == .all ? d : 0)
         let removed = history.clips.count - projected.clips.count
-        let apply = { model.changeLimits(count: n, mb: m, days: d) }
+        let before = Dictionary(uniqueKeysWithValues: history.clips.map { ($0.id, $0.time) })
+        let apply = {
+            guard before == Dictionary(uniqueKeysWithValues: model.history.clips.map({ ($0.id, $0.time) })) else {
+                model.capacityWarning = "历史已变化，请重新选择上限"
+                return
+            }
+            model.changeLimits(count: n, mb: m, days: d)
+        }
         if removed > 0 && !model.demo {
             pending = PendingChange(title: "调整上限并清理记录？",
-                detail: "按当前用量将清理 \(removed) 条普通记录。确认时按最新内容计算，收藏、置顶和分组不受影响，清理无法撤销。",
+                detail: "按当前用量将清理 \(removed) 条普通记录。期间有新复制时会取消调整，收藏、置顶和分组不受影响，清理无法撤销。",
                 destructive: true, apply: apply)
         } else { apply() }
     }
 
     private func clean(_ clips: [Clip]) {
-        let ids = Set(clips.map(\.id))
+        let ids = Dictionary(uniqueKeysWithValues: clips.map { ($0.id, $0.time) })
         let bytes = clips.reduce(0) { $0 + $1.size }
         pending = PendingChange(title: "清理 \(ids.count) 条普通记录？",
             detail: "可释放约 \(size(bytes))。收藏、置顶、分组和原文件不受影响。此操作无法撤销。", destructive: true) {
-            model.cleanRegular(ids)
+            model.cleanConfirmed(ids)
         }
     }
 
@@ -112,8 +121,18 @@ struct StorageControls: View {
                 Text(prefs.storage.hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if prefs.storage == .all {
                     Picker("普通记录保留", selection: Binding(get: { prefs.days }, set: { limits(days: $0) })) {
+                        Text("不按天清理").tag(0)
                         ForEach([1,7,30], id: \.self) { days in Text("\(days) 天").tag(days) }
+                        if ![0,1,7,30].contains(prefs.days) { Text("\(prefs.days) 天").tag(prefs.days) }
                     }.disabled(model.locked)
+                    HStack {
+                        TextField("自定 1–3650 天", text: $customDays).frame(width: 145)
+                        Button("应用天数") {
+                            if let d = Int(customDays) { limits(days: d); customDays = "" }
+                        }.disabled(!(1...3650).contains(Int(customDays) ?? 0))
+                    }.disabled(model.locked)
+                    Text("不按天清理仍受容量限制。单条到期时间优先于普通保留天数和保护标记。")
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Text("取消最后一个收藏、置顶或分组标记后，保留期从移出时重新计算。")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }

@@ -137,6 +137,93 @@ import CryptoKit
         next.restore(noResume)
         next.restoreRecording()
         precondition(!next.recording && next.resumeTimer == nil && next.prefs.pauseUntil == nil)
+        model.clearHistory()
+        model.prefs.paste = false
+        precondition(model.prefs.appLock == nil && model.prefs.filterSensitive == nil && model.clearTimer == nil)
+        for input in ["验证码：384215", "987654", "Password: example", "api_key=dummy", "-----BEGIN PRIVATE KEY-----", "OTP 1234"] {
+            precondition(SensitiveText.matches(input), "missed sample")
+        }
+        precondition(!SensitiveText.matches("2026 年度报告"))
+        model.quickPause()
+        model.prefs.filterSensitive = true
+        model.prefs.autoClearSeconds = 30
+        board.clearContents()
+        board.setString("ignored", forType: .string)
+        board.setString("private", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+        model.poll()
+        precondition(model.clearRevision == nil && model.history.clips.isEmpty)
+        model.toggleSkip()
+        precondition(model.recording && model.skipNext)
+        _ = Clip.plain("one", from: "Test").write(board)
+        model.poll()
+        precondition(!model.skipNext && model.history.clips.isEmpty)
+        _ = Clip.plain("123456", from: "Test").write(board)
+        model.poll()
+        precondition(model.history.clips.isEmpty && model.clearRevision == board.changeCount)
+        _ = Clip.plain("new", from: "Test").write(board)
+        model.runAutoClear()
+        precondition(board.string(forType:.string) == "new")
+        model.poll()
+        precondition(model.history.clips.count == 1 && model.clearTimer != nil)
+        model.clearTimer?.fire()
+        precondition(board.string(forType:.string) == nil && model.history.clips.count == 1)
+        model.quickPause()
+        precondition(!model.recording)
+        let live = model.history.clips[0]
+        model.choose(live, copyOnly: true)
+        precondition(model.clearRevision == board.changeCount)
+        model.cancelAutoClear()
+        model.runAutoClear()
+        precondition(board.string(forType:.string) == "new")
+        model.prefs.privacyKeys = true
+        model.setCombination(RecordedKey.make(code:35, flags:[.command,.option,.control])!, preset:nil, forCapture:false)
+        precondition(!model.keyHint.isEmpty && model.prefs.customPanelKey == nil)
+
+        model.setAppLock(true)
+        precondition(model.prefs.appLock != true)
+        model.simulatedAuthentication = true
+        model.setAppLock(true)
+        precondition(model.prefs.appLock == true && model.interfaceLocked)
+        model.simulatedAuthentication = false
+        model.show()
+        model.openSettings()
+        model.clearHistory()
+        precondition(model.history.clips.count == 1)
+        precondition(!model.panel.isVisible && model.settingsWindow == nil && !model.choose(live))
+        model.simulatedAuthentication = true
+        model.requestAccess { }
+        precondition(!model.interfaceLocked)
+        model.sequenceIDs = [live.id]
+        model.lockNow()
+        precondition(model.interfaceLocked && model.sequenceIDs.isEmpty)
+        model.setAppLock(false)
+        precondition(!model.interfaceLocked && model.prefs.appLock == false)
+        print("Simulated authentication gate, quick pause, skip once, sensitive text and revision-bound auto-clear passed")
+
+        model.setStorage(.all)
+        model.changeLimits(count: 100, mb: 64, days: 0)
+        var aged = Clip.plain("old", from:"Test")
+        aged.time = Date().addingTimeInterval(-400*86400)
+        model.insertClip(aged)
+        model.pruneHistory()
+        precondition(model.history.clips.count == 2 && model.prefs.days == 0)
+        model.changeLimits(count: 100, mb: 64, days: 121)
+        precondition(model.history.clips.count == 1 && model.prefs.days == 121)
+        model.favorite(live)
+        model.setExpiry(live, date: Date().addingTimeInterval(3600))
+        precondition(model.deadlineTimer != nil && model.writer.flush())
+        let fromDisk = try archive.load()
+        precondition(fromDisk.first?.expiresAt != nil)
+        model.setExpiry(live, date: nil)
+        precondition(model.deadlineTimer == nil)
+        model.setExpiry(live, date: Date().addingTimeInterval(0.2))
+        let expiring = model.exportSnapshot(onlyStars: false)
+        for _ in 0..<100 where !model.history.clips.isEmpty { try await Task.sleep(for: .milliseconds(20)) }
+        precondition(model.history.clips.isEmpty && model.writer.flush())
+        try model.mergeLibrary(expiring)
+        precondition(model.history.clips.isEmpty && board.string(forType:.string) == "new")
+        model.feedback.hideMessage()
+        print("Custom days, indefinite retention, protected clip deadline, disk, cancellation and expired restore passed")
         print("Legacy settings, silent launch, timed pause, early resume, restart and privacy boundary passed")
     }
 }

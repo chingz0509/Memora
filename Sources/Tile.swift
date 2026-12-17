@@ -133,6 +133,7 @@ struct Tile: View {
     var selecting = false
     var mergeNumber: Int?
     var cardHeight: CGFloat = 236
+    var dragModel: Controller?
     var query = ""
     var groupNames: [String] = []
 
@@ -143,6 +144,9 @@ struct Tile: View {
             if let match = metadata.first(where: { SearchText.matches($0, query: query) }) {
                 return SearchText.snippet(match, query: query, context: 4)
             }
+        }
+        if let due = item.expiresAt {
+            return "到期 " + due.formatted(date: .numeric, time: .shortened) + (item.memo.map { " · " + $0 } ?? "")
         }
         return item.memo ?? (item.pinnedAt == nil ? nil : "已置顶")
     }
@@ -188,6 +192,9 @@ struct Tile: View {
                         .frame(width: 20, height: 26)
                 }.buttonStyle(.plain).help("收藏或取消收藏  ⌘D")
                  .accessibilityLabel(item.star ? "取消收藏" : "收藏")
+            }
+            if let dragModel, hovering {
+                ClipDragHandle(clip: item, model: dragModel).frame(width: 18, height: 22)
             }
             ClipTime(time: item.time).font(.system(size: 12)).opacity(0.63).lineLimit(1)
         }

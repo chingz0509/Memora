@@ -4,12 +4,32 @@
 
 ## First launch
 
-Memora 0.6.2 (build 17) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.6.4 (build 19) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+
+## Privacy and retention (0.6.4 build 19 and later)
+
+**App Lock.** Enable in Settings → Privacy and authenticate with macOS. Hide the panel and close settings to lock. Sleep, display sleep and user switching also trigger locking. Use 立即锁定 in the panel menu or settings before leaving a pinned panel visible. Recording follows existing preferences. Advancing a locked sequence requires authentication. Locking manually ends the sequence.
+
+**Skip once.** Choose 跳过下一次复制 in the panel menu or Privacy. Choose it again to cancel. Optional shortcuts toggle recording with ⌃⌥⌘P or skip once with ⌃⌥⌘S. Manual pause disables automatic recording at launch. Skipping applies to the next eligible clipboard change or region capture, excluding separately saved system screenshots.
+
+**Sensitive text.** Opt in to skip likely codes, four to eight digits, labeled passwords and some keys. Local rules may miss sensitive data or skip ordinary text. Images, files and manually saved drafts are outside this filter. Pause before copying sensitive information.
+
+**Auto-clear.** Choose 30 seconds, one minute or five minutes. This covers Memora output and external copies detected during recording, including skips and filtered text. Excluded apps and marked private copies are exempt. A newer copy survives an older timer. Changing the delay or quitting cancels the pending timer. History is unaffected.
+
+**Retention.** Under History with encrypted storage for all clips, choose 1–3650 days or disable age-based cleanup. Right-click a clip to set, change or cancel its deadline. Explicit expiration overrides normal age limits and protection from stars, pins and groups. Session and capacity limits still apply. Expired clips are skipped on launch and restore. Expiration cannot be undone.
+
+## Everyday actions (0.6.3 build 18 and later)
+
+- Hover over a card and drag its arrow into a compatible app to transfer plain text, an image or files. Right-click a web link to open it or copy the URL or domain.
+- Keep the panel open from its menu for repeated copies. Sequential paste hides the panel. Enable promotion in General to move used cards up while keeping copy dates and favorite order.
+- Search shows position and result count. Navigate matches in text, links or recognized text in preview. Select several cards and press ⌘P to pin them or unpin an entirely pinned selection.
+- Hide the panel to resume a draft later. Cancel, copy, save, clear history or quit to end it. Saving creates a plain-text clip following the storage scope. Full history leaves the draft intact.
+- Get warnings for text over 512 KiB, images over 16 MiB or 24 megapixels and sets over 100 files. Confirm before copying or revealing only the available files. Cleanup skips recaptured clips.
 
 ## Search and cleanup (0.6.2 build 17 and later)
 
@@ -65,7 +85,7 @@ Memora 0.6.2 (build 17) is a universal beta targeting Apple silicon and Intel Ma
 
 ## Everyday actions (0.5.3 and later)
 
-**Edit before copying.** Press ⌘E on text, a link, a color or an image with recognized text. Return inserts a line break. ⌘Return copies the edited text without invoking direct paste. The original stays intact. Esc or hiding the panel discards the draft.
+**Edit before copying.** Press ⌘E on text, a link, a color or an image with recognized text. Return inserts a line break. ⌘Return copies the edited text without invoking direct paste. The original stays intact. Esc discards the draft. Hiding the panel keeps it in memory as of build 18.
 
 **Filter by type.** Use the filter icon in the search field for text, links, images, files or colors. Combine it with keywords and tabs. Number shortcuts use the filtered order. Choose **全部类型** or reopen the panel to reset.
 

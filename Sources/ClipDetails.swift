@@ -74,6 +74,7 @@ struct ClipDetails: View {
                     row("来源应用", clip.source.isEmpty ? "未知来源" : clip.source)
                     row("复制时间", clip.time.formatted(date: .abbreviated, time: .standard))
                     row("类型", clip.kind.rawValue)
+                    if let expiry = clip.expiresAt { row("到期删除", expiry.formatted(date: .abbreviated, time: .shortened)) }
                     row("历史占用", Self.bytes(clip.size))
                     if let memo = clip.memo { row("备注", memo) }
                     let names = model.groups.filter { clip.groupIDs?.contains($0.id) == true }.map(\.name)

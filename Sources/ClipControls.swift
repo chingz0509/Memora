@@ -1,5 +1,13 @@
 import SwiftUI
 
+private struct SelectionPinButton: View {
+    @ObservedObject var model: Controller
+    var body: some View {
+        Button(model.allSelectedPinned ? "取消置顶" : "置顶", action: model.pinSelection)
+            .disabled(model.markedIDs.isEmpty).help("置顶或取消置顶所选记录  ⌘P")
+    }
+}
+
 private struct SelectionFavoriteButton: View {
     @ObservedObject var model: Controller
     var body: some View {
@@ -29,6 +37,7 @@ struct ClipMenu: View {
         if model.selecting {
             Button(model.markedIDs.contains(clip.id) ? "取消选中" : "选中") { model.mark(clip) }
             if !model.demo {
+                SelectionPinButton(model: model)
                 SelectionFavoriteButton(model: model)
                 MembershipMenu(model: model, ids: model.markedIDs)
                 MergeMenu(model: model)
@@ -46,6 +55,7 @@ struct ClipMenu: View {
             Button("复制到剪贴板") { model.choose(clip, copyOnly: true) }.disabled(model.demo)
             if !model.demo {
                 Button(clip.pinnedAt == nil ? "置顶  ⌘P" : "取消置顶  ⌘P") { model.togglePin(clip) }
+                Button(clip.expiresAt == nil ? "设置到期时间…" : "修改到期时间…") { model.expiryTarget = clip }
                 Button(clip.memo == nil ? "添加备注…" : "编辑备注…") { model.memoTarget = clip }
                 if model.tab == .favorites {
                     Button("收藏前移") { model.moveFavorite(clip, offset: -1) }
@@ -62,6 +72,7 @@ struct ClipMenu: View {
                 if clip.editableText != nil {
                     Button(clip.kind == .picture ? "编辑图片文字后复制…" : "编辑后复制…") { model.startEditing(clip) }
                 }
+                if clip.kind == .link { LinkCommands(model: model, clip: clip) }
                 if clip.kind == .files {
                     Divider()
                     if clip.files.count == 1 {
@@ -110,11 +121,13 @@ struct SelectionBar: View {
                     HStack {
                         Button("顺序粘贴", action: model.startSequence).disabled(model.markedIDs.count < 2)
                             .help("按卡片编号逐条使用，⌃⌥⌘V 继续。未启用直接粘贴时只复制。")
+                        SelectionPinButton(model: model)
                         SelectionFavoriteButton(model: model)
                         MembershipMenu(model: model, ids: model.markedIDs)
                         MergeMenu(model: model)
                     }.fixedSize()
                     Menu("操作") {
+                        SelectionPinButton(model: model)
                         Button("顺序粘贴", action: model.startSequence).disabled(model.markedIDs.count < 2)
                         SelectionFavoriteButton(model: model)
                         MembershipMenu(model: model, ids: model.markedIDs)
@@ -141,6 +154,7 @@ struct ClipEditor: View {
                 Text(model.selecting ? "合并后编辑" : "编辑后复制").font(.headline)
                 Spacer()
                 Button("取消") { model.draft = nil; model.focus += 1 }.help("取消编辑  Esc")
+                Button("另存为新记录", action: model.saveDraft).disabled(model.draft?.isEmpty != false)
                 Button("复制  ⌘↩", action: model.copyDraft)
                     .disabled(model.draft?.isEmpty != false)
                     .buttonStyle(.borderedProminent)
@@ -152,7 +166,7 @@ struct ClipEditor: View {
             .padding(10).background(.background, in: RoundedRectangle(cornerRadius: 10))
             .accessibilityLabel("编辑副本")
             HStack {
-                Text("只复制修改后的文字，保留原记录。")
+                Text("收起保留草稿，退出后清空。")
                 Spacer()
                 Text("\(model.draft?.count ?? 0) 字").monospacedDigit()
             }.font(.callout).foregroundStyle(.secondary)

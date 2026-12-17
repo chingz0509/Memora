@@ -36,9 +36,17 @@ import Carbon.HIToolbox
     }
 
     func advanceSequence(manual: Bool = false) {
+        if interfaceLocked, let id = sequenceIDs.first {
+            requestAccess { [weak self] in
+                guard let self else { return }
+                defer { self.lockIfHidden() }
+                if self.sequenceIDs.first == id { self.advanceSequence(manual: manual) }
+            }
+            return
+        }
         guard !demo, !locked, let id = sequenceIDs.first, pendingPaste == nil,
               panel?.attachedSheet == nil, !screenshot.active, draft == nil, !selecting else { return }
-        guard let item = history.clips.first(where: { $0.id == id }) else {
+        guard let item = history.clips.first(where: { $0.id == id && !$0.expired }) else {
             sequenceFeedback("记录已移除，请打开面板跳过或结束")
             return
         }

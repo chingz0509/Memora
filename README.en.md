@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.2/Memora-0.6.2-Build17-Universal.zip">Download Memora 0.6.2 for Mac (build 17)</a></strong> · ZIP · 7.9 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.4/Memora-0.6.4-Build19-Universal.zip">Download Memora 0.6.4 for Mac (build 19)</a></strong> · ZIP · 8.1 MB<br>
   macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple<br>
-  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.2">Release notes and checksum</a>
+  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.4">Release notes and checksum</a>
 </p>
 
 <p align="center">
@@ -47,14 +47,26 @@ Unzip the download and drag Memora to Applications. The beta targets Apple silic
 2. Press <kbd>⇧⌘V</kbd> and search for “exhibition”. Select the first clip, press <kbd>Return</kbd> to copy it, then <kbd>⌘V</kbd> to paste.
 3. Press <kbd>⌘D</kbd> to star a clip. You can also search by source app, file name or content type.
 
+## 0.6.4 build 19 · Privacy and retention
+
+- Enable App Lock in Settings → Privacy to require Mac authentication for history and settings. Recording follows your existing preferences.
+- Optional shortcuts toggle recording with ⌃⌥⌘P or skip one copy with ⌃⌥⌘S. Sensitive text filtering and timed clipboard clearing are off by default.
+- When saving all clips, choose 1–3650 days or disable age-based cleanup. Explicit expiration also removes protected clips.
+
+[Read the guide](docs/guide.en.md) · [Privacy settings](docs/privacy.en.md)
+
+## 0.6.3 build 18 · Everyday actions (included in 0.6.4)
+
+- Drag text, images and files into other apps. Open a link or copy its URL or domain. Keep the panel open or move used clips to the front.
+- See result counts, jump between matches in preview and pin multiple cards with ⌘P.
+- Resume a draft or save a separate clip. Get size warnings, copy available files from incomplete sets and protect recent copies during cleanup.
+
 ## 0.6.2 build 17 · Search and cleanup
 
 - Highlight multiple keywords and see matching passages in long clips. Filter by source app alongside date, type and group.
 - Right-click a card or click the info icon in preview for copy time, formats, text statistics, image dimensions or file paths.
 - Clear the system clipboard from the panel menu or Settings → Privacy while keeping history and favorites.
 - Restore backups after relocating files. Undo preserves recent copies, their order and the original retention period. Memora asks before cleaning up older clips to make room or removing a star in favorites-only storage.
-
-[Read the 0.6.2 guide](docs/guide.en.md)
 
 ## 0.6.1 build 16 · Organization and recovery
 
@@ -99,7 +111,7 @@ Go to Settings → About → Check for Updates or use the panel’s **… → �
 
 ## Choose what stays
 
-By default, quitting clears every clip, including favorites. Opt in to encrypted local storage to keep regular clips for seven days by default. Favorites, pinned and grouped clips then stay until you remove them. You can also save favorites only. Unstarred clips then disappear on quit. Memora does not upload clips or collect usage analytics. Click the green dot to pause before copying sensitive information.
+By default, quitting clears every clip, including favorites. Opt in to encrypted local storage to keep regular clips for seven days by default. Favorites, pinned clips and grouped clips are exempt from age-based cleanup unless you set an explicit expiration. You can also save favorites only. Unstarred clips then disappear on quit. Memora does not upload clips or collect usage analytics. Click the green dot to pause before copying sensitive information.
 
 Maintained by [@chingz0509](https://github.com/chingz0509). Please use sample data when reporting issues.
 

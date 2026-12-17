@@ -168,12 +168,12 @@ enum PortableBackup {
     }
 
     func exportSnapshot(onlyStars: Bool) -> LibrarySnapshot {
-        LibrarySnapshot(clips: onlyStars ? history.clips.filter(\.star) : history.clips, groups: groups)
+        LibrarySnapshot(clips: history.clips.filter { !$0.expired && (!onlyStars || $0.star) }, groups: groups)
     }
 
     // A backup never evicts a live entry. Only undo can request explicit cleanup.
     func mergeLibrary(_ snapshot: LibrarySnapshot, undo: UndoBatch? = nil, approved: Set<UUID>? = nil) throws {
-        guard !demo, !locked else { throw RecoveryError.unavailable }
+        guard !demo, !locked, !interfaceLocked else { throw RecoveryError.unavailable }
         var names = groups
         var mapping: [UUID:UUID] = [:]
         for group in snapshot.groups {
@@ -192,7 +192,7 @@ enum PortableBackup {
         let existing = Dictionary(uniqueKeysWithValues: items.enumerated().map { ($1.id, $0) })
         let liveCount = items.count
         let now = Date()
-        for var clip in snapshot.clips {
+        for var clip in snapshot.clips where !clip.expired {
             let memberships = Set((clip.groupIDs ?? []).compactMap { mapping[$0] })
             clip.groupIDs = memberships.isEmpty ? nil : memberships
             let key = clip.identity

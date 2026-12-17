@@ -22,7 +22,10 @@ if [[ "${1:-}" == "--panel" ]]; then
     swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/SystemShotTests.swift -o build/test-system-shots
     build/test-system-shots
     swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/Panel.swift -o build/test-panel
-    build/test-panel --daily-only
-    build/test-panel --library-only
     build/test-panel
+    if [[ "${2:-}" == "--interactive" ]]; then
+        build/test-panel --interactive --daily-only
+        build/test-panel --interactive --library-only
+        build/test-panel --interactive
+    fi
 fi
