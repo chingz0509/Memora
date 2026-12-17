@@ -55,30 +55,6 @@ struct SettingsView: View {
     }
     private var general: some View {
         Group {
-            SettingsGroup("启动") {
-                LabeledContent("登录 Mac 时启动") { Toggle("", isOn: Binding(get: { login }, set: setLogin)).labelsHidden() }
-                if !loginNote.isEmpty {
-                    Text(loginNote).font(.callout).foregroundStyle(.orange)
-                    Button("查看登录项") { SMAppService.openSystemSettingsLoginItems() }
-                }
-                LabeledContent("下次启动时自动记录") { Toggle("", isOn: $model.prefs.resume).labelsHidden() }
-                    .disabled(!model.recording)
-                Text("先开启记录才能启用。手动暂停会关闭自动记录，定时暂停会保留此设置。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                LabeledContent("静默启动") {
-                    Toggle("", isOn: Binding(get: { model.prefs.silentLaunch == true },
-                                             set: { model.prefs.silentLaunch = $0 })).labelsHidden()
-                }
-                Text("启动时只显示菜单栏图标。首次使用或存档无法解锁时仍会打开面板。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            PanelControls(model: model)
-            SettingsGroup("记录顺序") {
-                Toggle("使用历史记录后移到前面", isOn: Binding(
-                    get: { model.prefs.promoteUsed == true }, set: { model.prefs.promoteUsed = $0 }))
-                Text("开启后，容量不足时优先清理最久未使用的普通记录。复制时间、到期时间和收藏排序不变。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
             SettingsGroup("快捷键与粘贴") {
                 ShortcutControls(model: model)
                 QuickPasteSettings(model: model)
@@ -102,6 +78,30 @@ struct SettingsView: View {
                     Text(model.prefs.paste ? "将向原应用发送 ⌘V。右键可单独复制。" : "回车、双击或按 ⌘1–9 复制后，按 ⌘V 粘贴。")
                         .font(.callout).foregroundStyle(.secondary)
                 }
+            }
+            SettingsGroup("启动") {
+                LabeledContent("登录 Mac 时启动") { Toggle("", isOn: Binding(get: { login }, set: setLogin)).labelsHidden() }
+                if !loginNote.isEmpty {
+                    Text(loginNote).font(.callout).foregroundStyle(.orange)
+                    Button("查看登录项") { SMAppService.openSystemSettingsLoginItems() }
+                }
+                LabeledContent("下次启动时自动记录") { Toggle("", isOn: $model.prefs.resume).labelsHidden() }
+                    .disabled(!model.recording)
+                Text("先开启记录才能启用。手动暂停会关闭自动记录，定时暂停会保留此设置。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                LabeledContent("静默启动") {
+                    Toggle("", isOn: Binding(get: { model.prefs.silentLaunch == true },
+                                             set: { model.prefs.silentLaunch = $0 })).labelsHidden()
+                }
+                Text("启动时只显示菜单栏图标。首次使用或存档无法解锁时仍会打开面板。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            PanelControls(model: model)
+            SettingsGroup("记录顺序") {
+                Toggle("使用历史记录后移到前面", isOn: Binding(
+                    get: { model.prefs.promoteUsed == true }, set: { model.prefs.promoteUsed = $0 }))
+                Text("开启后，容量不足时优先清理最久未使用的普通记录。复制时间、到期时间和收藏排序不变。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
         }
     }

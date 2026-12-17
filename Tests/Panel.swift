@@ -359,9 +359,11 @@ import CryptoKit
                 await settle()
                 key(51, "\u{7F}", .command)
                 await settle()
+                for _ in 0..<5 where panel.attachedSheet == nil { await settle() }
                 precondition(model.deletion?.action == .single && panel.attachedSheet != nil && model.history.clips.count == 2)
                 model.deletion = nil
                 for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                precondition(panel.attachedSheet == nil && model.history.clips.count == 2)
                 model.prefs.paste = true
                 model.select(1)
                 key(8, "c", .command)
@@ -505,10 +507,19 @@ import CryptoKit
                 key(51, "\u{7f}", .command)
                 await settle()
                 precondition(model.deletion?.count == 2 && model.history.clips.count == 2)
+                for _ in 0..<5 where panel.attachedSheet == nil { await settle() }
                 precondition(panel.attachedSheet != nil, "Missing confirmation sheet")
                 model.deletion = nil
-                await settle()
-                precondition(model.history.clips.count == 2)
+                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                precondition(panel.attachedSheet == nil && model.history.clips.count == 2)
+                model.endSelection()
+                model.linkRequest = model.history.clips.first(where: { $0.kind == .link })
+                for _ in 0..<5 where panel.attachedSheet == nil { await settle() }
+                precondition(panel.attachedSheet != nil && model.fetchingLinks.isEmpty, "Missing link consent sheet")
+                model.linkRequest = nil
+                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                precondition(panel.attachedSheet == nil && model.fetchingLinks.isEmpty)
+                print("Link consent and cancellation without a network request passed")
                 print("Editor focus, selection, cancellation, copy shortcut and batch confirmation passed")
                 board.releaseGlobally()
                 app.terminate(nil)

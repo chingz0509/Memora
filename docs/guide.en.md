@@ -4,12 +4,14 @@
 
 ## First launch
 
-Memora 0.6.7 (build 22) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.6.8 (build 23) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
-1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
+1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+
+If the panel shortcut is unavailable, click the menu bar M. Quit the app using that shortcut and click **重试** (Retry), or click **更换快捷键…** (Change shortcut) to choose another combination. Both options work before you start recording.
 
 ## Organization and protection (0.6.7 build 22 and later)
 

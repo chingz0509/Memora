@@ -47,7 +47,7 @@ struct Shelf: View {
             Button("清空全部记录…") { model.prepareClear(); model.clear = true }.disabled(model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil)
             Divider()
             Text(model.retentionHint)
-            Text(model.shortcut || model.demo ? model.prefs.hotkey.0 + (model.prefs.paste ? " 唤出　↩ 尝试粘贴" : " 唤出　↩ 复制　⌘V 粘贴") : "快捷键不可用，请点菜单栏图标")
+            Text(model.shortcut ? model.prefs.hotkey.0 + (model.prefs.paste ? " 唤出　↩ 尝试粘贴" : " 唤出　↩ 复制　⌘V 粘贴") : "快捷键不可用，请点菜单栏图标")
             Button("退出 Memora") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
             Image(systemName: "ellipsis").font(.system(size: 17, weight: .bold)).frame(width: 24, height: 28)
@@ -105,7 +105,8 @@ struct Shelf: View {
         let mini = width < 730
         return HStack(spacing: mini ? 6 : compact ? 12 : 18) {
             if width >= 620 {
-                MemoraWordmark(compact: compact)
+                MemoraWordmark(compact: compact, markSize: compact ? 22 : 24)
+                    .frame(width: compact ? 32 : nil)
             }
             HStack(spacing: 9) {
                 typeFilter(showLabel: width >= 1160)
@@ -162,12 +163,19 @@ struct Shelf: View {
                 }
                 Button(action: model.record) {
                     HStack(spacing: 6) {
-                        Circle().fill(model.recording ? Color.green : Color.orange).frame(width: 10, height: 10)
+                        if model.demo {
+                            Image(systemName: "play.fill").font(.caption).foregroundStyle(Color.accentColor)
+                        } else {
+                            Circle().fill(model.recording ? Color.green : Color.orange).frame(width: 10, height: 10)
+                        }
                         if !model.recording {
-                            Text(model.demo && !compact ? "示例 · 开启记录" : (!compact ? model.pauseHint : nil) ?? recordLabel)
+                            Text((!compact ? model.pauseHint : nil) ?? recordLabel)
                                 .font(.system(size: 13, weight: .medium))
                         }
-                    }.frame(minWidth: 24, minHeight: 30).contentShape(Rectangle())
+                    }.frame(minWidth: 24, minHeight: 30)
+                        .padding(.horizontal, model.demo ? (mini ? 7 : 9) : 0)
+                        .background(model.demo ? Color.accentColor.opacity(0.12) : .clear, in: Capsule())
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain).accessibilityLabel(recordLabel)
                 .help((model.pauseHint ?? recordLabel) + " · " + model.retentionHint + " · 右键定时暂停")
@@ -256,8 +264,12 @@ struct Shelf: View {
         }
     }
 
+    private var hasStorageWarning: Bool {
+        !model.storageMessage.isEmpty || model.accessDenied || !model.capacityWarning.isEmpty
+    }
+
     private var warningHeight: CGFloat {
-        model.storageMessage.isEmpty && !model.accessDenied && model.capacityWarning.isEmpty ? 0 : 28
+        (hasStorageWarning ? 28 : 0) + (model.demo || !model.shortcutWarning.isEmpty ? 32 : 0)
     }
 
     private func warningText(_ message: String, short: String) -> some View {
@@ -271,7 +283,10 @@ struct Shelf: View {
 
     // Persistent failures need their own space, even during a timed undo or a draft.
     @ViewBuilder private var warnings: some View {
-        if warningHeight > 0 {
+        if !model.shortcutWarning.isEmpty || model.demo {
+            LaunchHint(model: model)
+        }
+        if hasStorageWarning {
             HStack(spacing: 16) {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
                 if !model.storageMessage.isEmpty {
@@ -289,7 +304,7 @@ struct Shelf: View {
                 }
             }
             .lineLimit(1).font(.callout).buttonStyle(.link)
-            .padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: warningHeight)
+            .padding(.horizontal, 16).frame(maxWidth: .infinity).frame(height: 28)
             .background(.orange.opacity(0.10))
         }
     }
@@ -370,23 +385,21 @@ struct Shelf: View {
             }
         }
         .onChange(of: model.previewing) { if $0 { focused = false } }
-        .alert(item: $model.deletion) { request in
-            if request.action == .unstar || request.action == .unstarSingle {
-                return Alert(title: Text("取消 \(request.count) 条收藏？"),
-                             message: Text("仅保存收藏时，这些记录会从加密存档移除。当前面板仍可使用到退出。"),
-                             primaryButton: .destructive(Text("取消收藏")) { model.confirmDeletion(request) },
-                             secondaryButton: .cancel(Text("保留收藏")))
-            }
-            let protected = request.protectedCount > 0 ? "其中 \(request.protectedCount) 条已收藏、置顶或加入分组。" : ""
-            return Alert(title: Text(request.action == .single ? "删除这条受保护的记录？" : "删除选中的 \(request.count) 条记录？"),
-                         message: Text((request.action == .single ? "" : protected) + "记录会从历史、收藏和所有分组中移除。30 秒内可撤销最近一次删除。原文件不受影响。"),
-                         primaryButton: .destructive(Text("删除")) { model.confirmDeletion(request) },
-                         secondaryButton: .cancel(Text("取消")))
+        .alert(model.deletion?.promptTitle ?? "", isPresented: Binding(
+            get: { model.deletion != nil }, set: { if !$0 { model.deletion = nil } }
+        ), presenting: model.deletion) { request in
+            Button(request.removesStar ? "保留收藏" : "取消", role: .cancel) {}
+            Button(request.removesStar ? "取消收藏" : "删除", role: .destructive) { model.confirmDeletion(request) }
+        } message: { request in
+            Text(request.promptMessage)
         }
-        .alert(item: $model.linkRequest) { clip in
-            Alert(title: Text("联网获取网页信息？"),
-                  message: Text("将通过系统访问此完整网址及其资源，包括可能含有私人信息的参数。标题和图标随记录保存。\n" + String(clip.content.prefix(180))),
-                  primaryButton: .default(Text("获取")) { model.fetchLink(clip) }, secondaryButton: .cancel())
+        .alert("联网获取网页信息？", isPresented: Binding(
+            get: { model.linkRequest != nil }, set: { if !$0 { model.linkRequest = nil } }
+        ), presenting: model.linkRequest) { clip in
+            Button("取消", role: .cancel) {}
+            Button("获取") { model.fetchLink(clip) }
+        } message: { clip in
+            Text("将通过系统访问此完整网址及其资源，包括可能含有私人信息的参数。标题和图标随记录保存。\n" + String(clip.content.prefix(180)))
         }
         .alert("部分文件已失效", isPresented: Binding(
             get: { model.partialFiles != nil }, set: { if !$0 { model.partialFiles = nil } }
@@ -449,5 +462,48 @@ private struct UpdateReminder: View {
             .buttonStyle(.plain).font(.callout).padding(.horizontal, 14).padding(.vertical, 8)
             .background(.thickMaterial, in: Capsule()).shadow(radius: 4).padding(.bottom, 10)
         }
+    }
+}
+
+private struct LaunchHint: View {
+    @ObservedObject var model: Controller
+    private var failed: Bool { !model.shortcutWarning.isEmpty }
+
+    var body: some View {
+        HStack(spacing: 10) {
+            if failed {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Text(model.shortcutWarning + "，可点菜单栏 M 图标打开")
+                Button("重试", action: model.retryPanelKey)
+                Button("更换快捷键…") {
+                    model.settingsPage = 0
+                    model.openSettings()
+                }
+            } else {
+                Image(systemName: "info.circle").foregroundStyle(Color.accentColor)
+                Text("示例模式 · 点「开启记录」后才会读取新复制的内容")
+                Divider().frame(height: 13)
+                Text(model.prefs.hotkey.0).fontWeight(.semibold)
+                Text("或菜单栏 M 图标可重新打开")
+            }
+        }
+        .font(.callout).lineLimit(1).buttonStyle(.link)
+        .padding(.horizontal, 12).frame(maxWidth: .infinity).frame(height: 32)
+        .background((failed ? Color.orange : Color.accentColor).opacity(0.08))
+    }
+}
+
+private extension DeletionRequest {
+    var removesStar: Bool { action == .unstar || action == .unstarSingle }
+
+    var promptTitle: String {
+        if removesStar { return "取消 \(count) 条收藏？" }
+        return action == .single ? "删除这条受保护的记录？" : "删除选中的 \(count) 条记录？"
+    }
+
+    var promptMessage: String {
+        if removesStar { return "仅保存收藏时，这些记录会从加密存档移除。当前面板仍可使用到退出。" }
+        let detail = action != .single && protectedCount > 0 ? "其中 \(protectedCount) 条已收藏、置顶或加入分组。" : ""
+        return detail + "记录会从历史、收藏和所有分组中移除。30 秒内可撤销最近一次删除。原文件不受影响。"
     }
 }

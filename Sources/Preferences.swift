@@ -99,10 +99,9 @@ struct Preferences: Codable {
     func loadState() {
         #if !PREVIEW
         restore(Preferences.read())
-        if !demo {
-            installKey()
-            restoreRecording()
-        }
+        // Opening the panel never requires clipboard access or recording consent.
+        installKey()
+        if !demo { restoreRecording() }
         #endif
     }
     func restore(_ saved: Preferences) {
@@ -277,6 +276,7 @@ struct Preferences: Codable {
             requestAccess { [weak self] in self?.openSettings() }
             return
         }
+        cancelPanelPresentation()
         panel.orderOut(nil)
         endSelection()
         closePreview()

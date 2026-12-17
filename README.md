@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.7/Memora-0.6.7-Build22-Universal.zip">免费下载 Memora 0.6.7 通用测试版（构建 22）</a></strong> · ZIP · 8.7 MB<br>
-  macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证<br>
-  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.7">版本说明与校验值</a>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.8/Memora-0.6.8-Build23-Universal.zip">免费下载 Memora 0.6.8 通用测试版（构建 23）</a></strong> · ZIP · 8.6 MB<br>
+  macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证，首次打开可能被拦截<br>
+  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.8">版本说明与校验值</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,12 @@
 1. 打开 Memora，点「开启记录」。先复制「周六看展」，等一秒，再复制「下午三点」。
 2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
 3. 常用内容按 <kbd>⌘D</kbd> 收藏。还可以按来源应用、文件名或内容类型搜索。
+
+## 0.6.8 构建 23 · 首次使用与面板唤出
+
+- 首次打开会显示示例。还没开启记录时，就能按 <kbd>⇧⌘V</kbd>、点击菜单栏 M 图标或再次打开应用来唤出面板。点「开启记录」后才会读取新复制的内容。
+- 修复了面板刚出现就收起的问题。快捷键被占用时，点菜单栏 M 图标即可重试或更换组合键。
+- 缩小了面板左上角的标志，增加了与搜索框的间距。修复了删除受保护记录或批量删除时确认框可能不显示的问题。
 
 ## 0.6.7 构建 22 · 整理与数据保护
 

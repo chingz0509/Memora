@@ -5,25 +5,31 @@
 Memora uses SwiftUI and AppKit. The Swift compiler and macOS SDK must support arm64 and x86_64. The build reads the minimum OS from Info.plist and combines both slices before signing. Run these commands from the repository root.
 
 ```sh
-zsh build.command build/v067
+zsh build.command build/v068
 zsh test.command --panel
 ```
 
-The ad hoc signed app is built at `build/v067/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The command above checks panel layout and filtered shortcut selection offscreen and saves previews under `build/` without taking keyboard focus.
+The ad hoc signed app is built at `build/v068/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The command above checks panel layout and filtered shortcut selection offscreen and saves previews under `build/` without taking keyboard focus.
 
 Run `zsh test.command --panel --interactive` only when the desktop is available. It also opens a compact panel, previews and settings to test keyboard focus, clicks and sheets.
+
+Run `zsh Tests/Launch.command` to exercise first launch, hidden launch, restart, upgrade, shortcut conflicts and silent startup. The test app has a unique bundle ID and a sample archive. It temporarily registers global shortcuts and opens windows. It reopens through Launch Services, sends Carbon events within the test process and triggers the menu bar button. Before release, download the ZIP in a browser under a fresh account and check the system launch prompt, physical keys and mouse clicks.
 
 Optionally run `build/test-archive --test-keychain` to create, read and delete a temporary keychain entry with a random name. Verify login items and cross-app paste manually with the user's consent.
 
 ## Icons and campaign assets
 
-The panel, promo and icon share the folded M mark defined in `Sources/Brand.swift`. Rebuild the app after regenerating the icon.
+The panel, promo and icon share the A3.1 monogram defined in `Sources/Brand.swift`. See the [brand guide and vector layers](brand/README.md). Rebuild the app after regenerating the icon.
 
 ```sh
 mkdir -p build
 swiftc Sources/Brand.swift Tools/Icon.swift -o build/icon
 build/icon
 iconutil -c icns build/Memora.iconset -o Resources/Memora.icns
+cp build/brand/wordmark.png build/brand/wordmark-dark.png docs/assets/
+for size in 16 32 128; do
+    cp "build/Memora.iconset/icon_${size}x${size}.png" "docs/assets/favicon-${size}.png"
+done
 ```
 
 The promo script `zsh Tools/Promo/Render.command` requires FFmpeg. To render recruitment artwork from the built-in samples, run these commands in a graphical session.
@@ -38,7 +44,7 @@ Keep actual clipboard data, keys, personal feedback and private screenshots out 
 
 ## Update checks
 
-Publish a tag such as `v0.6.7` with an asset named `Memora-0.6.7-Build22-Universal.zip`. Increase the build number for each rebuild. The checker selects the highest uploaded build of the newest supported version. Start the release notes with bullets. Tests use local fixtures by default. Run `build/test-updates --live` separately to check the public GitHub response.
+Publish a tag such as `v0.6.8` with an asset named `Memora-0.6.8-Build23-Universal.zip`. Increase the build number for each rebuild. The checker selects the highest uploaded build of the newest supported version. Start the release notes with bullets. Tests use local fixtures by default. Run `build/test-updates --live` separately to check the public GitHub response.
 
 ## Encrypted backup format
 

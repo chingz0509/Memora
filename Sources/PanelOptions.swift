@@ -76,7 +76,7 @@ extension Preferences {
         prefs = next
         keyHint = ""
         #if !PREVIEW
-        if !demo {
+        if !forCapture || !demo {
             if forCapture { installCaptureKey(); installQuickKeys() } else { installKey() }
             if desired.2 != 0 && !(forCapture ? captureKeyAvailable : shortcut) {
                 prefs = original
@@ -136,7 +136,12 @@ struct ShortcutControls: View {
                 Text("请按组合键，Esc 取消。按键名称按美式键位显示。").foregroundStyle(Color.accentColor)
             }
             if !model.keyHint.isEmpty { Text(model.keyHint).foregroundStyle(.orange) }
-            if !model.demo && !model.shortcut { Text("呼出快捷键不可用，请换一个组合。").foregroundStyle(.orange) }
+            if !model.shortcutWarning.isEmpty {
+                HStack {
+                    Text(model.shortcutWarning + "，请更换组合或重试。").foregroundStyle(.orange)
+                    Button("重试", action: model.retryPanelKey)
+                }
+            }
             if !model.demo && model.prefs.captureKey.2 != 0 && !model.captureKeyAvailable {
                 Text("截图快捷键不可用，请换一个组合。").foregroundStyle(.orange)
             }

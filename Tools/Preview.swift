@@ -65,8 +65,9 @@ import CryptoKit
         precondition(model.visible.count == 1)
         model.tab = .history
         precondition(model.visible[2].linkPreview != nil)
+        model.reportPanelKey(true)
         for (width, dark, suffix) in [(1190.0, false, ""), (1190, true, "-dark"), (640, false, "-compact"),
-                                      (420, false, "-mini"), (1190, false, "-offline"), (960, false, "-multi"),
+                                      (420, false, "-mini"), (620, true, "-key-conflict"), (1190, false, "-offline"), (960, false, "-multi"),
                                       (420, false, "-multimini"), (420, false, "-filter"), (640, true, "-editor"),
                                       (960, false, "-groups"), (960, false, "-organized"), (640, true, "-search"),
                                       (620, false, "-warnings")] {
@@ -85,7 +86,9 @@ import CryptoKit
                 model.kind = .text
                 model.query = "普通 预览"
             }
+            if suffix == "-key-conflict" { model.reportPanelKey(false) }
             if suffix == "-offline" {
+                model.reportPanelKey(true)
                 model.demo = false
                 model.recording = true
                 model.shortcut = true

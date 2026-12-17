@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.7/Memora-0.6.7-Build22-Universal.zip">Download Memora 0.6.7 for Mac (build 22)</a></strong> · ZIP · 8.7 MB<br>
-  macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple<br>
-  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.7">Release notes and checksum</a>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.8/Memora-0.6.8-Build23-Universal.zip">Download Memora 0.6.8 for Mac (build 23)</a></strong> · ZIP · 8.6 MB<br>
+  macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple. macOS may block the first launch.<br>
+  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.8">Release notes and checksum</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,12 @@ Unzip the download and drag Memora to Applications. The beta targets Apple silic
 1. Open Memora and click **开启记录** (Start recording). Copy “Saturday exhibition”, wait a second, then copy “3 PM”.
 2. Press <kbd>⇧⌘V</kbd> and search for “exhibition”. Select the first clip, press <kbd>Return</kbd> to copy it, then <kbd>⌘V</kbd> to paste.
 3. Press <kbd>⌘D</kbd> to star a clip. You can also search by source app, file name or content type.
+
+## 0.6.8 build 23 · First launch and panel access
+
+- Open the panel with <kbd>⇧⌘V</kbd>, the menu bar M or by reopening the app, even in demo mode. Memora starts reading new copies only after you enable recording.
+- Fixed a focus issue that could close the panel as soon as it appeared. If another app is using the shortcut, click the menu bar M to retry or choose another combination.
+- Reduced the panel logo size and added space beside the search field. Fixed missing confirmation dialogs when deleting protected clips or multiple clips.
 
 ## 0.6.7 build 22 · Organization and data protection
 

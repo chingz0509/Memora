@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 100 100">
+<defs><linearGradient id="ink0" gradientUnits="userSpaceOnUse" x1="21.0" y1="1.0" x2="79.0" y2="99.0"><stop offset="0.0" stop-color="#61D2FF"/><stop offset="0.5" stop-color="#288FFE"/><stop offset="1.0" stop-color="#616BFA"/></linearGradient>
+<linearGradient id="ink1" gradientUnits="userSpaceOnUse" x1="37.0" y1="37.0" x2="53.0" y2="44.0"><stop offset="0.0" stop-color="#FFFFFF"/><stop offset="0.5" stop-color="#E9F5FF"/><stop offset="1.0" stop-color="#91CAFF"/></linearGradient>
+</defs>
+<path fill="url(#ink0)" d="M 0 0 L 100 0 L 100 100 L 0 100 Z"/>
+<path fill="url(#ink1)" d="M 15 69.4
+C 18 49 16.5 24 30.2 24
+C 39.2 24 43.6 36.4 50 48
+L 53 54 L 45 60.5
+C 39.5 50.2 34 35.4 30.6 35.4
+C 27.4 35.4 27.7 57 25.6 70.8
+C 24.5 78 13.9 76.7 15 69.4 Z"/>
+<path fill="#FFFFFF" d="M 45 60.5
+C 43.2 57.1 46.5 54.4 50 48
+C 56.4 36.4 60.8 24 69.8 24
+C 83.5 24 82 49 85 69.4
+C 86.1 76.7 75.5 78 74.4 70.8
+C 72.3 57 72.6 35.4 69.4 35.4
+C 66 35.4 60.5 50.2 55 60.5
+C 52.8 64.7 47.2 64.7 45 60.5 Z"/>
+</svg>

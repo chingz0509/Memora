@@ -1,98 +1,97 @@
 import SwiftUI
 
+// The two strokes share a 100 × 100 design grid across all appearances.
+private enum Monogram {
+    static let left = Path { path in
+        path.move(to: CGPoint(x: 15, y: 69.4))
+        path.addCurve(to: CGPoint(x: 30.2, y: 24),
+                      control1: CGPoint(x: 18, y: 49), control2: CGPoint(x: 16.5, y: 24))
+        path.addCurve(to: CGPoint(x: 50, y: 48),
+                      control1: CGPoint(x: 39.2, y: 24), control2: CGPoint(x: 43.6, y: 36.4))
+        path.addLine(to: CGPoint(x: 53, y: 54))
+        path.addLine(to: CGPoint(x: 45, y: 60.5))
+        path.addCurve(to: CGPoint(x: 30.6, y: 35.4),
+                      control1: CGPoint(x: 39.5, y: 50.2), control2: CGPoint(x: 34, y: 35.4))
+        path.addCurve(to: CGPoint(x: 25.6, y: 70.8),
+                      control1: CGPoint(x: 27.4, y: 35.4), control2: CGPoint(x: 27.7, y: 57))
+        path.addCurve(to: CGPoint(x: 15, y: 69.4),
+                      control1: CGPoint(x: 24.5, y: 78), control2: CGPoint(x: 13.9, y: 76.7))
+        path.closeSubpath()
+    }
+
+    static let right = Path { path in
+        path.move(to: CGPoint(x: 45, y: 60.5))
+        path.addCurve(to: CGPoint(x: 50, y: 48),
+                      control1: CGPoint(x: 43.2, y: 57.1), control2: CGPoint(x: 46.5, y: 54.4))
+        path.addCurve(to: CGPoint(x: 69.8, y: 24),
+                      control1: CGPoint(x: 56.4, y: 36.4), control2: CGPoint(x: 60.8, y: 24))
+        path.addCurve(to: CGPoint(x: 85, y: 69.4),
+                      control1: CGPoint(x: 83.5, y: 24), control2: CGPoint(x: 82, y: 49))
+        path.addCurve(to: CGPoint(x: 74.4, y: 70.8),
+                      control1: CGPoint(x: 86.1, y: 76.7), control2: CGPoint(x: 75.5, y: 78))
+        path.addCurve(to: CGPoint(x: 69.4, y: 35.4),
+                      control1: CGPoint(x: 72.3, y: 57), control2: CGPoint(x: 72.6, y: 35.4))
+        path.addCurve(to: CGPoint(x: 55, y: 60.5),
+                      control1: CGPoint(x: 66, y: 35.4), control2: CGPoint(x: 60.5, y: 50.2))
+        path.addCurve(to: CGPoint(x: 45, y: 60.5),
+                      control1: CGPoint(x: 52.8, y: 64.7), control2: CGPoint(x: 47.2, y: 64.7))
+        path.closeSubpath()
+    }
+}
+
 struct Mark: View {
-    var small = false
-    private var side: CGFloat { small ? 30 : 32 }
+    @Environment(\.colorScheme) private var scheme
+    var side: CGFloat = 32
+    var square = false
+
+    private func gradient(_ colors: [Int], from start: CGPoint, to end: CGPoint) -> GraphicsContext.Shading {
+        let stops = colors.map { rgb in
+            Color(.sRGB, red: Double(rgb >> 16) / 255, green: Double(rgb >> 8 & 255) / 255,
+                  blue: Double(rgb & 255) / 255)
+        }
+        return .linearGradient(Gradient(colors: stops), startPoint: start, endPoint: end)
+    }
 
     var body: some View {
         Canvas { context, size in
             context.scaleBy(x: size.width / 100, y: size.height / 100)
+            let dark = scheme == .dark
             let tile = Path(roundedRect: CGRect(x: 0, y: 0, width: 100, height: 100),
-                            cornerRadius: 22, style: .continuous)
-            context.fill(tile, with: .linearGradient(Gradient(colors: [
-                Color(red: 0.23, green: 0.82, blue: 1),
-                Color(red: 0.05, green: 0.45, blue: 0.99),
-                Color(red: 0.26, green: 0.16, blue: 0.84)
-            ]), startPoint: CGPoint(x: 26, y: 0), endPoint: CGPoint(x: 74, y: 100)))
-            context.clip(to: tile)
-            context.fill(tile, with: .radialGradient(Gradient(colors: [Color(red: 0, green: 0.68, blue: 0.94).opacity(0.4), .clear]),
-                center: CGPoint(x: 0, y: 88), startRadius: 0, endRadius: 65))
-            context.stroke(tile, with: .linearGradient(Gradient(colors: [
-                .white.opacity(0.5), .white.opacity(0.04), .white.opacity(0.16)
-            ]), startPoint: .zero, endPoint: CGPoint(x: 30, y: 100)), lineWidth: 1.5)
-            context.addFilter(.shadow(color: Color(red: 0, green: 0.11, blue: 0.52).opacity(0.36),
-                                      radius: 3, y: 2))
+                            cornerRadius: square ? 0 : 22, style: .continuous)
+            let background = dark ? [0x233C62, 0x112440, 0x141931] : [0x61D2FF, 0x288FFE, 0x616BFA]
+            context.fill(tile, with: gradient(background, from: CGPoint(x: 21, y: 1), to: CGPoint(x: 79, y: 99)))
+
+            // Unmasked masters leave the edge treatment and shadow to the system.
+            if !square {
+                context.clip(to: tile)
+                context.stroke(tile, with: .linearGradient(Gradient(colors: [
+                    .white.opacity(0.52), .white.opacity(0.08), .white.opacity(0.19)
+                ]), startPoint: .zero, endPoint: CGPoint(x: 20, y: 100)), lineWidth: 1.4)
+                context.addFilter(.shadow(color: Color(red: 6/255, green: 60/255, blue: 153/255).opacity(0.19),
+                                          radius: 1.5, y: 1.3))
+            }
             context.drawLayer { layer in
-                drawFold(in: &layer)
+                let fold = dark ? [0x69CAFF, 0x549FFF, 0x4C68D3] : [0xFFFFFF, 0xE9F5FF, 0x91CAFF]
+                layer.fill(Monogram.left, with: gradient(fold, from: CGPoint(x: 37, y: 37), to: CGPoint(x: 53, y: 44)))
+                layer.fill(Monogram.right, with: dark
+                    ? gradient([0x63DBFF, 0x64B0FF, 0x8990FF], from: CGPoint(x: 25, y: 19), to: CGPoint(x: 76, y: 85))
+                    : .color(.white))
             }
         }
         .frame(width: side, height: side)
         .accessibilityLabel("Memora")
     }
-
-    private func drawFold(in context: inout GraphicsContext) {
-        let crease = small
-            ? Color(red: 0.58, green: 0.80, blue: 1)
-            : Color(red: 0.22, green: 0.54, blue: 0.93)
-        let blue = small
-            ? Color(red: 0.85, green: 0.94, blue: 1)
-            : Color(red: 0.62, green: 0.84, blue: 1)
-        var page = Path()
-        page.move(to: CGPoint(x: 17, y: 31))
-        page.addLine(to: CGPoint(x: 17, y: 74))
-        page.addCurve(to: CGPoint(x: 23, y: 77), control1: CGPoint(x: 17, y: 78),
-                      control2: CGPoint(x: 20, y: 79))
-        page.addLine(to: CGPoint(x: 30, y: 72))
-        page.addQuadCurve(to: CGPoint(x: 33, y: 66), control: CGPoint(x: 33, y: 70))
-        page.addLine(to: CGPoint(x: 33, y: 31))
-        page.closeSubpath()
-        let paper = GraphicsContext.Shading.linearGradient(Gradient(stops: [
-            .init(color: crease, location: 0), .init(color: blue, location: 0.29),
-            .init(color: .white, location: 1)
-        ]), startPoint: CGPoint(x: 27, y: 45), endPoint: CGPoint(x: 10, y: 67))
-        context.fill(page, with: paper)
-        var reflected = context
-        reflected.translateBy(x: 100, y: 0)
-        reflected.scaleBy(x: -1, y: 1)
-        reflected.fill(page, with: paper)
-
-        // Extend the first turn under the second so the two faces meet at every scale.
-        var left = Path()
-        left.move(to: CGPoint(x: 17, y: 31))
-        left.addCurve(to: CGPoint(x: 33, y: 25), control1: CGPoint(x: 17, y: 22),
-                      control2: CGPoint(x: 27, y: 19))
-        left.addLine(to: CGPoint(x: 55, y: 48.3))
-        left.addLine(to: CGPoint(x: 43, y: 62))
-        left.addLine(to: CGPoint(x: 20, y: 38))
-        left.addQuadCurve(to: CGPoint(x: 17, y: 31), control: CGPoint(x: 17, y: 35))
-        context.fill(left, with: .linearGradient(Gradient(stops: [
-            .init(color: .white, location: 0), .init(color: blue, location: 0.74),
-            .init(color: crease, location: 1)
-        ]), startPoint: CGPoint(x: 30, y: 34), endPoint: CGPoint(x: 47, y: 51)))
-
-        var right = Path()
-        right.move(to: CGPoint(x: 43, y: 50.4))
-        right.addLine(to: CGPoint(x: 67, y: 25))
-        right.addCurve(to: CGPoint(x: 83, y: 31), control1: CGPoint(x: 73, y: 19),
-                       control2: CGPoint(x: 83, y: 22))
-        right.addQuadCurve(to: CGPoint(x: 80, y: 38), control: CGPoint(x: 83, y: 35))
-        right.addLine(to: CGPoint(x: 57, y: 62))
-        right.addCurve(to: CGPoint(x: 43, y: 62), control1: CGPoint(x: 53, y: 66),
-                       control2: CGPoint(x: 47, y: 66))
-        right.addCurve(to: CGPoint(x: 43, y: 50.4), control1: CGPoint(x: 39.5, y: 58.4),
-                       control2: CGPoint(x: 40, y: 53.5))
-        context.fill(right, with: .color(.white))
-    }
 }
 
 struct MemoraWordmark: View {
     var compact = false
+    var markSize: CGFloat = 32
 
     var body: some View {
         HStack(spacing: 9) {
-            Mark().accessibilityHidden(!compact)
+            Mark(side: markSize).accessibilityHidden(!compact)
             if !compact {
-                Text("Memora").font(.system(size: 20, weight: .bold))
+                Text("Memora").font(.system(size: 20, weight: .semibold))
             }
         }.fixedSize()
     }
@@ -124,13 +123,13 @@ enum Brand {
         ctx.addPath(face)
         ctx.drawPath(using: filled ? .fillStroke : .stroke)
         if filled { ctx.setBlendMode(.clear) }
-        ctx.setLineWidth(52)
-        ctx.move(to: CGPoint(x: 380, y: 342))
-        ctx.addLine(to: CGPoint(x: 380, y: 541))
-        ctx.addLine(to: CGPoint(x: 512, y: 409))
-        ctx.addLine(to: CGPoint(x: 644, y: 541))
-        ctx.addLine(to: CGPoint(x: 644, y: 342))
-        ctx.strokePath()
+        // Fit the same M in the status card and invert its y-axis for AppKit.
+        ctx.translateBy(x: 512, y: 442)
+        ctx.scaleBy(x: 4.5, y: -4.5)
+        ctx.translateBy(x: -50, y: -50)
+        ctx.addPath(Monogram.left.cgPath)
+        ctx.addPath(Monogram.right.cgPath)
+        ctx.fillPath()
     }
 
     static func statusImage(side: CGFloat, filled: Bool) -> NSImage {

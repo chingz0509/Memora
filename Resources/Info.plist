@@ -6,8 +6,8 @@
 <key>CFBundleExecutable</key><string>Memora</string>
 <key>CFBundleName</key><string>Memora</string>
 <key>CFBundleIconFile</key><string>Memora</string>
-<key>CFBundleShortVersionString</key><string>0.6.7</string>
-<key>CFBundleVersion</key><string>22</string>
+<key>CFBundleShortVersionString</key><string>0.6.8</string>
+<key>CFBundleVersion</key><string>23</string>
 <key>NSDesktopFolderUsageDescription</key><string>开启自动收录系统截图后，Memora 需要访问桌面来识别新保存的截图。</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>

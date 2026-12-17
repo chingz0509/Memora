@@ -107,6 +107,9 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @Published var focus = 0
     @Published var note = ""
     @Published var shortcut = false
+    @Published var shortcutWarning = ""
+    var presentationID = 0
+    var settlingPanel = false
     var visible: [Clip] { filteredCards() }
     var selected: Clip? {
         let items = visible
@@ -322,7 +325,16 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         expiry = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pruneHistory() }
         }
-        if shouldRevealAtLaunch && !interfaceLocked { show() }
+        if shouldRevealAtLaunch && !interfaceLocked {
+            // Let Launch Services finish opening (or hiding) the app first.
+            let launchID = presentationID
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.presentationID == launchID, !self.interfaceLocked else { return }
+                self.show()
+            }
+        } else if !shortcutWarning.isEmpty {
+            feedback.display(shortcutWarning + "，请点菜单栏 M 图标", success: false)
+        }
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         validateDraft()
@@ -346,18 +358,43 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     func refreshStatus() {
         guard status != nil else { return }
         status.button?.image = Brand.statusImage(side: 19, filled: recording)
-        status.button?.toolTip = "打开 Memora · " + (skipNext ? "将跳过下一次复制" : recording ? "正在记录" : pauseHint ?? "未记录")
-            + (demo || locked ? "" : prefs.resume ? " · 下次启动自动记录" : " · 下次启动不自动记录")
+        let state = skipNext ? "将跳过下一次复制" : recording ? "正在记录" : pauseHint ?? "未记录"
+        let next = demo || locked ? "" : prefs.resume ? " · 下次启动自动记录" : " · 下次启动不自动记录"
+        let label = shortcut ? "打开 Memora  " + prefs.hotkey.0 : "打开 Memora"
+        status.button?.toolTip = shortcutWarning.isEmpty ? label + " · " + state + next : shortcutWarning + "，点此打开面板"
         status.button?.setAccessibilityLabel("打开 Memora")
     }
     func installKey() {
-        var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard),eventKind:UInt32(kEventHotKeyPressed))
-        if let old = hotKey { UnregisterEventHotKey(old); hotKey = nil }
+        #if !PREVIEW
         if !installedHandler {
-            guard InstallEventHandler(GetApplicationEventTarget(),pressed,1,&spec,nil,nil) == noErr else { return }
-            installedHandler = true
+            var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
+            installedHandler = InstallEventHandler(GetApplicationEventTarget(), pressed, 1, &spec, nil, nil) == noErr
         }
-        shortcut = RegisterEventHotKey(UInt32(prefs.hotkey.1), UInt32(prefs.hotkey.2), EventHotKeyID(signature:0x4D454D4F,id:1), GetApplicationEventTarget(), 0, &hotKey) == noErr
+        let key = prefs.hotkey
+        if let old = hotKey { UnregisterEventHotKey(old); hotKey = nil }
+        let registered = installedHandler && RegisterEventHotKey(UInt32(key.1), UInt32(key.2),
+            EventHotKeyID(signature: 0x4D454D4F, id: 1), GetApplicationEventTarget(),
+            UInt32(kEventHotKeyExclusive), &hotKey) == noErr && hotKey != nil
+        reportPanelKey(registered)
+        guard !demo else { return }
+        installRecordingKeys()
+        #endif
+    }
+
+    func reportPanelKey(_ registered: Bool) {
+        shortcut = registered
+        shortcutWarning = registered ? "" : prefs.hotkey.0 + " 唤出快捷键不可用"
+        refreshStatus()
+    }
+
+    func retryPanelKey() {
+        keyHint = ""
+        installKey()
+        if shortcut { note = prefs.hotkey.0 + " 现在可用" }
+    }
+
+    func installRecordingKeys() {
+        guard !demo else { return }
         installCaptureKey()
         installPrivacyKeys()
         installQuickKeys()
@@ -394,7 +431,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             resetFilters()
             query = ""
             tab = .history
-            installKey()
+            if shortcut { installRecordingKeys() } else { installKey() }
         }
         timer?.invalidate()
         timer = nil
@@ -503,58 +540,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         recognizeNextImage()
         return true
     }
-    func windowDidResignKey(_ n: Notification) {
-        // Finish the current focus change before hiding. Menu tracking can
-        // temporarily take focus and the panel may already be key again.
-        DispatchQueue.main.async { [weak self] in
-            guard let panel = self?.panel, self?.keepOpen != true, panel.isVisible, !panel.isKeyWindow,
-                  panel.attachedSheet == nil else { return }
-            self?.dismiss()
-        }
-    }
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        show()
-        return false
-    }
-
-    @objc private func showFromMenuBar(_ sender: NSStatusBarButton) {
-        let point = NSEvent.mouseLocation
-        // A menu bar click should always reveal the panel, even if AppKit
-        // briefly returns key status to the old window on mouse-up.
-        DispatchQueue.main.async { [weak self] in self?.show(under: point) }
-    }
-
-    func toggle() {
-        if panel.isVisible && panel.isKeyWindow { dismiss() } else { show() }
-    }
-
-    func show(under point: NSPoint? = nil) {
-        if interfaceLocked {
-            requestAccess { [weak self] in self?.show(under: point) }
-            return
-        }
-        guard panel.attachedSheet == nil, !screenshot.active else { lockIfHidden(); return }
-        closePreview()
-        destination = targetApp
-        poll()
-        pruneHistory()
-        let pointer = point ?? NSEvent.mouseLocation
-        guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
-        panel.setFrame(Self.panelFrame(in: screen.visibleFrame, under: point, prefs: prefs, pointer: pointer), display: true)
-        if !panel.isVisible {
-            query = ""
-            resetFilters()
-            tab = .history
-            navigating = false
-            note = ""
-        }
-        // A nonactivating panel can take keyboard focus without switching away
-        // from the target app or waiting for an application activation request.
-        panel.orderFrontRegardless()
-        panel.makeKeyAndOrderFront(nil)
-        focus += 1
-    }
     func dismiss() {
+        cancelPanelPresentation()
         panel.orderOut(nil)
         lockIfHidden()
         endSelection()
@@ -649,7 +636,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         refreshResults(keeping: previous)
     }
 }
-#if !PREVIEW
+#if !PREVIEW && !LAUNCH_TESTS
 @main struct MemoraApp {
     @MainActor static func main() {
         let app = NSApplication.shared

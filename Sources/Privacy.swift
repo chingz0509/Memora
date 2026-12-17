@@ -123,6 +123,7 @@ enum SensitiveText {
         authContext?.invalidate()
         authContext = nil
         guard prefs.appLock == true else { return }
+        cancelPanelPresentation()
         interfaceLocked = true
         pendingPaste = nil
         stopSequence()
