@@ -60,6 +60,10 @@ extension Preferences {
         }
         let desired = forCapture ? next.captureKey : next.hotkey
         let other = forCapture ? next.hotkey : next.captureKey
+        if prefs.quickPaste == true && QuickPaste.allCases.contains(where: { $0.combo == (desired.1, desired.2) }) {
+            keyHint = "与全局快捷粘贴冲突，请换一个组合。"
+            return
+        }
         if prefs.privacyKeys == true && ((desired.1,desired.2) == Self.pauseKey || (desired.1,desired.2) == Self.skipKey) {
             keyHint = "与隐私快捷键冲突，请换一个组合。"
             return
@@ -73,10 +77,10 @@ extension Preferences {
         keyHint = ""
         #if !PREVIEW
         if !demo {
-            if forCapture { installCaptureKey() } else { installKey() }
+            if forCapture { installCaptureKey(); installQuickKeys() } else { installKey() }
             if desired.2 != 0 && !(forCapture ? captureKeyAvailable : shortcut) {
                 prefs = original
-                if forCapture { installCaptureKey() } else { installKey() }
+                if forCapture { installCaptureKey(); installQuickKeys() } else { installKey() }
                 keyHint = "系统未能注册此组合，已恢复原设置。"
             }
         }

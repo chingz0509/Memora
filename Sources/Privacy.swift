@@ -134,10 +134,14 @@ enum SensitiveText {
         partialFiles = nil
         memoTarget = nil
         detailTarget = nil
+        linkRequest = nil
         expiryTarget = nil
         datePickerOpen = false
         newGroupPrompt = false
         clear = false
+        clearReview = nil
+        groupDrop = nil
+        discardPrompt = false
         undoProposal = nil
         endSelection()
         closePreview()

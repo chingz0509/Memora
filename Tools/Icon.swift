@@ -13,11 +13,10 @@ import SwiftUI
     @MainActor static func main() throws {
         let files = FileManager.default
         try files.createDirectory(atPath: "build/brand", withIntermediateDirectories: true)
-        // Include the 3pt upward offset of the rear sheet in the export bounds.
-        let mark = Mark().padding(.top, 3).environment(\.colorScheme, .light)
+        let mark = Mark().environment(\.colorScheme, .light)
         try export(mark, scale: 24, path: "build/brand/mark.png")
         for dark in [false, true] {
-            let logo = MemoraWordmark().padding(.top, 3)
+            let logo = MemoraWordmark()
                 .foregroundStyle(dark ? Color.white : Color(red: 0.067, green: 0.098, blue: 0.2))
                 .environment(\.colorScheme, dark ? .dark : .light)
             let suffix = dark ? "-dark" : ""
@@ -30,7 +29,9 @@ import SwiftUI
             for density in 1...2 {
                 let px = size * density
                 let suffix = density == 1 ? "" : "@2x"
-                let icon = mark.frame(width: 40, height: 40)
+                let small = px <= 32
+                let icon = Mark(small: small).shadow(color: .black.opacity(0.18), radius: 0.8, y: 0.6)
+                    .frame(width: 40, height: 40)
                 try export(icon, scale: CGFloat(px) / 40,
                            path: "\(dir)/icon_\(size)x\(size)\(suffix).png")
             }

@@ -14,6 +14,9 @@ struct BackupControls: View {
                     .disabled(model.history.clips.isEmpty && model.groups.isEmpty)
                 Button("恢复备份…") { exporting = false; opened = true }
             }.disabled(model.demo || model.locked)
+            if !model.recoverySummary.isEmpty {
+                Text("上次恢复 · " + model.recoverySummary).fixedSize(horizontal: false, vertical: true)
+            }
             Text("使用独立密码。备份包含分组、备注和文件路径，不包含原文件或设置。清空历史不会删除导出的备份。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }

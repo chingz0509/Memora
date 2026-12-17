@@ -15,7 +15,7 @@ enum Kind: String, CaseIterable, Codable {
 }
 
 enum ShelfTab: Hashable {
-    case history, favorites, work, group(UUID)
+    case history, pinned, favorites, work, group(UUID)
 }
 
 struct ClipGroup: Identifiable, Codable, Equatable {
@@ -26,11 +26,11 @@ struct ClipGroup: Identifiable, Codable, Equatable {
 struct Clip: Identifiable, Codable {
     // Derived text and transient UI images never belong to the archive.
     enum CodingKeys: String, CodingKey {
-        case expiresAt, usedAt, pinnedAt, favoriteAt, favoriteRank, memo
+        case companionImage, imageFirst, expiresAt, usedAt, pinnedAt, favoriteAt, favoriteRank, memo, siteIcon
         case id, kind, content, image, files, source, time, star, work, title, unprotectedAt, groupIDs, rtf, html
     }
     fileprivate(set) var id = UUID()
-    let kind: Kind
+    var kind: Kind
     var content: String
     var image: Data? = nil
     var files: [URL] = []
@@ -49,11 +49,15 @@ struct Clip: Identifiable, Codable {
     var favoriteAt: Date?
     var favoriteRank: Int?
     var memo: String?
-    var hasFormatting: Bool { rtf != nil || html != nil }
+    var companionImage: Data?
+    // nil means two representations of one pasteboard item.
+    var imageFirst: Bool?
+    var hasFormatting: Bool { rtf != nil || html != nil || companionImage != nil }
     var protected: Bool { pinnedAt != nil || star || work || groupIDs?.isEmpty == false }
     var sourceIcon: NSImage?
     var linkPreview: NSImage?
     var title: String?
+    var siteIcon: Data?
     enum Recognition: Equatable {
         case pending, finished(String), failed
     }
@@ -63,8 +67,8 @@ struct Clip: Identifiable, Codable {
         return text
     }
     var size: Int {
-        let memoSize = memo?.utf8.count ?? 0
-        let formats = (rtf?.count ?? 0) + (html?.count ?? 0)
+        let memoSize = (memo?.utf8.count ?? 0) + (title?.utf8.count ?? 0) + (siteIcon?.count ?? 0)
+        let formats = (rtf?.count ?? 0) + (html?.count ?? 0) + (companionImage?.count ?? 0)
         let paths = files.reduce(0) { $0 + $1.absoluteString.utf8.count }
         return (image?.count ?? 0) + content.utf8.count + formats + paths + memoSize
     }
@@ -80,6 +84,10 @@ struct Clip: Identifiable, Codable {
             if hasFormatting {
                 hash.update(data: Data([0xff]))
                 if let rtf { hash.update(data: Data([1])); hash.update(data: Data(SHA256.hash(data: rtf))) }
+                if let companionImage {
+                    hash.update(data: Data([3, imageFirst.map { $0 ? 1 : 2 } ?? 0]))
+                    hash.update(data: Data(SHA256.hash(data: companionImage)))
+                }
                 if let html { hash.update(data: Data([2])); hash.update(data: Data(SHA256.hash(data: html))) }
             }
         }
@@ -93,7 +101,7 @@ struct Clip: Identifiable, Codable {
 
     static func plain(_ s: String, from source: String) -> Clip {
         let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
-        let kind: Kind
+        var kind: Kind
         if trimmed.range(of: "^#[a-fA-F0-9]{6}$", options: .regularExpression) != nil { kind = .color }
         else if !trimmed.contains(where: { $0.isWhitespace }),
                 let url = URL(string: trimmed), let scheme = url.scheme?.lowercased(),
@@ -109,32 +117,73 @@ struct Clip: Identifiable, Codable {
           !types.contains(where: {privateTypes.contains($0.lowercased())})
     }
 
-    static func read(_ board: NSPasteboard, app: String, name: String, rejected: (String) -> Void = { _ in }) -> Clip? {
-        guard let types = board.types, allowed(types: types.map(\.rawValue), app: app) else { return nil }
+    // Extract a searchable fallback without invoking WebKit or loading resources.
+    private static func htmlText(_ data: Data) -> String? {
+        guard let html = String(data: data, encoding: .utf8) else { return nil }
+        return html.replacingOccurrences(of: #"(?is)<(script|style|head)\b[^>]*>.*?</\1\s*>"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: #"(?i)<(?:br\b[^>]*|/(?:p|div|li|tr))>"#, with: "\n", options: .regularExpression)
+            .replacingOccurrences(of: #"<[^<>]*>"#, with: "", options: .regularExpression)
+            .replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&lt;", with: "<")
+            .replacingOccurrences(of: "&gt;", with: ">").replacingOccurrences(of: "&quot;", with: "\"")
+            .replacingOccurrences(of: "&#39;", with: "'").replacingOccurrences(of: "&amp;", with: "&")
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    static func read(_ board: NSPasteboard, app: String, name: String, partial: (String) -> Void = { _ in }, rejected: (String) -> Void = { _ in }) -> Clip? {
+        let entries = board.pasteboardItems ?? []
+        let types = entries.isEmpty ? (board.types ?? []) : entries.flatMap(\.types)
+        guard !types.isEmpty, allowed(types: types.map(\.rawValue), app: app) else { return nil }
         if types.contains(.fileURL) {
             guard let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly:true]) as? [URL],
                 !urls.isEmpty else { return nil }
             guard urls.count <= 100 else { rejected("一次最多记录 100 个文件"); return nil }
             return Clip(kind: .files, content: urls.map(\.lastPathComponent).joined(separator: "\n"), files: urls, source: name)
         }
-        // Keep HTML opaque. Never render it or resolve links while recording.
+        let textTypes: [NSPasteboard.PasteboardType] = [.string, .URL, .rtf, .html]
+        let textIndex = entries.firstIndex { $0.types.contains(where: textTypes.contains) }
+        let imageIndex = entries.firstIndex { $0.types.contains(.png) || $0.types.contains(.tiff) }
+        let textEntry = textIndex.map { entries[$0] }
+        func imageData() -> Data? {
+            if let imageIndex {
+                let entry = entries[imageIndex]
+                return entry.data(forType: .png) ?? entry.data(forType: .tiff)
+            }
+            guard types.contains(.png) || types.contains(.tiff) else { return nil }
+            return board.data(forType: .png) ?? board.data(forType: .tiff)
+        }
+        // Never render HTML or resolve links while recording.
         let maxRich = 2 * 1024 * 1024
         func payload(_ type: NSPasteboard.PasteboardType, remaining: Int) -> Data? {
-            guard types.contains(type), let data = board.data(forType: type),
+            guard types.contains(type), let data = textEntry?.data(forType: type) ?? board.data(forType: type),
                   !data.isEmpty, data.count <= remaining else { return nil }
             return data
         }
         let rtf = payload(.rtf, remaining: maxRich)
-        if let text = board.string(forType: .string) ?? board.string(forType: .URL) ??
-            rtf.flatMap({ NSAttributedString(rtf: $0, documentAttributes: nil)?.string }),
+        let html = payload(.html, remaining: maxRich - (rtf?.count ?? 0))
+        let plainText = textEntry?.string(forType: .string) ?? board.string(forType: .string)
+        let url = textEntry?.string(forType: .URL) ?? board.string(forType: .URL)
+        if let text = plainText ?? url ?? rtf.flatMap({ NSAttributedString(rtf: $0, documentAttributes: nil)?.string }) ?? html.flatMap(htmlText),
            !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
             guard text.utf8.count <= 524288 else { rejected("文本超过 512 KiB"); return nil }
             var clip = plain(text, from: name)
+            if clip.kind == .link {
+                let names = board.propertyList(forType: .init("WebURLsWithTitlesPboardType")) as? [[String]]
+                let browserTitle = names?.count == 2 ? names?[1].first : nil
+                let title = board.string(forType: .init("public.url-name")) ?? browserTitle
+                if let title, !title.isEmpty { clip.title = String(title.prefix(256)) }
+            }
             clip.rtf = rtf
-            clip.html = payload(.html, remaining: maxRich - (rtf?.count ?? 0))
+            clip.html = html
+            if let data = imageData(), data.count <= 16*1024*1024, let rep = NSBitmapImageRep(data: data),
+               Double(rep.pixelsWide) * Double(rep.pixelsHigh) <= 24_000_000 {
+                clip.companionImage = data
+                if let imageIndex, let textIndex, imageIndex != textIndex { clip.imageFirst = imageIndex < textIndex }
+            } else if imageIndex != nil {
+                partial("附带图片过大或无法读取，仅收录文字部分")
+            }
             return clip
         }
-        if let data = board.data(forType: .png) ?? board.data(forType: .tiff) {
+        if let data = imageData() {
             guard data.count <= 16*1024*1024 else { rejected("图片超过 16 MiB"); return nil }
             guard let rep = NSBitmapImageRep(data: data) else { rejected("无法读取图片"); return nil }
             guard Double(rep.pixelsWide) * Double(rep.pixelsHigh) <= 24_000_000 else {
@@ -150,13 +199,24 @@ struct Clip: Identifiable, Codable {
             board.clearContents()
             return board.writeObjects(files as [NSURL])
         }
-        if hasFormatting && !plainOnly && image == nil {
+        if (hasFormatting || kind == .link) && !plainOnly && image == nil {
             let item = NSPasteboardItem()
             guard item.setString(content, forType: .string) else { return false }
+            if kind == .link {
+                item.setString(content.trimmingCharacters(in: .whitespacesAndNewlines), forType: .URL)
+                if let title { item.setString(title, forType: .init("public.url-name")) }
+            }
             if let rtf, !item.setData(rtf, forType: .rtf) { return false }
             if let html, !item.setData(html, forType: .html) { return false }
+            var entries = [item]
+            if let companionImage {
+                let imageEntry = imageFirst == nil ? item : NSPasteboardItem()
+                let type: NSPasteboard.PasteboardType = companionImage.starts(with: [137,80,78,71]) ? .png : .tiff
+                guard imageEntry.setData(companionImage, forType: type) else { return false }
+                if let imageFirst { entries.insert(imageEntry, at: imageFirst ? 0 : 1) }
+            }
             board.clearContents()
-            return board.writeObjects([item])
+            return board.writeObjects(entries)
         }
         board.clearContents()
         if let image { return board.setData(image, forType: image.starts(with:[137,80,78,71]) ? .png : .tiff) }
@@ -187,8 +247,16 @@ struct History {
     private var keys: [UUID:Data] = [:]
     var limit = 100
     var budget: Int
-    var used: Int { clips.reduce(0) { $0 + $1.size } }
-    var protectedBytes: Int { clips.lazy.filter(\.protected).reduce(0) { $0 + $1.size } }
+    static let favoriteLimit = 500
+    static let favoriteBudget = 256 * 1024 * 1024
+    var regularCount: Int { clips.lazy.filter { !$0.star }.count }
+    var used: Int { clips.lazy.filter { !$0.star }.reduce(0) { $0 + $1.size } }
+    var favoriteBytes: Int { clips.lazy.filter(\.star).reduce(0) { $0 + $1.size } }
+    var protectedBytes: Int { clips.lazy.filter { $0.protected && !$0.star }.reduce(0) { $0 + $1.size } }
+    func fitsChange(from old: Clip, to new: Clip) -> Bool {
+        let delta = new.size - old.size
+        return delta <= 0 || (new.star ? favoriteBytes + delta <= Self.favoriteBudget : used + delta <= budget)
+    }
     init(limit: Int = 100, budget: Int = 64 * 1024 * 1024) {
         self.limit = limit
         self.budget = budget
@@ -214,10 +282,11 @@ struct History {
 
     private mutating func trim(promoteUsed: Bool, keeping incoming: UUID? = nil) {
         var bytes = used
-        guard clips.count > limit || bytes > budget else { return }
+        let count = regularCount
+        guard count > limit || bytes > budget else { return }
         var removals = Set<UUID>()
         for item in Self.evictionOrder(clips, promoteUsed: promoteUsed) where item.id != incoming {
-            if clips.count - removals.count <= limit && bytes <= budget { break }
+            if count - removals.count <= limit && bytes <= budget { break }
             bytes -= item.size
             removals.insert(item.id)
         }
@@ -236,6 +305,8 @@ struct History {
             fresh.work = old.work
             fresh.pinnedAt = old.pinnedAt
             fresh.memo = old.memo
+            fresh.title = fresh.title ?? old.title
+            fresh.siteIcon = fresh.siteIcon ?? old.siteIcon
             fresh.favoriteAt = old.favoriteAt
             fresh.favoriteRank = old.favoriteRank
             fresh.groupIDs = old.groupIDs
@@ -243,8 +314,12 @@ struct History {
         }
         // Reject before evicting anything if even removing every regular clip
         // would leave too little room. Protected clips also load above a lowered limit.
-        if !fresh.protected {
-            let reserved = clips.lazy.filter(\.protected)
+        if fresh.star {
+            let others = clips.lazy.filter { $0.star && $0.id != old?.id }
+            guard others.count < Self.favoriteLimit,
+                  others.reduce(fresh.size, { $0 + $1.size }) <= Self.favoriteBudget else { return false }
+        } else if !fresh.protected {
+            let reserved = clips.lazy.filter { $0.protected && !$0.star }
             guard reserved.count < limit, reserved.reduce(fresh.size, { $0 + $1.size }) <= budget else { return false }
         }
         if let old { remove(old.id) }
@@ -256,7 +331,10 @@ struct History {
     }
     // Install a complete change only if it fits, without trimming unrelated records.
     mutating func replaceExactly(_ items: [Clip]) -> Bool {
-        guard items.count <= limit, items.reduce(0, { $0 + $1.size }) <= budget else { return false }
+        let favorites = items.lazy.filter(\.star)
+        let regular = items.lazy.filter { !$0.star }
+        guard favorites.count <= Self.favoriteLimit, favorites.reduce(0, { $0 + $1.size }) <= Self.favoriteBudget,
+              regular.count <= limit, regular.reduce(0, { $0 + $1.size }) <= budget else { return false }
         var nextKeys: [UUID:Data] = [:]
         var identities = Set<Data>()
         var nextIndex: [UUID:String] = [:]
@@ -286,7 +364,7 @@ struct History {
         item.files[index] = new
         item.content = item.files.map(\.lastPathComponent).joined(separator: "\n")
         let key = item.identity
-        guard !keys.values.contains(key), used - clips[i].size + item.size <= budget else { return false }
+        guard !keys.values.contains(key), fitsChange(from: clips[i], to: item) else { return false }
         clips[i] = item
         keys[id] = key
         self.index[id] = SearchIndex.fold(item.content)
@@ -323,7 +401,14 @@ struct History {
         var item = clips[i]
         item[keyPath: flag].toggle()
         // Never turn the only evictable clip into an immediate deletion.
-        guard item.protected || (clips.count <= limit && used <= budget) else { return false }
+        if item.star != clips[i].star {
+            if item.star {
+                guard clips.count - regularCount < Self.favoriteLimit,
+                      favoriteBytes + item.size <= Self.favoriteBudget else { return false }
+            } else {
+                guard regularCount < limit, used + item.size <= budget else { return false }
+            }
+        } else if !item.protected && (regularCount > limit || used > budget) { return false }
         item.unprotectedAt = item.protected ? nil : now
         clips[i] = item
         return true
@@ -339,6 +424,7 @@ struct History {
             if let source, item.source != source { return false }
             if let interval, !interval.contains(item.time) { return false }
             if let kind, item.kind != kind { return false }
+            if tab == .pinned && item.pinnedAt == nil { return false }
             if tab == .favorites && !item.star { return false }
             if tab == .work && !item.work { return false }
             if case let .group(id) = tab, item.groupIDs?.contains(id) != true { return false }

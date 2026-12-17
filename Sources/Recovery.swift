@@ -31,7 +31,7 @@ enum RecoveryError: LocalizedError {
 enum PortableBackup {
     // Version 1: fixed KDF parameters, fresh salt and GCM nonce for every export.
     private static let magic = Data("MemoraBackup1\n".utf8)
-    static let maxSize = 320 * 1024 * 1024
+    static let maxSize = 600 * 1024 * 1024
 
     private static func derive(_ password: String, salt: Data) throws -> SymmetricKey {
         var out = [UInt8](repeating: 0, count: 32)
@@ -71,7 +71,7 @@ enum PortableBackup {
             let raw = try AES.GCM.open(AES.GCM.SealedBox(combined: data.dropFirst(offset)), using: key, authenticating: header)
             let value = try PropertyListDecoder().decode(LibrarySnapshot.self, from: raw)
             let groups = Set(value.groups.map(\.id))
-            guard value.clips.count <= 500, groups.count == value.groups.count,
+            guard value.clips.count <= 500 + History.favoriteLimit, groups.count == value.groups.count,
                   Set(value.clips.map(\.id)).count == value.clips.count,
                   value.groups.allSatisfy({ (1...30).contains($0.name.count) }),
                   value.clips.allSatisfy({ item in
@@ -80,6 +80,10 @@ enum PortableBackup {
                       item.files.allSatisfy { $0.isFileURL } &&
                       (item.kind == .files) == !item.files.isEmpty &&
                       (item.kind == .picture) == (item.image != nil) &&
+                      (item.siteIcon?.count ?? 0) <= 131072 &&
+                      (item.companionImage == nil || (item.image == nil && item.files.isEmpty)) &&
+                      (item.imageFirst == nil || item.companionImage != nil) &&
+                      (item.companionImage?.count ?? 0) <= 16 * 1024 * 1024 &&
                       (item.image?.count ?? 0) <= 16 * 1024 * 1024 &&
                       (item.rtf?.count ?? 0) + (item.html?.count ?? 0) <= 2 * 1024 * 1024
                   }) else { throw RecoveryError.invalid }
@@ -151,9 +155,10 @@ enum PortableBackup {
 
     private func makeUndoRoom(_ items: inout [Clip], batch: UndoBatch, approved: Set<UUID>?) throws -> Bool {
         let restored = Set(batch.clips.map(\.id))
-        var bytes = items.reduce(0) { $0 + $1.size }
+        let regular = items.filter { !$0.star }
+        var bytes = regular.reduce(0) { $0 + $1.size }
         var removals = Set<UUID>()
-        func fits() -> Bool { items.count - removals.count <= prefs.limit && bytes <= prefs.budget }
+        func fits() -> Bool { regular.count - removals.count <= prefs.limit && bytes <= prefs.budget }
         for clip in History.evictionOrder(items, promoteUsed: prefs.promoteUsed == true) {
             if fits() { break }
             guard !restored.contains(clip.id), batch.originalTimes[clip.id] == clip.time else { continue }
@@ -202,6 +207,8 @@ enum PortableBackup {
             note = "记录已到期，无法恢复"
             return
         }
+        let addedGroups = names.count - groups.count
+        var imported = Set<UUID>()
         var merged = 0
         var restoredExpiry = false
         for var clip in eligible {
@@ -213,9 +220,10 @@ enum PortableBackup {
             let relocated = local.flatMap { clip.kind == .files && items[$0].kind == .files ? $0 : nil }
             if let i = relocated ?? positions[key] {
                 var current = items[i]
+                imported.insert(current.id)
                 merged += 1
-                // Undo must not silently extend a user-defined deletion deadline.
-                if undo != nil, let expiry = clip.expiresAt, expiry < (current.expiresAt ?? .distantFuture) {
+                // Merging copies must not extend either explicit deletion deadline.
+                if let expiry = clip.expiresAt, expiry < (current.expiresAt ?? .distantFuture) {
                     current.expiresAt = expiry
                     restoredExpiry = true
                 }
@@ -226,6 +234,8 @@ enum PortableBackup {
                 }
                 current.pinnedAt = current.pinnedAt ?? clip.pinnedAt
                 current.memo = current.memo ?? clip.memo
+                current.title = current.title ?? clip.title
+                current.siteIcon = current.siteIcon ?? clip.siteIcon
                 current.work = current.work || clip.work
                 if !memberships.isEmpty { current.groupIDs = (current.groupIDs ?? []).union(memberships) }
                 if current.protected { current.unprotectedAt = nil }
@@ -233,6 +243,7 @@ enum PortableBackup {
             } else {
                 if local != nil { clip = clip.withFreshID() }
                 if undo == nil && !clip.protected { clip.unprotectedAt = now }
+                imported.insert(clip.id)
                 positions[key] = items.count
                 items.append(clip)
             }
@@ -270,6 +281,9 @@ enum PortableBackup {
             let expired = undo.clips.count - eligible.count
             if expired > 0 { result.append("\(expired) 条已到期") }
             note = result.joined(separator: "，")
+        } else {
+            let saved = items.filter { imported.contains($0.id) && (prefs.storage == .all || (prefs.storage == .favorites && $0.star)) }.count
+            recoverySummary = "新增 \(eligible.count - merged) 条，合并 \(merged) 条，跳过已到期 \(snapshot.clips.count - eligible.count) 条，新增 \(addedGroups) 个分组。按当前设置保存 \(saved) 条，仅本次可用 \(imported.count - saved) 条。"
         }
         recognizeNextImage()
     }

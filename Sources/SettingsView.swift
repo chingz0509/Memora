@@ -81,6 +81,7 @@ struct SettingsView: View {
             }
             SettingsGroup("快捷键与粘贴") {
                 ShortcutControls(model: model)
+                QuickPasteSettings(model: model)
                 Text("拖动框选，松开复制，Esc 取消。记录开启时会加入历史并识别文字，暂停时只复制。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 Picker("文字格式", selection: Binding(get: { model.prefs.plainByDefault == true },
@@ -91,7 +92,7 @@ struct SettingsView: View {
                 Text("⇧ 回车只用纯文本，⌥ 回车保留原格式。缺少格式时使用纯文本。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 LabeledContent("回车、双击或 ⌘1–9 直接粘贴") { Toggle("", isOn: $model.prefs.paste).labelsHidden() }
-                if model.prefs.paste && !trusted {
+                if (model.prefs.paste || model.prefs.quickPaste == true) && !trusted {
                     Text("需要辅助功能权限。未授权时仅复制，请按 ⌘V 粘贴。").foregroundStyle(.secondary)
                     Button("申请辅助功能权限") {
                         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
@@ -119,8 +120,8 @@ struct SettingsView: View {
             BackupControls(model: model)
             StorageControls(model: model)
             SettingsGroup {
-                Button("清空全部记录…", role: .destructive) { confirmClear = true }
-                    .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.undoBatch == nil && model.prefs.storage == .session))
+                Button("清空全部记录…", role: .destructive) { model.prepareClear(); confirmClear = true }
+                    .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil && model.prefs.storage == .session))
             }
         }
     }
@@ -137,6 +138,7 @@ struct SettingsView: View {
                         Menu(model.pauseHint ?? "定时暂停") { PauseOptions(model: model) }.fixedSize()
                     }
                 }
+                if model.recording { CustomPause(model: model) }
                 Text("会跳过部分密码管理器与标为保密的内容。复制密码、验证码等信息前，建议先暂停。")
                     .font(.callout).foregroundStyle(.secondary)
             }
@@ -228,9 +230,9 @@ struct SettingsView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
         .clipboardConfirmation(model, request: $clearRequest)
         .alert("清空所有记录、收藏和自定义分组？", isPresented: $confirmClear) {
-            Button("取消", role: .cancel) {}
-            Button("清空", role: .destructive) { model.clearHistory() }
-        } message: { Text("本地存档也将删除。不会清空系统剪贴板。") }
+            Button("取消", role: .cancel) { model.clearReview = nil }
+            Button("清空", role: .destructive) { model.confirmClearHistory() }
+        } message: { Text(model.clearReview?.clearMessage ?? "") }
     }
 }
 
@@ -291,7 +293,7 @@ private struct UpdateSettings: View {
         }
         SettingsGroup {
             Text("让复制拥有记忆。").font(.headline)
-            Text("不上传剪贴板内容，不收集使用统计。反馈问题时请勿提供剪贴板原文，截图请打码。")
+            Text("默认在本机处理，不收集使用统计。主动获取网页信息会访问所选网址。反馈问题时请勿提供剪贴板原文，截图请打码。")
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

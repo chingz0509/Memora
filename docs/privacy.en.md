@@ -2,7 +2,13 @@
 
 # Privacy and storage
 
-Clipboard history, screenshots, search and OCR run locally. Memora uploads no clips and collects no usage analytics. macOS manages Universal Clipboard separately.
+Clipboard history, screenshots, search and OCR run locally. Memora does not automatically upload clips and collects no usage analytics. macOS manages Universal Clipboard separately.
+
+## Website information and mixed content
+
+Starting in 0.6.6, Memora reads titles supplied by the clipboard. Confirming a metadata request for one link lets the system contact that site. The destination, redirects or resource providers may receive URL parameters and your IP address. Avoid this command for private links. Titles, icons and companion images follow the record's storage scope and can appear in backups.
+
+Since 0.6.7, original format can include a companion image. Internal drags share only a record identifier within Memora. In-memory drafts expire at the earliest explicit deadline among their sources. Switching to save all restarts retention for existing ordinary records and preserves explicit deadlines. Export a backup before downgrading. Older versions share storage capacity and may drop records or companion images.
 
 ## Update checks
 
@@ -46,7 +52,7 @@ Starting with 0.6.0, choose a scope in **设置 → 历史记录** (Settings →
 
 When saving all clips, Memora checks for expiration on restore, when opening the panel and about once per minute while running. Removing the last star, pin or group membership restarts the regular retention period and preserves the original copy time.
 
-The default limits are 100 clips and 64 MiB. Choose 50, 100, 200 or 500 clips and 32, 64, 128 or 256 MiB. Estimated usage includes formatting and file paths and can differ from the encrypted file size. The oldest regular clips go first by default when either limit is reached. From 0.6.5, enabling promotion removes the least recently used regular clips first. Retention periods and explicit deadlines stay unchanged. Memora skips a new clip without changing history if it cannot fit after evicting every regular clip. Lowering limits may remove regular clips early. If protected clips exceed the limits, raise them before removing the last protection.
+The default limits for unstarred history are 100 clips and 64 MiB. Since 0.6.7, favorites have a separate allowance of 500 clips and 256 MiB. A favorite stays starred if history cannot fit it. Choose 50, 100, 200 or 500 clips and 32, 64, 128 or 256 MiB. Estimated usage includes formatting and file paths and can differ from the encrypted file size. The oldest regular clips go first by default when either limit is reached. From 0.6.5, enabling promotion removes the least recently used regular clips first. Retention periods and explicit deadlines stay unchanged. Memora skips a new clip without changing history if it cannot fit after evicting every regular clip. Lowering limits may remove regular clips early. If protected clips exceed the limits, raise them before removing the last protection.
 
 ## Formatting and combined clips
 
@@ -85,7 +91,7 @@ Version 0.6.0 reads 0.5.3 archives and keeps your previous storage setting. Olde
 If the archive cannot be unlocked, recording pauses. Check your keychain and click **重试解锁** (Retry unlock) in History settings, then resume manually. If a write fails, check disk space and your keychain and choose **重新保存** (Retry save) before quitting. Turning off storage or clearing history deletes the original archive.
 
 - **Switch to session only** and confirm to remove the archive. Current clips remain available in memory until you quit.
-- **Clear all records** to remove history, favorites, Work clips, custom groups and the archive. Copies pending at the time of clearing are skipped. Recording continues if it was enabled.
+- **Clear all records** to remove history, favorites, Work clips, custom groups and the archive. Changes during confirmation cancel the operation. Recording continues if it was enabled.
 - Neither action clears the current system clipboard, backups or copies held by other apps.
 
 Direct paste is optional. It requires Accessibility access to send ⌘V to the original app. You can always paste manually.

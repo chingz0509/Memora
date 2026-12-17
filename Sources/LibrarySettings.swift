@@ -27,6 +27,8 @@ struct StorageControls: View {
 
     private func changeScope(_ scope: StorageScope) {
         guard scope != prefs.storage else { return }
+        model.poll()
+        let review = model.reviewLibrary()
         let warning: String
         if scope == .session {
             warning = "将删除整个本机存档。当前面板的内容仍可用到退出。"
@@ -35,9 +37,9 @@ struct StorageControls: View {
         } else {
             warning = "保存范围包括已有及新内容，可能含有敏感信息。密钥存放在系统钥匙串。"
         }
-        pending = PendingChange(title: "切换为「\(scope.rawValue)」？", detail: warning + "\n" + scope.hint,
+        pending = PendingChange(title: "切换为「\(scope.rawValue)」？", detail: review.impact(scope) + "\n" + warning + "\n" + scope.hint,
                                 destructive: prefs.storage == .all || scope == .session) {
-            model.setStorage(scope)
+            model.setStorage(scope, reviewed: review)
         }
     }
 
@@ -75,7 +77,7 @@ struct StorageControls: View {
     private var capacity: some View {
         let used = model.demo ? 0 : history.used
         let reserved = model.demo ? 0 : history.protectedBytes
-        let count = model.demo ? 0 : history.clips.count
+        let count = model.demo ? 0 : history.regularCount
         return SettingsGroup("历史容量") {
             HStack {
                 Text("\(count) / \(prefs.limit) 条").font(.headline)
@@ -84,8 +86,10 @@ struct StorageControls: View {
             }
             ProgressView(value: min(1, Double(used) / Double(prefs.budget)))
                 .tint(used * 10 >= prefs.budget * 9 ? .orange : .accentColor)
-            Text("收藏、置顶与分组 \(size(reserved)) · 普通 \(size(used - reserved)) · 剩余 \(size(max(0, prefs.budget - used)))")
+            Text("置顶与分组 \(size(reserved)) · 普通 \(size(used - reserved)) · 剩余 \(size(max(0, prefs.budget - used)))")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("独立收藏  \(model.demo ? 0 : history.clips.count - count) / \(History.favoriteLimit) 条 · \(size(model.demo ? 0 : history.favoriteBytes)) / \(History.favoriteBudget / 1_048_576) MiB")
+                .font(.callout).monospacedDigit()
             Picker("历史条数上限", selection: Binding(get: { prefs.limit }, set: { limits(count: $0) })) {
                 ForEach([50,100,200,500], id: \.self) { n in Text("\(n) 条").tag(n) }
             }
@@ -99,6 +103,13 @@ struct StorageControls: View {
                 Text(model.capacityWarning).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
             }
             Menu("清理普通记录…") {
+                ForEach([5,15,30,60,1440], id: \.self) { minutes in
+                    let title = minutes < 60 ? "\(minutes) 分钟" : "\(minutes / 60) 小时"
+                    Button("最近 " + title + "…") {
+                        clean(model.recentRegular(minutes: minutes))
+                    }.disabled(model.recentRegular(minutes: minutes).isEmpty)
+                }
+                Divider()
                 Button("全部普通记录（\(regular.count) 条）") { clean(regular) }
                 let images = regular.filter { $0.kind == .picture }
                 Button("仅图片（\(images.count) 条）") { clean(images) }.disabled(images.isEmpty)

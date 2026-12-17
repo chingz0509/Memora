@@ -19,6 +19,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         case 3: controller.advanceSequence()
         case 4: controller.quickPause()
         case 5: controller.toggleSkip()
+        case 6, 7: if let mode = QuickPaste(rawValue: action) { controller.quickPaste(mode) }
         default: break
         }
     }
@@ -44,6 +45,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var deadlineTimer: Timer?
     @Published var history = History() { didSet { resultCache = nil; updateExpiryTimer() } }
     @Published var detailTarget: Clip?
+    @Published var linkRequest: Clip?
+    @Published var fetchingLinks: Set<UUID> = []
     @Published var sourceFilter: String? { didSet { resetResults() } }
     @Published var undoBatch: UndoBatch?
     @Published var undoProposal: UndoProposal?
@@ -84,7 +87,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @Published var markedIDs: Set<UUID> = []
     @Published var deletion: DeletionRequest?
     var anchorID: UUID?
-    @Published var draft: String?
+    var draftContext: DraftContext?
+    @Published var draft: String? {
+        didSet { if draft == nil { draftContext = nil; discardPrompt = false } }
+    }
     var resumeTimer: Timer?
     @Published var index = 0
     @Published private(set) var previewing = false
@@ -92,6 +98,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var navigating = false
     @Published var recognizing = false
     @Published var demo = true
+    var clearReview: LibraryReview?
+    @Published var discardPrompt = false
+    @Published var groupDrop: Clip?
+    @Published var recoverySummary = ""
     @Published var clear = false
     @Published var recording = false
     @Published var focus = 0
@@ -113,6 +123,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @Published var accessDenied = false
     @Published var recordingKey: Bool?
     @Published var keyHint = ""
+    var quickKeys: [QuickPaste:EventHotKeyRef] = [:]
+    @Published var quickWarning = ""
     var hotKey: EventHotKeyRef?
     var captureHotKey: EventHotKeyRef?
     @Published var captureKeyAvailable = false
@@ -253,6 +265,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                         if !event.isARepeat, let clip = self.selected { self.togglePin(clip) }
                     case UInt16(kVK_ANSI_E):
                         if !event.isARepeat, let clip = self.selected { self.startEditing(clip) }
+                    case UInt16(kVK_ANSI_N) where mods == .command:
+                        if !event.isARepeat { self.newDraft() }
                     case 43: self.openSettings()
                     case 3:
                         self.closePreview()
@@ -311,6 +325,15 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if shouldRevealAtLaunch && !interfaceLocked { show() }
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        validateDraft()
+        if draftChanged {
+            let alert = NSAlert()
+            alert.messageText = "草稿尚未保存"
+            alert.informativeText = "退出会丢弃未保存的修改。取消退出后可回到面板继续编辑或保存。"
+            alert.addButton(withTitle: "取消退出")
+            alert.addButton(withTitle: "丢弃并退出")
+            if alert.runModal() != .alertSecondButtonReturn { return .terminateCancel }
+        }
         screenshot.cancel()
         guard !demo, prefs.storage != .session, !writer.flush() || (locked && !history.clips.isEmpty) else { return .terminateNow }
         let alert = NSAlert()
@@ -337,6 +360,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         shortcut = RegisterEventHotKey(UInt32(prefs.hotkey.1), UInt32(prefs.hotkey.2), EventHotKeyID(signature:0x4D454D4F,id:1), GetApplicationEventTarget(), 0, &hotKey) == noErr
         installCaptureKey()
         installPrivacyKeys()
+        installQuickKeys()
     }
     func installCaptureKey() {
         if let old = captureHotKey { UnregisterEventHotKey(old); captureHotKey = nil }
@@ -421,7 +445,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if let id = app?.bundleIdentifier, prefs.excluded[id] != nil { return }
         if #available(macOS 15.4, *) {
             let denied = pb.accessBehavior == .alwaysDeny
-            if denied != accessDenied { accessDenied = denied }
+            if denied != accessDenied {
+                accessDenied = denied
+                if denied { feedback.display("无法读取剪贴板，请检查系统访问权限", success: false) }
+            }
             if accessDenied { return }
         }
         // A writer can claim the pasteboard before publishing any types.
@@ -435,8 +462,9 @@ private let pressed: EventHandlerUPP = { _, event, _ in
               Clip.allowed(types: types.map(\.rawValue), app: app?.bundleIdentifier ?? "") else { return }
         scheduleAutoClear(count)
         if consumeSkip() { return }
+        var partial: String?
         guard var clip = Clip.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用",
-                                  rejected: { reason in
+                                  partial: { partial = $0 }, rejected: { reason in
             guard pb.changeCount == count else { return }
             self.capacityWarning = reason + "，未收录"
             self.feedback.display(self.capacityWarning, success: false)
@@ -447,7 +475,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return
         }
         clip.sourceIcon = app?.icon
-        insertClip(clip)
+        if insertClip(clip), let partial { feedback.display(partial, success: false) }
     }
     @discardableResult
     func insertClip(_ clip: Clip) -> Bool {
@@ -455,7 +483,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if history.clips.contains(where: \.expired) { pruneHistory() }
         let previous = (previewing || !query.isEmpty || (navigating && panel?.isVisible == true)) ? selected : nil
         guard history.insert(clip, promoteUsed: prefs.promoteUsed == true) else {
-            capacityWarning = "空间不足，上一条未收录。请检查容量上限、收藏和分组。"
+            capacityWarning = "空间不足，上一条未收录。请检查历史记录设置。"
+            feedback.display(capacityWarning, success: false)
             return false
         }
         capacityWarning = ""
@@ -604,7 +633,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         let previous = selected?.id
         guard history.clips.contains(where: { $0.id == item.id }) else { return }
         guard work ? history.toggleWork(item.id) : history.toggle(item.id) else {
-            note = "移出后会被立即清理，请先提高历史条数上限"
+            note = !work && !item.star ? "收藏空间已满，未加星" : "历史空间不足，请先清理或提高上限"
             return
         }
         if tab == (work ? .work : .favorites) { closePreview() }

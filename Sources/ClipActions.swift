@@ -212,7 +212,7 @@ extension Clip {
         let now = Date()
         for clip in changes {
             guard updated.toggle(clip.id, now: now) else {
-                note = "取消收藏后会立即清理记录，请先提高上限"
+                note = starred ? "收藏空间不足，未更改收藏" : "历史空间不足，请先清理或提高上限"
                 return
             }
         }
@@ -239,18 +239,17 @@ extension Clip {
         closePreview()
         if let i = visible.firstIndex(where: { $0.id == item.id }) { select(i) }
         note = ""
-        draft = text
+        beginDraft(text, sources: [item])
     }
 
     func copyDraft() {
-        guard let draft, !draft.isEmpty, !demo else { return }
+        guard validateDraft(), let draft, !draft.isEmpty, !demo else { return }
         if choose(.plain(draft, from: "Memora"), copyOnly: true) { self.draft = nil; focus += 1 }
     }
 
     func handleEditorKey(_ event: NSEvent) -> NSEvent? {
         if event.keyCode == kVK_Escape {
-            draft = nil
-            focus += 1
+            cancelDraft()
             return nil
         }
         guard event.modifierFlags.contains(.command) else { return event }

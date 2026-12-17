@@ -27,7 +27,10 @@ import CryptoKit
         model.insertClip(a)
         model.insertClip(b)
         model.togglePin(a)
-        precondition(model.visible.first?.id == a.id && model.visible.first!.protected)
+        precondition(model.visible.first?.id == b.id && model.selected?.id == a.id)
+        model.tab = .pinned
+        precondition(model.visible.map(\.id) == [a.id] && model.visible.first!.protected)
+        model.tab = .history
         precondition(model.saveMemo(a.id, input: "  Private Memo  "))
         precondition(!model.saveMemo(a.id, input: String(repeating: "a", count: 201)))
         model.query = "置顶 memo"
@@ -81,7 +84,7 @@ import CryptoKit
         canWrite = true
         let after = try Data(contentsOf: url)
         precondition(before == after && model.history.clips.count == 2)
-        let tooMany = LibrarySnapshot(clips:(0..<100).map { Clip.plain("text \($0)", from: "app") }, groups:[])
+        let tooMany = LibrarySnapshot(clips:(0..<101).map { Clip.plain("text \($0)", from: "app") }, groups:[])
         do { try model.mergeLibrary(tooMany); fatalError("must not evict") } catch RecoveryError.full {}
         precondition(model.history.clips.count == 2)
         model.clearHistory()

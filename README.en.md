@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.5/Memora-0.6.5-Build20-Universal.zip">Download Memora 0.6.5 for Mac (build 20)</a></strong> · ZIP · 8.2 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.7/Memora-0.6.7-Build22-Universal.zip">Download Memora 0.6.7 for Mac (build 22)</a></strong> · ZIP · 8.7 MB<br>
   macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple<br>
-  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.5">Release notes and checksum</a>
+  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.7">Release notes and checksum</a>
 </p>
 
 <p align="center">
@@ -46,6 +46,19 @@ Unzip the download and drag Memora to Applications. The beta targets Apple silic
 1. Open Memora and click **开启记录** (Start recording). Copy “Saturday exhibition”, wait a second, then copy “3 PM”.
 2. Press <kbd>⇧⌘V</kbd> and search for “exhibition”. Select the first clip, press <kbd>Return</kbd> to copy it, then <kbd>⌘V</kbd> to paste.
 3. Press <kbd>⌘D</kbd> to star a clip. You can also search by source app, file name or content type.
+
+## 0.6.7 build 22 · Organization and data protection
+
+- Open the pins view from History. Drag cards to favorite them, reorder favorites or add them to groups.
+- Favorites have a separate allowance of 500 clips and 256 MiB. If history is full, the clip stays starred. Review counts before changing storage or clearing records, and see a summary after restoring a backup.
+- Memora asks before discarding edits. Drafts and saved copies inherit the earliest explicit expiration of their sources.
+- Original format can preserve text alongside one PNG or TIFF. Plain text copies just the text.
+
+## 0.6.6 build 21 · Quick paste and editing (included in 0.6.7)
+
+- Enable global quick paste in General. Use ⌃⌥V for current plain text or ⌃⌥B for the latest different clip. Both replace the clipboard and only copy without Accessibility access.
+- Press ⌘N to create text or ⌘E to edit. Save and copy a new clip or confirm an in-place edit. Links can use clipboard titles or fetch titles and site icons on request.
+- Clear recent ordinary clips, pause for 1–1440 minutes and see warnings when storage is full or clipboard access is denied.
 
 ## 0.6.5 build 20 · Everyday reliability
 
@@ -118,7 +131,7 @@ Go to Settings → About → Check for Updates or use the panel’s **… → �
 
 ## Choose what stays
 
-By default, quitting clears every clip, including favorites. Opt in to encrypted local storage to keep regular clips for seven days by default. Favorites, pinned clips and grouped clips are exempt from age-based cleanup unless you set an explicit expiration. You can also save favorites only. Unstarred clips then disappear on quit. Memora does not upload clips or collect usage analytics. Click the green dot to pause before copying sensitive information.
+By default, quitting clears every clip, including favorites. Opt in to encrypted local storage to keep regular clips for seven days by default. Favorites, pinned clips and grouped clips are exempt from age-based cleanup unless you set an explicit expiration. You can also save favorites only. Unstarred clips then disappear on quit. Memora processes clips locally and collects no usage analytics. It contacts a selected website for metadata only after you confirm. Click the green dot to pause before copying sensitive information.
 
 Maintained by [@chingz0509](https://github.com/chingz0509). Please use sample data when reporting issues.
 

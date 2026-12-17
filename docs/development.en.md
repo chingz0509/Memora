@@ -5,11 +5,11 @@
 Memora uses SwiftUI and AppKit. The Swift compiler and macOS SDK must support arm64 and x86_64. The build reads the minimum OS from Info.plist and combines both slices before signing. Run these commands from the repository root.
 
 ```sh
-zsh build.command build/v065
+zsh build.command build/v067
 zsh test.command --panel
 ```
 
-The ad hoc signed app is built at `build/v065/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The command above checks panel layout and filtered shortcut selection offscreen and saves previews under `build/` without taking keyboard focus.
+The ad hoc signed app is built at `build/v067/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The command above checks panel layout and filtered shortcut selection offscreen and saves previews under `build/` without taking keyboard focus.
 
 Run `zsh test.command --panel --interactive` only when the desktop is available. It also opens a compact panel, previews and settings to test keyboard focus, clicks and sheets.
 
@@ -17,7 +17,7 @@ Optionally run `build/test-archive --test-keychain` to create, read and delete a
 
 ## Icons and campaign assets
 
-The panel, promo and icon share the stacked mark defined in `Sources/Brand.swift`. Rebuild the app after regenerating the icon.
+The panel, promo and icon share the folded M mark defined in `Sources/Brand.swift`. Rebuild the app after regenerating the icon.
 
 ```sh
 mkdir -p build
@@ -38,7 +38,7 @@ Keep actual clipboard data, keys, personal feedback and private screenshots out 
 
 ## Update checks
 
-Publish a tag such as `v0.6.5` with an asset named `Memora-0.6.5-Build20-Universal.zip`. Increase the build number for each rebuild. The checker selects the highest uploaded build of the newest supported version. Start the release notes with bullets. Tests use local fixtures by default. Run `build/test-updates --live` separately to check the public GitHub response.
+Publish a tag such as `v0.6.7` with an asset named `Memora-0.6.7-Build22-Universal.zip`. Increase the build number for each rebuild. The checker selects the highest uploaded build of the newest supported version. Start the release notes with bullets. Tests use local fixtures by default. Run `build/test-updates --live` separately to check the public GitHub response.
 
 ## Encrypted backup format
 

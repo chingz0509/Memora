@@ -18,6 +18,8 @@ swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/LibraryTest.swift -o build
 build/test-library
 swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/RecoveryTests.swift -o build/test-recovery
 build/test-recovery
+swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/EverydayTests.swift -o build/test-everyday
+build/test-everyday
 if [[ "${1:-}" == "--panel" ]]; then
     swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tests/SystemShotTests.swift -o build/test-system-shots
     build/test-system-shots

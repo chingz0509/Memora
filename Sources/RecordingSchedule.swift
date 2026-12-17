@@ -73,9 +73,41 @@ struct PauseOptions: View {
                     model.pause(until: Date().addingTimeInterval(Double(minutes) * 60))
                 }
             }
+            Button("自定义时长…") {
+                model.settingsPage = 2
+                model.openSettings()
+            }
         } else if let hint = model.pauseHint {
             Text(hint)
             Button("取消定时恢复，保持暂停", action: model.remainPaused)
         }
+    }
+}
+
+@MainActor extension Controller {
+    func pauseForMinutes(_ minutes: Int) {
+        guard (1...1440).contains(minutes) else { return }
+        pause(until: Date().addingTimeInterval(TimeInterval(minutes * 60)))
+    }
+
+    func recentRegular(minutes: Int, now: Date = Date()) -> [Clip] {
+        let cutoff = now.addingTimeInterval(-TimeInterval(minutes * 60))
+        return history.clips.filter { !$0.protected && $0.time >= cutoff && $0.time <= now }
+    }
+}
+
+struct CustomPause: View {
+    @ObservedObject var model: Controller
+    private typealias Input = State<String>
+    @Input private var minutes = "15"
+    var body: some View {
+        HStack {
+            Text("自定义暂停")
+            TextField("1–1440", text: $minutes).frame(width: 70)
+            Text("分钟")
+            Spacer()
+            Button("开始暂停") { model.pauseForMinutes(Int(minutes) ?? 0) }
+                .disabled(!(1...1440).contains(Int(minutes) ?? 0))
+        }.help("输入 1 至 1440 分钟")
     }
 }

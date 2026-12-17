@@ -4,12 +4,27 @@
 
 ## First launch
 
-Memora 0.6.5 (build 20) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.6.7 (build 22) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+
+## Organization and protection (0.6.7 build 22 and later)
+
+- History keeps recent items first. Select the pin count on the left to see only pins. Favorites and groups continue to put pins first.
+- Drag a card body to Favorites or the group menu. With no custom groups, dropping on Work adds it directly. Drag between favorites to switch to manual order within the pinned or unpinned section. Use the arrow handle to drag content to another app.
+- Favorites have a separate 500-clip, 256 MiB allowance. An item stays starred if history cannot fit it. Review counts before changing scope or clearing everything. Changes during confirmation cancel the operation. Switching to save all restarts ordinary retention for existing clips.
+- Esc and Quit ask before discarding changes. Drafts and saved copies inherit the earliest explicit expiry of their sources. After a restore, Settings lists added, merged, expired, saved and session-only records and new groups.
+- Original format can keep text with one PNG or TIFF on the same item or as two ordered items. Plain text drops the companion image. The receiving app determines how these appear.
+
+## Quick paste and editing (0.6.6 build 21 and later)
+
+- Enable global quick paste in General to use ⌃⌥V for current plain text or ⌃⌥B for the latest different clip. Both replace the clipboard. Without Accessibility access they only copy. The setting starts off.
+- Press ⌘N to create text or ⌘E to edit. Save and Copy creates a new record. Updating one text record preserves its organization, note and expiry, removing formatting and attached images. ⌘Return only copies.
+- Links can use titles supplied by the clipboard. Fetching website titles and icons requires a separate confirmation for the selected URL.
+- Clean ordinary clips from the last 5, 15 or 30 minutes, 1 hour or 24 hours. Set a custom pause of 1–1440 minutes in Privacy. Capture failures due to limits or denied access show a warning.
 
 ## Everyday improvements (0.6.5 build 20 and later)
 
@@ -59,7 +74,7 @@ Memora 0.6.5 (build 20) is a universal beta targeting Apple silicon and Intel Ma
 
 **Restore.** Choose 恢复备份, enter your password and select a trusted backup. Review counts and storage scope before confirming. Same-name groups merge. Identical content and formatting retain the local note and combine stars, pins and group membership. Newly restored regular clips restart retention. If the result would exceed capacity, raise the limit before retrying. The existing storage scope still applies.
 
-**Pins and notes.** Press ⌘P to toggle pinning. Pinned items appear first and are protected from automatic eviction. Retention across launches follows the storage scope. Right-click to add a searchable note of up to 200 characters. Press Return to save. Copying a clip excludes the note. Save an empty note to remove it.
+**Pins and notes.** Press ⌘P to toggle pinning. Pinned items have a dedicated view and are protected from automatic eviction. Retention across launches follows the storage scope. Right-click to add a searchable note of up to 200 characters. Press Return to save. Copying a clip excludes the note. Save an empty note to remove it.
 
 **Date and ordering.** Use the filter menu to the left of search for today, yesterday, the last seven or thirty calendar days, or an inclusive custom range. In Favorites, use the same menu to sort by most recent copy, newest star, oldest copy or manual order. Right-click to move a favorite forward or back within its pinned or regular section.
 
@@ -93,7 +108,7 @@ Memora 0.6.5 (build 20) is a universal beta targeting Apple silicon and Intel Ma
 
 ## Everyday actions (0.5.3 and later)
 
-**Edit before copying.** Press ⌘E on text, a link, a color or an image with recognized text. Return inserts a line break. ⌘Return copies the edited text without invoking direct paste. The original stays intact. Esc discards the draft. Hiding the panel keeps it in memory as of build 18.
+**Edit before copying.** Press ⌘E on text, a link, a color or an image with recognized text. Return inserts a line break. ⌘Return copies the edited text without invoking direct paste. The original stays intact. Esc asks before discarding edits. Hiding the panel keeps it in memory as of build 18.
 
 **Filter by type.** Use the filter icon in the search field for text, links, images, files or colors. Combine it with keywords and tabs. Number shortcuts use the filtered order. Choose **全部类型** or reopen the panel to reset.
 
@@ -151,6 +166,8 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 | ⇧Return / ⌥Return | Plain text / original formatting |
 | ⌘C | Copy a card or combine multiple checked clips |
 | ⌘Z | Undo the latest deletion within 30 seconds while browsing cards |
+| ⌘N | Create a text clip |
+| ⌃⌥V / ⌃⌥B | Global plain text / previous clip when enabled |
 | ⌘P | Toggle pinning |
 | ⌃⌥⌘V | Next item in an active sequence |
 | ⌘D | Star or unstar the selection |
@@ -174,7 +191,7 @@ Quitting clears all clips by default, including favorites. See [privacy and stor
 
 ## Supported formats
 
-Memora saves plain text up to 512 KiB, HTTP(S) links, six-digit hex colors and PNG or TIFF images up to 16 MiB and 24 megapixels. RTF and HTML share an additional 2 MiB per clip. Memora tries RTF first and skips formats that exceed the remaining budget. It can extract text from RTF alone and skips HTML without a text representation. Files take precedence over text, then images. A clip stores up to 100 file paths. Moving or deleting an original file may break reuse. Real links show the domain and URL. The photo previews in demo mode are bundled examples.
+Memora saves plain text up to 512 KiB, HTTP(S) links, six-digit hex colors and PNG or TIFF images up to 16 MiB and 24 megapixels. RTF and HTML share an additional 2 MiB per clip. Memora tries RTF first and skips formats that exceed the remaining budget. It can extract text from RTF alone or basic text from UTF-8 HTML without loading a webpage. Files take precedence over text, then images. A clip stores up to 100 file paths. Moving or deleting an original file may break reuse. Links can include a title and site icon. The photo previews in demo mode are bundled examples.
 
 Memora checks about every 20 ms for 1.5 seconds after recording starts or a change is detected, then about every 60 ms. Copies overwritten between checks may still be missed. There is no device sync or unattended installation in this beta.
 

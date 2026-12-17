@@ -147,14 +147,22 @@ struct SelectionBar: View {
 struct ClipEditor: View {
     @ObservedObject var model: Controller
     @FocusState private var editing: Bool
+    private typealias Confirm = State<Bool>
+    @Confirm private var confirmReplace = false
 
     var body: some View {
         VStack(spacing: 12) {
             HStack(spacing: 12) {
-                Text(model.selecting ? "合并后编辑" : "编辑后复制").font(.headline)
+                Text(model.draftContext?.heading ?? "编辑文字").font(.headline)
                 Spacer()
-                Button("取消") { model.draft = nil; model.focus += 1 }.help("取消编辑  Esc")
-                Button("另存为新记录", action: model.saveDraft).disabled(model.draft?.isEmpty != false)
+                Button("取消") { model.cancelDraft() }.help("取消编辑  Esc")
+                if model.draftContext?.editableID != nil {
+                    Button("更新原记录…") { confirmReplace = true }.disabled(!model.draftChanged)
+                }
+                Button(model.draftContext?.ids.isEmpty == true ? "保存" : "另存", action: model.saveDraft)
+                    .disabled(model.draft?.isEmpty != false)
+                Button("保存并复制") { model.commitDraft(copy: true) }
+                    .disabled(model.draft?.isEmpty != false).help("保存为新记录并复制")
                 Button("复制  ⌘↩", action: model.copyDraft)
                     .disabled(model.draft?.isEmpty != false)
                     .buttonStyle(.borderedProminent)
@@ -166,7 +174,9 @@ struct ClipEditor: View {
             .padding(10).background(.background, in: RoundedRectangle(cornerRadius: 10))
             .accessibilityLabel("编辑副本")
             HStack {
-                Text("收起保留草稿，退出后清空。")
+                if let expiry = model.draftContext?.expiry {
+                    Text("草稿随原记录到期 · " + expiry.formatted(date: .abbreviated, time: .shortened))
+                } else { Text("收起保留草稿，退出后清空。") }
                 if !model.sequenceIDs.isEmpty { Text("顺序粘贴已暂停 · 剩余 \(model.sequenceIDs.count) 条") }
                 Spacer()
                 Text("\(model.draft?.count ?? 0) 字").monospacedDigit()
@@ -174,5 +184,15 @@ struct ClipEditor: View {
         }
         .padding(18)
         .onAppear { editing = true }
+        .alert("丢弃未保存的修改？", isPresented: $model.discardPrompt) {
+            Button("继续编辑", role: .cancel) { editing = true }
+            Button("丢弃", role: .destructive) { model.discardDraft() }
+        }
+        .alert("更新原记录？", isPresented: $confirmReplace) {
+            Button("取消", role: .cancel) {}
+            Button("更新", role: .destructive) { model.commitDraft(replacing: true) }
+        } message: {
+            Text("原内容将替换为纯文本，原有格式和附带图片将移除。收藏、备注、分组和到期时间保留。")
+        }
     }
 }

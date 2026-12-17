@@ -5,7 +5,7 @@ import AppKit
         let mb = 1024 * 1024
         for n in 1...4 {
             history.insert(Clip(kind: .picture, content: "image", image: Data(repeating: UInt8(n), count: 15 * mb),
-                                star: n <= 2, work: n > 2))
+                                work: true))
         }
         history.insert(.plain("first", from: "Test"))
         history.insert(.plain("second", from: "Test"))
@@ -54,7 +54,7 @@ import AppKit
         history.remove(c.id)
         precondition(history.clips.count == 2)
         for i in 0..<120 { history.insert(.plain("test \(i)",from:"Test")) }
-        precondition(history.clips.count == 100 && history.clips.last!.star)
+        precondition(history.clips.count == 101 && history.clips.last!.star)
         precondition(!Clip.allowed(types:["org.nspasteboard.ConcealedType"],app:"x"))
         precondition(!Clip.allowed(types:["public.plain-text"],app:"com.agilebits.onepassword"))
         precondition(Clip.allowed(types:["public.plain-text"],app:"com.apple.Safari"))

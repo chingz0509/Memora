@@ -81,6 +81,7 @@ struct ResultKey: Equatable {
 
     private func sortedCards(_ items: [Clip], sort: FavoriteSort) -> [Clip] {
         let promote = prefs.promoteUsed == true && tab != .favorites
+        if tab == .history { return promote ? items.sorted { ($0.usedAt ?? $0.time) > ($1.usedAt ?? $1.time) } : items }
         if !promote && sort == .recent && !items.contains(where: { $0.pinnedAt != nil }) { return items }
         return items.sorted { a,b in
             if (a.pinnedAt != nil) != (b.pinnedAt != nil) { return a.pinnedAt != nil }
@@ -104,19 +105,21 @@ struct ResultKey: Equatable {
             note = "只能在置顶区或普通区内移动"
             return
         }
-        let ordered = history.clips.filter(\.star).sorted { a,b in
-            switch favoriteSort {
-            case .manual: return (a.favoriteRank ?? Int.max) < (b.favoriteRank ?? Int.max)
-            case .added: return (a.favoriteAt ?? a.time) > (b.favoriteAt ?? b.time)
-            case .oldest: return a.time < b.time
-            case .recent: return (a.pinnedAt ?? a.time) > (b.pinnedAt ?? b.time)
-            }
+        moveFavorite(clip, to: items[i + offset].id)
+    }
+
+    func moveFavorite(_ clip: Clip, to target: UUID) {
+        guard canArrange, tab == .favorites, clip.id != target else { return }
+        var ordered = sortedCards(history.clips.filter(\.star), sort: favoriteSort)
+        guard let i = ordered.firstIndex(where: { $0.id == clip.id && !$0.expired }),
+              let j = ordered.firstIndex(where: { $0.id == target && !$0.expired }) else { return }
+        guard (ordered[i].pinnedAt == nil) == (ordered[j].pinnedAt == nil) else {
+            note = "只能在置顶区或普通区内移动"
+            return
         }
-        var rank = Dictionary(uniqueKeysWithValues: ordered.enumerated().map { ($1.id, $0) })
-        let adjacent = items[i + offset].id
-        let old = rank[clip.id]
-        rank[clip.id] = rank[adjacent]
-        rank[adjacent] = old
+        let moved = ordered.remove(at: i)
+        ordered.insert(moved, at: j)
+        let rank = Dictionary(uniqueKeysWithValues: ordered.enumerated().map { ($1.id, $0) })
         var clips = history.clips
         for j in clips.indices where clips[j].star { clips[j].favoriteRank = rank[clips[j].id] }
         history.clips = clips
@@ -130,7 +133,7 @@ struct ResultKey: Equatable {
         var item = history.clips[i]
         item.pinnedAt = item.pinnedAt == nil ? Date() : nil
         if !item.protected {
-            guard history.used <= history.budget, history.clips.count <= history.limit else {
+            guard history.used <= history.budget, history.regularCount <= history.limit else {
                 note = "取消置顶会导致记录被清理，请先提高上限"
                 return
             }
@@ -149,7 +152,7 @@ struct ResultKey: Equatable {
               let i = history.clips.firstIndex(where: { $0.id == id }) else { return false }
         var item = history.clips[i]
         item.memo = text.isEmpty ? nil : text
-        guard item.size <= history.clips[i].size || history.used - history.clips[i].size + item.size <= history.budget else { return false }
+        guard history.fitsChange(from: history.clips[i], to: item) else { return false }
         let previous = selected?.id
         history.clips[i] = item
         refreshResults(keeping: previous)

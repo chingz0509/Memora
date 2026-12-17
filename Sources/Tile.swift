@@ -90,7 +90,13 @@ private struct LinkPreview: View {
                 RoundedRectangle(cornerRadius: 8)
                     .fill(LinearGradient(colors: [.blue.opacity(0.15), .indigo.opacity(0.06)],
                                          startPoint: .topLeading, endPoint: .bottomTrailing))
-                    .overlay { Image(systemName: "link").font(.system(size: 32)).foregroundStyle(.blue) }
+                    .overlay {
+                        if let data = item.siteIcon, let icon = NSImage(data: data) {
+                            Image(nsImage: icon).resizable().scaledToFit().frame(width: 42, height: 42)
+                        } else {
+                            Image(systemName: "link").font(.system(size: 32)).foregroundStyle(.blue)
+                        }
+                    }
             }
             VStack(alignment: .leading, spacing: 1) {
                 SearchText.label(item.title ?? host, query: query).font(.system(size: 17, weight: .semibold)).lineLimit(1)
@@ -240,6 +246,13 @@ struct Tile: View {
             preview.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .clipShape(RoundedRectangle(cornerRadius: 8))
                 .padding(7)
+                .overlay(alignment: .bottomTrailing) {
+                    if item.companionImage != nil {
+                        Label("图文", systemImage: "photo").font(.caption).padding(5)
+                            .background(.regularMaterial, in: Capsule()).padding(6)
+                    }
+                }
+                .modifier(InternalCardDrag(clip: item, enabled: dragModel != nil))
         }
         .frame(width: 224, height: cardHeight)
         .foregroundStyle(scheme == .dark ? Color(white: 0.96) : Color(red: 0.06, green: 0.07, blue: 0.11))
@@ -249,6 +262,6 @@ struct Tile: View {
         .overlay(shape.strokeBorder(active ? Color.blue : Color.primary.opacity(hovering ? 0.23 : 0.09),
                                     lineWidth: active ? 2.5 : 1))
         .onHover { hovering = $0 }
-        .help("\(item.source) · \(item.kind.rawValue)\(item.work ? " · 工作" : "")\n空格预览，双击使用，右键查看更多操作")
+        .help("\(item.source) · \(item.kind.rawValue)\(item.work ? " · 工作" : "")\n空格预览，双击使用，拖到收藏或分组，右键查看更多操作")
     }
 }

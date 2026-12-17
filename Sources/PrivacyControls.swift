@@ -80,7 +80,7 @@ struct ExpirySheet: View {
 
 @MainActor extension Controller {
     func updateExpiryTimer() {
-        let next = history.clips.compactMap(\.expiresAt).min()
+        let next = [history.clips.compactMap(\.expiresAt).min(), draftContext?.expiry].compactMap { $0 }.min()
         guard next != deadlineTimer?.fireDate else { return }
         deadlineTimer?.invalidate()
         deadlineTimer = nil
@@ -103,6 +103,13 @@ struct ExpirySheet: View {
             return
         }
         history.clips[i].expiresAt = date
+        if let context = draftContext, context.ids.contains(item.id) {
+            let sources = history.clips.filter { context.ids.contains($0.id) }
+            var deadlines = sources.compactMap(\.expiresAt)
+            if sources.count < context.ids.count, let prior = context.expiry { deadlines.append(prior) }
+            draftContext?.expiry = deadlines.min()
+            updateExpiryTimer()
+        }
         persistHistory()
         note = date.map { "到期删除 · " + $0.formatted(date: .abbreviated, time: .shortened) } ?? "已取消到期"
     }

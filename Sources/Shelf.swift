@@ -15,6 +15,7 @@ struct Shelf: View {
         Menu {
             Button(model.captureKeyAvailable ? "区域截图　" + model.prefs.captureKey.0 : "区域截图",
                    action: model.captureRegion).disabled(model.demo)
+            Button("新建文字记录…", action: model.newDraft).keyboardShortcut("n").disabled(model.demo || model.locked)
             Button("软件更新…", action: model.showUpdates)
             Button("设置…", action: model.openSettings).keyboardShortcut(",")
             Button(recordLabel, action: model.record)
@@ -43,7 +44,7 @@ struct Shelf: View {
                 Button("撤销删除 \(undo.clips.count) 条记录  ⌘Z", action: model.undoDeletion)
             }
             Button("清空系统剪贴板…") { clearRequest = model.pasteboard.changeCount }.disabled(model.demo)
-            Button("清空全部记录…") { model.clear = true }.disabled(model.history.clips.isEmpty && model.groups.isEmpty && model.undoBatch == nil)
+            Button("清空全部记录…") { model.prepareClear(); model.clear = true }.disabled(model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil)
             Divider()
             Text(model.retentionHint)
             Text(model.shortcut || model.demo ? model.prefs.hotkey.0 + (model.prefs.paste ? " 唤出　↩ 尝试粘贴" : " 唤出　↩ 复制　⌘V 粘贴") : "快捷键不可用，请点菜单栏图标")
@@ -192,6 +193,7 @@ struct Shelf: View {
             return model.recognizing ? "正在本机识别图片文字，结果会自动更新" : "没有匹配的内容，试试其他关键词"
         }
         switch model.tab {
+        case .pinned: return "右键卡片，选择「置顶」"
         case .favorites: return "按 ⌘D 或点卡片上的星标来收藏"
         case .group: return "右键卡片或多选后，选择「分组」加入这里"
         case .work: return "右键点击卡片，选择「加入工作」"
@@ -242,6 +244,7 @@ struct Shelf: View {
                                     model.click(clip, modifiers: .shift)
                                 })
                                 .contextMenu { ClipMenu(model: model, clip: clip) }
+                                .modifier(CardDrop(model: model, destination: .favoritePosition(clip.id)))
                                 .id(clip.id)
                         }
                     }.padding(.horizontal, 15)
@@ -309,7 +312,22 @@ struct Shelf: View {
                     }
                     Divider().padding(.horizontal, 14).opacity(0.55)
                     warnings
-                    cards.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    HStack(spacing: 0) {
+                        let pins = model.history.clips.filter { $0.pinnedAt != nil }.count
+                        let showing = model.tab == .pinned
+                        if !model.selecting && (showing || (pins > 0 && model.tab == .history)) {
+                            Button { model.tab = showing ? .history : .pinned } label: {
+                                VStack(spacing: 6) {
+                                    Image(systemName: showing ? "chevron.backward" : "pin.fill")
+                                    Text(showing ? "返回" : "置顶")
+                                    Text(String(pins)).monospacedDigit()
+                                }.font(.callout).frame(width: 46).padding(.vertical, 10)
+                                    .background(.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 10))
+                            }.buttonStyle(.plain).padding(.leading, 12)
+                                .help(showing ? "返回全部历史" : "只查看置顶记录")
+                        }
+                        cards.frame(maxWidth: .infinity, maxHeight: .infinity)
+                    }
                 }
             }
         }
@@ -365,6 +383,11 @@ struct Shelf: View {
                          primaryButton: .destructive(Text("删除")) { model.confirmDeletion(request) },
                          secondaryButton: .cancel(Text("取消")))
         }
+        .alert(item: $model.linkRequest) { clip in
+            Alert(title: Text("联网获取网页信息？"),
+                  message: Text("将通过系统访问此完整网址及其资源，包括可能含有私人信息的参数。标题和图标随记录保存。\n" + String(clip.content.prefix(180))),
+                  primaryButton: .default(Text("获取")) { model.fetchLink(clip) }, secondaryButton: .cancel())
+        }
         .alert("部分文件已失效", isPresented: Binding(
             get: { model.partialFiles != nil }, set: { if !$0 { model.partialFiles = nil } }
         ), presenting: model.partialFiles) { request in
@@ -381,6 +404,7 @@ struct Shelf: View {
         } message: { proposal in
             Text("将清理 \(proposal.removals.count) 条普通记录，清理无法撤销。将保留新复制、重新复制和受保护的记录。也可取消并提高历史上限。")
         }
+        .sheet(item: $model.groupDrop) { GroupDropSheet(model: model, clip: $0) }
         .sheet(item: $model.expiryTarget) { ExpirySheet(model: model, clip: $0) }
         .sheet(item: $model.detailTarget) { ClipDetails(model: model, clip: $0) }
         .clipboardConfirmation(model, request: $clearRequest)
@@ -403,9 +427,9 @@ struct Shelf: View {
             Text("请在「隐私与安全性」的屏幕录制权限中允许 Memora，然后重新尝试截图。Memora 仅在你主动框选时截图。")
         }
         .alert("清空所有记录、收藏和自定义分组？", isPresented: $model.clear) {
-            Button("取消", role: .cancel) {}
-            Button("清空", role: .destructive) { model.clearHistory() }
-        } message: { Text("本地存档也将删除。不会清空系统剪贴板。") }
+            Button("取消", role: .cancel) { model.clearReview = nil }
+            Button("清空", role: .destructive) { model.confirmClearHistory() }
+        } message: { Text(model.clearReview?.clearMessage ?? "") }
     }
 }
 

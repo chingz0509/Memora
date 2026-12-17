@@ -58,6 +58,7 @@ struct GroupTabs: View {
         HStack(spacing: 0) {
             Button { model.tab = .history } label: { label("历史", active: model.tab == .history) }
             Button { model.tab = .favorites } label: { label("收藏", active: model.tab == .favorites) }
+                .modifier(CardDrop(model: model, destination: .favorite))
             if model.demo {
                 Button { model.tab = .work } label: { label("工作", active: model.tab == .work) }
             } else {
@@ -80,6 +81,7 @@ struct GroupTabs: View {
                             .shadow(color: .black.opacity(0.14), radius: 2, y: 1)
                     }
                 }
+                .modifier(CardDrop(model: model, destination: .group))
                 .help(model.activeGroup?.name ?? "工作与自定义分组")
             }
         }

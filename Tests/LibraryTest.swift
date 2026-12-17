@@ -164,7 +164,7 @@ import CryptoKit
                                   star: true, recognition: .finished("")))
         }
         model.changeLimits(count: 100, mb: 32, days: 7)
-        precondition(model.history.budget == 64 * 1024 * 1024 && !model.capacityWarning.isEmpty)
+        precondition(model.history.budget == 32 * 1024 * 1024 && model.capacityWarning.isEmpty && model.history.used == 0 && model.history.favoriteBytes >= 36 * 1024 * 1024)
         print("Merge order, separators, no silent omissions, count/byte limits and protected capacity passed")
         try testEverydayActions(model, archive: archive)
     }

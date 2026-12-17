@@ -35,35 +35,6 @@ extension Clip {
         persistHistory()
     }
 
-    func saveDraft() {
-        guard !demo, !locked, let draft else { return }
-        guard !draft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, draft.utf8.count <= 524288 else {
-            note = "请填写内容，最多 512 KiB"
-            return
-        }
-        let item = Clip.plain(draft, from: "Memora")
-        guard !history.clips.contains(where: { $0.identity == item.identity }) else {
-            note = "已有相同内容，未重复保存"
-            return
-        }
-        guard history.clips.count < history.limit, history.used + item.size <= history.budget else {
-            note = "历史已满，请先释放空间或选择复制"
-            return
-        }
-        guard insertClip(item) else { return }
-        self.draft = nil
-        query = ""
-        resetFilters()
-        tab = .history
-        refreshResults(keeping: item.id)
-        switch prefs.storage {
-        case .session: note = "已另存，退出后清空，包括收藏"
-        case .favorites: note = "已另存，加星后才会在退出时保留"
-        case .all: note = "已另存为新记录"
-        }
-        focus += 1
-    }
-
     var allSelectedPinned: Bool {
         !markedIDs.isEmpty && !history.clips.contains { markedIDs.contains($0.id) && $0.pinnedAt == nil }
     }
@@ -76,7 +47,7 @@ extension Clip {
         for i in clips.indices where markedIDs.contains(clips[i].id) {
             if adding && clips[i].pinnedAt != nil { continue }
             clips[i].pinnedAt = adding ? now : nil
-            if !clips[i].protected && (clips.count > history.limit || history.used > history.budget) {
+            if !clips[i].protected && (history.regularCount > history.limit || history.used > history.budget) {
                 note = "取消置顶会导致清理，请提高上限"
                 return
             }
@@ -123,6 +94,8 @@ struct LinkCommands: View {
                     if !model.keepOpen { model.dismiss() }
                 } else { model.note = "无法打开链接" }
             }
+            Button("联网获取标题和网站图标…") { model.linkRequest = clip }
+                .disabled(model.fetchingLinks.contains(clip.id))
             Button("复制网址") { model.choose(clip, copyOnly: true, plainOnly: true) }
             Button("复制域名") { model.choose(.plain(host, from: clip.source), copyOnly: true) }
         }

@@ -1,0 +1,162 @@
+import AppKit
+import CryptoKit
+
+@main struct EverydayTests {
+    @MainActor static func main() throws {
+        _ = NSApplication.shared
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let board = NSPasteboard.withUniqueName()
+        defer { board.releaseGlobally() }
+        let key = SymmetricKey(size: .bits256)
+        let archive = Archive(url: folder.appendingPathComponent("test.enc")) { _ in key }
+        let model = Controller(archive: archive)
+        model.panel = Tray(contentRect: .zero, styleMask: [.nonactivatingPanel,.borderless], backing: .buffered, defer: false)
+        model.pasteboard = board
+        model.restore(Preferences(started: true))
+        let mixed = try formats(board)
+        actions(model, mixed, board)
+        try storage(model, archive)
+        capacity()
+        model.feedback.hideMessage()
+        print("Quick paste, drafting, link metadata, mixed formats, pause, cleanup, drops, storage review and restore totals passed")
+    }
+
+    static func formats(_ board: NSPasteboard) throws -> Clip {
+        let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8,
+            samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
+        rep.bitmapData?.initialize(repeating: 255, count: rep.bytesPerRow * 2)
+        let png = rep.representation(using: .png, properties: [:])!
+        let html = Data("<style>hidden</style><b>A &amp; B</b><br>C".utf8)
+        board.clearContents()
+        board.setData(html, forType: .html)
+        guard var mixed = Clip.read(board, app: "", name: "Test") else { fatalError("HTML-only copy") }
+        precondition(mixed.content == "A & B\nC" && mixed.html == html)
+        let original = mixed
+        mixed.companionImage = png
+        precondition(mixed.identity != original.identity && mixed.size == original.size + png.count)
+        for order: Bool? in [nil, false, true] {
+            mixed.imageFirst = order
+            precondition(mixed.write(board))
+            precondition(board.pasteboardItems?.count == (order == nil ? 1 : 2))
+            let read = Clip.read(board, app: "", name: "Test")
+            precondition(read?.identity == mixed.identity && read?.imageFirst == order)
+        }
+        let backup = try PortableBackup.encode(LibrarySnapshot(clips: [mixed], groups: []), password: "fixture-12345")
+        let decoded = try PortableBackup.decode(backup, password: "fixture-12345")
+        precondition(decoded.clips.first?.identity == mixed.identity)
+        return mixed
+    }
+
+    @MainActor static func actions(_ model: Controller, _ mixed: Clip, _ board: NSPasteboard) {
+        let first = Clip.plain("first", from: "app")
+        model.insertClip(first)
+        model.togglePin(first)
+        model.insertClip(mixed)
+        model.prefs.quickPaste = true
+        let revision = board.changeCount
+        model.performQuickPaste(.plain, revision: revision, target: nil)
+        precondition(board.string(forType: .string) == mixed.content && board.data(forType: .html) == nil && board.data(forType: .png) == nil)
+        let changed = board.changeCount
+        model.performQuickPaste(.previous, revision: revision, target: nil)
+        precondition(board.changeCount == changed)
+        precondition(mixed.write(board))
+        model.performQuickPaste(.previous, revision: board.changeCount, target: nil)
+        precondition(board.string(forType: .string) == first.content)
+        model.newDraft()
+        model.draft = "new card"
+        model.cancelDraft()
+        precondition(model.discardPrompt && model.draft == "new card")
+        model.discardPrompt = false
+        model.commitDraft(copy: true)
+        precondition(model.draft == nil && board.string(forType: .string) == "new card")
+        let new = model.history.clips.first!
+        let recent = model.recentRegular(minutes: 5)
+        precondition(Set(recent.map(\.id)) == [mixed.id, new.id])
+        model.placeCard(mixed.id, at: .favorite)
+        model.cleanConfirmed(Dictionary(uniqueKeysWithValues: recent.map { ($0.id, $0.time) }))
+        precondition(model.history.clips.map(\.id) == [mixed.id, first.id])
+        model.placeCard(mixed.id, at: .group)
+        precondition(model.saveMemo(mixed.id, input: "memo"))
+        let date = Date().addingTimeInterval(5000)
+        model.setExpiry(mixed, date: date)
+        model.startEditing(model.history.clips.first!)
+        model.draft = "in-place"
+        model.commitDraft(replacing: true)
+        let updated = model.history.clips.first!
+        precondition(updated.id == mixed.id && updated.star && updated.work && updated.expiresAt == date)
+        precondition(updated.memo == "memo" && !updated.hasFormatting && updated.content == "in-place")
+        var expired = mixed
+        expired.expiresAt = .distantPast
+        model.beginDraft("merged", sources: [first, expired])
+        model.commitDraft(copy: true)
+        precondition(model.draft == nil && board.string(forType: .string) == "new card")
+        var link = Clip.plain("https://example.org/entry", from: "Browser")
+        link.title = "Browser title"
+        precondition(link.write(board))
+        precondition(Clip.read(board, app: "", name: "")?.title == link.title)
+        model.insertClip(link)
+        model.applyLinkMetadata(link, title: "Test title", icon: mixed.companionImage)
+        precondition(model.history.search("Test title", tab: .history).first?.siteIcon == mixed.companionImage)
+        model.recording = true
+        model.pauseForMinutes(1441)
+        precondition(model.recording)
+        model.pauseForMinutes(17)
+        precondition(!model.recording && abs(model.prefs.pauseUntil!.timeIntervalSinceNow - 1020) < 3)
+        model.cancelResume()
+        model.clearHistory()
+    }
+
+    @MainActor static func storage(_ model: Controller, _ archive: Archive) throws {
+        var old = Clip.plain("old", from: "App")
+        old.time = Date().addingTimeInterval(-100 * 86400)
+        model.insertClip(old)
+        let stale = model.reviewLibrary()
+        model.prepareClear()
+        let b = Clip.plain("new", from: "test")
+        model.insertClip(b)
+        model.confirmClearHistory()
+        model.setStorage(.all, reviewed: stale)
+        precondition(model.history.clips.count == 2 && model.prefs.storage == .session)
+        model.setStorage(.all, reviewed: model.reviewLibrary())
+        let saved = try archive.load()
+        precondition(saved.count == 2 && saved.last?.unprotectedAt != nil && saved.last?.time == old.time)
+        model.setStorage(.session)
+        let c = Clip.plain("third", from: "App")
+        model.insertClip(c)
+        for clip in [old,b,c] { model.placeCard(clip.id, at: .favorite) }
+        model.tab = .favorites
+        model.placeCard(c.id, at: .favoritePosition(old.id))
+        precondition(model.visible.map(\.id) == [b.id,old.id,c.id])
+        let group = model.createGroup("Test group")!
+        model.placeCard(c.id, at: .group)
+        precondition(model.groupDrop?.id == c.id)
+        model.groupDrop = nil
+        var expired = Clip.plain("expired", from: "")
+        expired.expiresAt = .distantPast
+        let extra = Clip.plain("other", from: "app")
+        try model.mergeLibrary(LibrarySnapshot(clips: [extra, expired, c], groups: [group]))
+        precondition(model.recoverySummary.contains("新增 1 条，合并 1 条，跳过已到期 1 条"))
+        precondition(model.recoverySummary.contains("仅本次可用 2 条"))
+        model.prepareClear()
+        model.confirmClearHistory()
+        precondition(model.history.clips.isEmpty && model.groups.isEmpty)
+    }
+
+    static func capacity() {
+        var history = History(limit: 1, budget: 32)
+        let favorite = Clip.plain("saved", from: "test")
+        let regular = Clip.plain("regular", from: "test")
+        history.insert(favorite)
+        precondition(history.toggle(favorite.id))
+        history.insert(regular)
+        precondition(!history.toggle(favorite.id) && history.clips.count == 2)
+        precondition(history.used == regular.size && history.favoriteBytes == favorite.size)
+        var full = (0..<History.favoriteLimit).map { Clip(kind: .text, content: "item\($0)", star: true) }
+        full.append(regular)
+        precondition(history.replaceExactly(full))
+        precondition(!history.toggle(regular.id) && !history.clips.last!.star)
+        precondition(history.insert(.plain("replacement", from: "")) && history.clips.count == History.favoriteLimit + 1)
+    }
+}

@@ -35,6 +35,7 @@ struct Preferences: Codable {
     var appLock: Bool?
     var filterSensitive: Bool?
     var privacyKeys: Bool?
+    var quickPaste: Bool?
     var autoClearSeconds: Int?
     var promoteUsed: Bool?
     var plainByDefault: Bool?
@@ -118,7 +119,10 @@ struct Preferences: Codable {
         do {
             let library = try archive.loadLibrary()
             var restored = prefs.emptyHistory
-            for clip in library.clips.reversed() where prefs.storage == .all || clip.star { restored.insert(clip, promoteUsed: prefs.promoteUsed == true) }
+            for clip in library.clips.reversed() where prefs.storage == .all || clip.star {
+                let inserted = restored.insert(clip, promoteUsed: prefs.promoteUsed == true)
+                if !inserted && clip.star { throw RecoveryError.full }
+            }
             restored.prune(days: prefs.storage == .all ? prefs.days : 0, promoteUsed: prefs.promoteUsed == true)
             groups = library.groups
             history = restored
@@ -145,6 +149,7 @@ struct Preferences: Codable {
     }
     func pruneHistory() {
         guard !demo else { return }
+        validateDraft()
         let count = history.clips.count
         let selection = panel?.isVisible == true ? selected?.id : nil
         if history.limit != prefs.limit || history.budget != prefs.budget { capacityWarning = "" }
@@ -152,6 +157,8 @@ struct Preferences: Codable {
         history.budget = prefs.budget
         history.prune(days: prefs.storage == .all ? prefs.days : 0, promoteUsed: prefs.promoteUsed == true)
         if count != history.clips.count {
+            if groupDrop?.expired == true { groupDrop = nil }
+            if linkRequest?.expired == true { linkRequest = nil }
             if detailTarget?.expired == true { detailTarget = nil }
             if memoTarget?.expired == true { memoTarget = nil }
             if expiryTarget?.expired == true { expiryTarget = nil }
@@ -176,16 +183,27 @@ struct Preferences: Codable {
         case .all: return LibrarySnapshot(clips: history.clips, groups: groups)
         }
     }
-    func setStorage(_ scope: StorageScope) {
-        guard scope != prefs.storage, !locked || scope == .session else { return }
+    func setStorage(_ scope: StorageScope, reviewed: LibraryReview? = nil) {
+        guard !interfaceLocked, scope != prefs.storage, !locked || scope == .session else { return }
+        if let reviewed, !matchesReview(reviewed) { return }
+        var updated = history
+        if scope == .all && !demo {
+            let now = Date()
+            for i in updated.clips.indices where !updated.clips[i].protected && updated.clips[i].expiresAt == nil {
+                updated.clips[i].unprotectedAt = now
+            }
+            updated.prune(days: 0, now: now, promoteUsed: prefs.promoteUsed == true)
+        }
         if !demo {
-            do { try writer.replace(with: snapshot(for: scope)) }
+            let next = scope == .all ? LibrarySnapshot(clips: updated.clips, groups: groups) : snapshot(for: scope)
+            do { try writer.replace(with: next) }
             catch {
                 storageMessage = "未能切换保存范围，仍使用原设置。请检查钥匙串或磁盘后重试。"
                 return
             }
         }
         discardUndo()
+        history = updated
         prefs.storage = scope
         saveFailed = false
         locked = false
@@ -225,6 +243,10 @@ struct Preferences: Codable {
         memoTarget = nil
         expiryTarget = nil
         detailTarget = nil
+        linkRequest = nil
+        groupDrop = nil
+        clearReview = nil
+        recoverySummary = ""
         partialFiles = nil
         resetFilters()
         closePreview()

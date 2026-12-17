@@ -43,6 +43,7 @@ struct ClipDetails: View {
             row("文本统计", "\(clip.content.count) 个字符 · \(lines) 行")
             let formats = ["纯文本", clip.rtf == nil ? nil : "RTF", clip.html == nil ? nil : "HTML"].compactMap { $0 }
             row("可用格式", formats.joined(separator: " · "))
+            if let data = clip.companionImage { row("附带图片", (Self.dimensions(data) ?? "未知") + " · " + Self.bytes(data.count)) }
             if let title = clip.title { row("标题", title) }
             if clip.kind == .link || clip.kind == .color { row("内容", clip.content) }
         case .picture:
