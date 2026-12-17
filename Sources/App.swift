@@ -23,8 +23,12 @@ private let pressed: EventHandlerUPP = { _, event, _ in
 }
 
 @MainActor final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSWindowDelegate {
-    @Published var history = History()
+    var resultCache: (key: ResultKey, items: [Clip])?
+    @Published var history = History() { didSet { resultCache = nil } }
+    @Published var detailTarget: Clip?
+    @Published var sourceFilter: String? { didSet { resetResults() } }
     @Published var undoBatch: UndoBatch?
+    @Published var undoProposal: UndoProposal?
     var undoTimer: Timer?
     @Published var memoTarget: Clip?
     @Published var dateFilter = DayFilter.all { didSet { resetResults() } }
@@ -33,7 +37,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var sequenceTarget: NSRunningApplication?
     var sequenceKey: EventHotKeyRef?
     @Published var sequenceShortcut = false
-    @Published var groups: [ClipGroup] = []
+    @Published var groups: [ClipGroup] = [] { didSet { resultCache = nil } }
     @Published var newGroupPrompt = false
     @Published var groupName = ""
     var pendingGroupMembers: Set<UUID> = []
@@ -252,7 +256,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                     if event.isARepeat { return nil }
                     if self.previewing { self.closePreview() }
                     else if !self.query.isEmpty { self.clearQuery() }
-                    else if self.kind != nil || self.dateFilter != .all { self.kind = nil; self.dateFilter = .all; self.focus += 1 }
+                    else if self.hasFilters { self.resetFilters(); self.focus += 1 }
                     else { self.dismiss() }
                 case UInt16(kVK_Space):
                     guard mods.intersection([.shift,.option,.control]).isEmpty,
@@ -334,7 +338,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             demo = false
             prefs.started = true
             history = prefs.emptyHistory
-            kind = nil
+            resetFilters()
             query = ""
             tab = .history
             installKey()
@@ -461,8 +465,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         panel.setFrame(Self.panelFrame(in: screen.visibleFrame, under: point, prefs: prefs, pointer: pointer), display: true)
         if !panel.isVisible {
             query = ""
-            kind = nil
-            dateFilter = .all
+            resetFilters()
             tab = .history
             navigating = false
             note = ""
@@ -533,6 +536,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         changeProtection(item, work: true)
     }
     func favorite(_ item:Clip) {
+        guard !locked, deletion == nil, !selecting else { return }
+        if !demo, prefs.storage == .favorites, history.clips.contains(where: { $0.id == item.id && $0.star }) {
+            deletion = DeletionRequest(action: .unstarSingle, ids: [item.id], protectedCount: 1)
+            return
+        }
         changeProtection(item, work: false)
     }
     private func changeProtection(_ item: Clip, work: Bool) {
@@ -543,9 +551,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return
         }
         if tab == (work ? .work : .favorites) { closePreview() }
-        if !work && prefs.storage == .favorites && item.star {
-            note = "已取消收藏，此条仅保留到退出"
-        } else if !work && !item.star && prefs.storage == .session && !demo {
+        if !work && !item.star && prefs.storage == .session && !demo {
             note = "已收藏，仅本次有效。可在历史记录设置中单独保存收藏。"
         }
         if let updated = history.clips.first(where: { $0.id == item.id }), !updated.protected {

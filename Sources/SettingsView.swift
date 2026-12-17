@@ -118,6 +118,9 @@ struct SettingsView: View {
             }
         }
     }
+    private typealias BoardChange = State<Int?>
+    @BoardChange private var clearRequest: Int?
+
     private var privacy: some View {
         Group {
             SettingsGroup("暂停与恢复") {
@@ -129,6 +132,11 @@ struct SettingsView: View {
                 }
                 Text("会跳过部分密码管理器与标为保密的内容。复制密码、验证码等信息前，建议先暂停。")
                     .font(.callout).foregroundStyle(.secondary)
+            }
+            SettingsGroup("系统剪贴板") {
+                Button("清空系统剪贴板…", role: .destructive) { clearRequest = model.pasteboard.changeCount }
+                    .disabled(model.demo)
+                Text("仅清空当前可粘贴的内容。已收录的历史和收藏仍会保留。").font(.callout).foregroundStyle(.secondary)
             }
             SettingsGroup("系统截图") {
                 Toggle("自动收录系统截图", isOn: Binding(
@@ -211,6 +219,7 @@ struct SettingsView: View {
         }.frame(width: 620, height: 470).background(Color(nsColor: .windowBackgroundColor))
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+        .clipboardConfirmation(model, request: $clearRequest)
         .alert("清空所有记录、收藏和自定义分组？", isPresented: $confirmClear) {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearHistory() }

@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.1/Memora-0.6.1-Build16-Universal.zip">免费下载 Memora 0.6.1 通用测试版（构建 16）</a></strong> · ZIP · 7.7 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.2/Memora-0.6.2-Build17-Universal.zip">免费下载 Memora 0.6.2 通用测试版（构建 17）</a></strong> · ZIP · 7.9 MB<br>
   macOS 13 及以上 · M 系列与 Intel · 未经 Apple 公证<br>
-  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.1">版本说明与校验值</a>
+  <a href="https://chingz0509.github.io/Memora/">官网与安装说明</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.2">版本说明与校验值</a>
 </p>
 
 <p align="center">
@@ -47,6 +47,15 @@
 2. 按 <kbd>⇧⌘V</kbd>，搜「看展」。选中第一句，按 <kbd>回车</kbd> 复制，再按 <kbd>⌘V</kbd> 粘贴。
 3. 常用内容按 <kbd>⌘D</kbd> 收藏。还可以按来源应用、文件名或内容类型搜索。
 
+## 0.6.2 构建 17 · 查找与清理
+
+- 搜索可高亮多个关键词，长文本卡片直接显示命中片段。来源应用可以和日期、类型、分组叠加筛选。
+- 右键卡片或点击预览中的信息按钮查看内容详情，包括复制时间、格式、字数、图片尺寸或文件路径。
+- 面板「…」或「设置 → 隐私」可以单独清空系统剪贴板，保留历史和收藏。
+- 修复重新定位文件后恢复备份失败、撤销影响顺序与保留期的问题。满容量撤销需要清理旧记录时会先确认。仅保存收藏时，单条取消收藏也会确认。
+
+[查看 0.6.2 操作说明](docs/guide.md)
+
 ## 0.6.1 构建 16 · 整理与恢复
 
 - 单删或批量删除后 30 秒内可按 ⌘Z 撤销最近一次删除。在「设置 → 历史记录」导出密码加密备份，恢复时按内容合并。
@@ -55,8 +64,6 @@
 - 可搜分组名、完整文件路径或「富文本」。编辑搜索词时，⌘⌫ 清空搜索，Esc 逐步退出。
 - 选中卡片后按 ⌘C 只复制，多选时可合并复制或按 ⌘D 批量收藏。再次复制相同内容会保留勾选和点选顺序。
 - 单独删除收藏、置顶和分组记录前会请求确认。重启后保留合并顺序和分隔符偏好。
-
-[查看 0.6.1 操作说明](docs/guide.md)
 
 ## 0.6.0 构建 14 · 整理与复用
 

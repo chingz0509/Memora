@@ -265,11 +265,19 @@ import CryptoKit
                 await settle()
                 precondition(model.query.isEmpty && search.string.isEmpty && model.history.clips.count == 2 && model.deletion == nil)
                 model.kind = .text
+                model.sourceFilter = "test"
                 model.query = "second"
                 key(53, "\u{1b}")
                 precondition(model.query.isEmpty && model.kind == .text && panel.isVisible)
                 key(53, "\u{1b}")
-                precondition(model.kind == nil && panel.isVisible)
+                precondition(!model.hasFilters && panel.isVisible)
+                model.detailTarget = rich
+                await settle()
+                precondition(panel.attachedSheet != nil && model.detailTarget?.id == rich.id)
+                model.detailTarget = nil
+                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                precondition(panel.attachedSheet == nil)
+                print("App filter reset and content details sheet passed")
                 model.beginSelection()
                 model.markAll()
                 key(2, "d", .command)

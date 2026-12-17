@@ -3,6 +3,8 @@ import SwiftUI
 struct Shelf: View {
     @ObservedObject var model: Controller
     @FocusState private var focused: Bool
+    private typealias BoardChange = State<Int?>
+    @BoardChange private var clearRequest: Int?
     @Environment(\.colorScheme) private var scheme
 
     private var recordLabel: String {
@@ -23,6 +25,7 @@ struct Shelf: View {
             Divider()
             if let clip = model.selected {
                 Button("多选…", action: model.beginSelection)
+                Button("内容详情…") { model.detailTarget = clip }
                 Button("预览") { model.togglePreview() }.keyboardShortcut("y")
                 if !model.demo && clip.editableText != nil {
                     Button("编辑后复制…") { model.startEditing(clip) }.keyboardShortcut("e")
@@ -34,6 +37,7 @@ struct Shelf: View {
             if let undo = model.undoBatch, undo.deadline > Date() {
                 Button("撤销删除 \(undo.clips.count) 条记录  ⌘Z", action: model.undoDeletion)
             }
+            Button("清空系统剪贴板…") { clearRequest = model.pasteboard.changeCount }.disabled(model.demo)
             Button("清空全部记录…") { model.clear = true }.disabled(model.history.clips.isEmpty && model.groups.isEmpty && model.undoBatch == nil)
             Divider()
             Text(model.retentionHint)
@@ -53,6 +57,12 @@ struct Shelf: View {
                 }
             }.pickerStyle(.inline)
             Divider()
+            Picker("来源应用", selection: $model.sourceFilter) {
+                Text("全部应用").tag(String?.none)
+                ForEach(model.sources, id: \.self) { source in
+                    Text(verbatim: source.isEmpty ? "未知来源" : source).tag(Optional(source))
+                }
+            }.pickerStyle(.menu)
             Menu("复制日期 · " + model.dateFilter.title) {
                 ForEach([DayFilter.all, .today, .yesterday, .week, .month], id: \.title) { option in
                     Button((option == model.dateFilter ? "✓ " : "") + option.title) { model.dateFilter = option }
@@ -64,19 +74,21 @@ struct Shelf: View {
                     ForEach(FavoriteSort.allCases, id: \.self) { Text($0.rawValue).tag($0) }
                 }
             }
-            if model.kind != nil || model.dateFilter != .all {
-                Button("清除筛选") { model.kind = nil; model.dateFilter = .all }
+            if model.hasFilters {
+                Button("清除筛选", action: model.resetFilters)
             }
         } label: {
             HStack(spacing: 4) {
-                Image(systemName: model.kind == nil && model.dateFilter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                if model.dateFilter != .all { Text(model.dateFilter.title).font(.callout) }
+                Image(systemName: !model.hasFilters ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                if let source = model.sourceFilter {
+                    Text(verbatim: source.isEmpty ? "未知来源" : source).font(.callout).lineLimit(1).frame(maxWidth: 65)
+                } else if model.dateFilter != .all { Text(model.dateFilter.title).font(.callout) }
                 else if let kind = model.kind { Text(kind.rawValue).font(.callout) }
             }
-            .foregroundStyle(model.kind == nil && model.dateFilter == .all ? Color.secondary : Color.accentColor)
+            .foregroundStyle(!model.hasFilters ? Color.secondary : Color.accentColor)
         }
         .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
-        .accessibilityLabel("筛选类型、日期和收藏排序").help((model.kind?.rawValue ?? "全部类型") + " · " + model.dateFilter.title + " · 收藏排序")
+        .accessibilityLabel("筛选类型、来源应用、日期和收藏排序").help((model.kind?.rawValue ?? "全部类型") + " · " + model.dateFilter.title + " · " + (model.sourceFilter ?? "全部应用"))
     }
 
     private func toolbar(width: CGFloat) -> some View {
@@ -153,6 +165,7 @@ struct Shelf: View {
     }
 
     private var emptyHint: String {
+        if let source = model.sourceFilter { return "当前条件下没有来自「" + (source.isEmpty ? "未知来源" : source) + "」的记录" }
         if model.dateFilter != .all { return "所选日期内没有匹配的记录" }
         if let kind = model.kind { return "当前条件下没有匹配的" + kind.rawValue }
         if !model.query.isEmpty {
@@ -178,8 +191,8 @@ struct Shelf: View {
                 Image(systemName: model.query.isEmpty ? "square.on.square.dashed" : "magnifyingglass")
                     .font(.system(size: 30)).foregroundStyle(.secondary)
                 Text(emptyHint).font(.headline)
-                if model.kind != nil || model.dateFilter != .all {
-                    Button("清除筛选") { model.kind = nil; model.dateFilter = .all }.buttonStyle(.link)
+                if model.hasFilters {
+                    Button("清除筛选", action: model.resetFilters).buttonStyle(.link)
                 } else if model.query.isEmpty {
                     Button(model.retentionHint + " · 设置…", action: model.showHistorySettings).buttonStyle(.link)
                 }
@@ -191,7 +204,8 @@ struct Shelf: View {
                         ForEach(Array(items.enumerated()), id: \.element.id) { i, clip in
                             Tile(item: clip, active: model.selecting ? model.markedIDs.contains(clip.id) : model.index == i,
                                  pin: { model.favorite(clip) }, shortcut: !model.selecting && i < 9 ? i + 1 : nil,
-                                 selecting: model.selecting, mergeNumber: numbers[clip.id], cardHeight: model.prefs.height - 88)
+                                 selecting: model.selecting, mergeNumber: numbers[clip.id], cardHeight: model.prefs.height - 88,
+                                 query: model.query, groupNames: model.groups.filter { clip.groupIDs?.contains($0.id) == true }.map(\.name))
                                 .overlay {
                                     if model.selecting && model.index == i {
                                         RoundedRectangle(cornerRadius: 14).strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [4]))
@@ -274,7 +288,7 @@ struct Shelf: View {
         }
         .onChange(of: model.previewing) { if $0 { focused = false } }
         .alert(item: $model.deletion) { request in
-            if request.action == .unstar {
+            if request.action == .unstar || request.action == .unstarSingle {
                 return Alert(title: Text("取消 \(request.ids.count) 条收藏？"),
                              message: Text("仅保存收藏时，这些记录会从加密存档移除。当前面板仍可使用到退出。"),
                              primaryButton: .destructive(Text("取消收藏")) { model.confirmDeletion(request) },
@@ -286,6 +300,16 @@ struct Shelf: View {
                          primaryButton: .destructive(Text("删除")) { model.confirmDeletion(request) },
                          secondaryButton: .cancel(Text("取消")))
         }
+        .alert("撤销需要腾出空间", isPresented: Binding(
+            get: { model.undoProposal != nil }, set: { if !$0 { model.undoProposal = nil } }
+        ), presenting: model.undoProposal) { proposal in
+            Button("取消", role: .cancel) {}
+            Button("清理并撤销", role: .destructive) { model.confirmUndo(proposal) }
+        } message: { proposal in
+            Text("将清理最早的 \(proposal.removals.count) 条旧普通记录，清理无法撤销。将保留新复制、重新复制和受保护的记录。也可取消并提高历史上限。")
+        }
+        .sheet(item: $model.detailTarget) { ClipDetails(model: model, clip: $0) }
+        .clipboardConfirmation(model, request: $clearRequest)
         .sheet(item: $model.memoTarget) { MemoSheet(model: model, clip: $0) }
         .sheet(isPresented: $model.datePickerOpen) { DayRangeSheet(model: model) }
         .sheet(isPresented: $model.newGroupPrompt, onDismiss: {
@@ -307,7 +331,7 @@ struct Shelf: View {
         .alert("清空所有记录、收藏和自定义分组？", isPresented: $model.clear) {
             Button("取消", role: .cancel) {}
             Button("清空", role: .destructive) { model.clearHistory() }
-        }
+        } message: { Text("本地存档也将删除。不会清空系统剪贴板。") }
     }
 }
 

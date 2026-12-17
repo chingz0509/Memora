@@ -82,6 +82,12 @@ struct Clip: Identifiable, Codable {
         }
         return Data(hash.finalize())
     }
+    func withFreshID() -> Clip {
+        var copy = self
+        copy.id = UUID()
+        return copy
+    }
+
     static func plain(_ s: String, from source: String) -> Clip {
         let trimmed = s.trimmingCharacters(in: .whitespacesAndNewlines)
         let kind: Kind
@@ -150,8 +156,26 @@ struct Clip: Identifiable, Codable {
     }
 }
 
+// Keep the searchable representation in memory only. Share original storage when unchanged.
+enum SearchIndex {
+    static func fold(_ text: String) -> String {
+        let folded = text.folding(options: .caseInsensitive, locale: nil).precomposedStringWithCanonicalMapping
+        return text.utf8.elementsEqual(folded.utf8) ? text : folded
+    }
+
+    static func contains(_ text: String, term: String) -> Bool {
+        guard !term.isEmpty, text.utf8.count >= term.utf8.count else { return false }
+        return text.utf8.withContiguousStorageIfAvailable { bytes in
+            term.utf8.withContiguousStorageIfAvailable { needle in
+                memmem(bytes.baseAddress!, bytes.count, needle.baseAddress!, needle.count) != nil
+            } ?? text.contains(term)
+        } ?? text.contains(term)
+    }
+}
+
 struct History {
     var clips: [Clip] = []
+    private var index: [UUID: String] = [:]
     private var keys: [UUID:Data] = [:]
     var limit = 100
     var budget: Int
@@ -204,6 +228,7 @@ struct History {
         if let old { remove(old.id) }
         clips.insert(fresh, at: 0)
         keys[fresh.id] = key
+        index[fresh.id] = SearchIndex.fold(fresh.content)
         trim()
         return true
     }
@@ -212,13 +237,20 @@ struct History {
         guard items.count <= limit, items.reduce(0, { $0 + $1.size }) <= budget else { return false }
         var nextKeys: [UUID:Data] = [:]
         var identities = Set<Data>()
+        var nextIndex: [UUID:String] = [:]
         for item in items {
             let key = item.identity
             guard nextKeys[item.id] == nil, identities.insert(key).inserted else { return false }
             nextKeys[item.id] = key
+            if keys[item.id] == key, let cached = index[item.id] {
+                nextIndex[item.id] = cached
+            } else {
+                nextIndex[item.id] = SearchIndex.fold(item.content)
+            }
         }
         clips = items
         keys = nextKeys
+        index = nextIndex
         return true
     }
 
@@ -235,16 +267,21 @@ struct History {
         guard !keys.values.contains(key), used - clips[i].size + item.size <= budget else { return false }
         clips[i] = item
         keys[id] = key
+        self.index[id] = SearchIndex.fold(item.content)
         return true
     }
 
     mutating func remove(_ id: UUID) {
         clips.removeAll { $0.id == id }
         keys.removeValue(forKey: id)
+        index.removeValue(forKey: id)
     }
     mutating func removeAll(in ids: Set<UUID>) {
         clips.removeAll { ids.contains($0.id) }
-        for id in ids { keys.removeValue(forKey: id) }
+        for id in ids {
+            keys.removeValue(forKey: id)
+            index.removeValue(forKey: id)
+        }
     }
     @discardableResult
     mutating func toggle(_ id: UUID, now: Date = Date()) -> Bool {
@@ -269,13 +306,16 @@ struct History {
         clips[i] = item
         return true
     }
-    func search(_ q: String, tab: ShelfTab, kind: Kind? = nil, groups: [ClipGroup] = []) -> [Clip] {
+    func search(_ q: String, tab: ShelfTab, kind: Kind? = nil, groups: [ClipGroup] = [], source: String? = nil, interval: Range<Date>? = nil) -> [Clip] {
         let terms = q.split(whereSeparator: \.isWhitespace).map(String.init)
-        if terms.isEmpty && tab == .history && kind == nil { return clips }
+        if terms.isEmpty && tab == .history && kind == nil && source == nil && interval == nil { return clips }
+        let folded = terms.map(SearchIndex.fold)
         let groupMatches = terms.map { term in
             Set(groups.lazy.filter { $0.name.localizedCaseInsensitiveContains(term) }.map(\.id))
         }
         return clips.filter { item in
+            if let source, item.source != source { return false }
+            if let interval, !interval.contains(item.time) { return false }
             if let kind, item.kind != kind { return false }
             if tab == .favorites && !item.star { return false }
             if tab == .work && !item.work { return false }
@@ -285,8 +325,13 @@ struct History {
                 if let ids = item.groupIDs, !ids.isDisjoint(with: groupMatches[i]) { return true }
                 if item.pinnedAt != nil && "置顶".contains(term) || item.star && "收藏".contains(term) || item.work && "工作".contains(term) ||
                     item.hasFormatting && "富文本".contains(term) { return true }
-                if [item.memo ?? "", item.source, item.kind.rawValue, item.title ?? "", item.content, item.recognizedText ?? ""]
-                    .contains(where: { $0.localizedCaseInsensitiveContains(term) }) { return true }
+                if let indexed = index[item.id] {
+                    if SearchIndex.contains(indexed, term: folded[i]) { return true }
+                } else if item.content.localizedCaseInsensitiveContains(term) { return true }
+                if item.memo?.localizedCaseInsensitiveContains(term) == true ||
+                    item.source.localizedCaseInsensitiveContains(term) || item.kind.rawValue.localizedCaseInsensitiveContains(term) ||
+                    item.title?.localizedCaseInsensitiveContains(term) == true ||
+                    item.recognizedText?.localizedCaseInsensitiveContains(term) == true { return true }
                 return item.files.contains { $0.path.localizedCaseInsensitiveContains(term) }
             }
         }

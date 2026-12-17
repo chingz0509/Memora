@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import CryptoKit
 
 @main struct RecoveryTests {
@@ -125,10 +126,19 @@ import CryptoKit
         print("Single and batch undo, duplicate recapture, expiry, clear and favorites-only archive passed")
 
         let missing = folder.appendingPathComponent("absent")
+        precondition(ClipDetails.fileInfo(missing) == "文件不存在或无法访问")
+        precondition(ClipDetails.fileInfo(folder) == "文件夹")
+        precondition(ClipDetails.fileInfo(file) == ClipDetails.bytes(data.count))
+        let sample = try Data(contentsOf: URL(fileURLWithPath: "Resources/Fuji.png"))
+        precondition(ClipDetails.dimensions(sample)?.contains("像素") == true)
         let link = Clip(kind: .files, content: "absent", files: [missing], star: true)
         model.insertClip(link)
         precondition(model.history.relocate(link.id, index: 0, old: missing, new: file))
         precondition(model.selected?.id == link.id && model.selected?.content == file.lastPathComponent)
+        try model.mergeLibrary(LibrarySnapshot(clips: [link, third], groups: []))
+        try model.mergeLibrary(LibrarySnapshot(clips: [link, third], groups: []))
+        precondition(model.history.clips.count == 2 && model.history.clips.first { $0.id == link.id }?.files == [file])
+        model.delete(third)
         model.insertClip(Clip(kind: .files, content: "test.memora", files: [file]))
         precondition(model.history.clips.count == 1 && model.selected?.star == true)
         model.insertClip(a)
@@ -152,6 +162,94 @@ import CryptoKit
         precondition(model.sequenceIDs.isEmpty)
         model.feedback.hideMessage()
         print("File relocation, identity refresh, sequence order, missing file, skip and stop passed")
+
+        model.prefs.limit = 50
+        model.history = model.prefs.emptyHistory
+        let rows = (0..<50).map { Clip.plain("Row \($0)", from: "Editor") }
+        for row in rows { model.insertClip(row) }
+        model.togglePin(rows[1])
+        model.delete(rows[0])
+        model.insertClip(.plain("Row 2", from: "Fresh"))
+        let newest = Clip.plain("New copy", from: "Fresh")
+        model.insertClip(newest)
+        model.undoDeletion()
+        let proposal = model.undoProposal!
+        precondition(proposal.removals == [rows[3].id] && model.history.clips.count == 50)
+        model.togglePin(rows[3])
+        model.confirmUndo(proposal)
+        precondition(model.undoProposal?.removals == [rows[4].id])
+        model.confirmUndo(model.undoProposal!)
+        precondition(model.history.clips.count == 50 && model.undoBatch == nil)
+        precondition(model.history.clips.prefix(2).map(\.id) == [newest.id, rows[2].id])
+        precondition(model.history.clips.last?.id == rows[0].id && model.history.clips.last?.unprotectedAt == nil)
+        model.clearHistory()
+        model.prefs.capacityMiB = 32
+        model.history = model.prefs.emptyHistory
+        let payload = Data(repeating: 65, count: 2 * 1_048_576 - 100)
+        let bulky = (0...16).map { Clip(kind: .text, content: "large \($0)", html: payload) }
+        for row in bulky.prefix(16) { model.insertClip(row) }
+        model.delete(bulky[0])
+        model.insertClip(bulky[16])
+        model.undoDeletion()
+        precondition(model.undoProposal?.removals == [bulky[1].id])
+        let pending = model.undoProposal!
+        model.clearHistory()
+        model.confirmUndo(pending)
+        precondition(model.history.clips.isEmpty && model.undoProposal == nil)
+        print("Byte budget and cancellation of a stale undo prompt passed")
+
+        var oldest = a
+        oldest.unprotectedAt = a.time
+        model.insertClip(oldest)
+        model.insertClip(b)
+        model.insertClip(third)
+        model.delete(oldest)
+        model.insertClip(.plain(b.content, from: "Fresh"))
+        model.undoDeletion()
+        precondition(model.history.clips.map(\.id) == [b.id, third.id, oldest.id])
+        precondition(model.history.clips.last?.unprotectedAt == a.time)
+        print("Relocated backup, confirmed capacity recovery, recopy order and retention passed")
+
+        model.sourceFilter = "Fresh"
+        model.kind = .text
+        model.dateFilter = .today
+        model.query = "PRIVATE"
+        precondition(model.visible.map(\.id) == [b.id])
+        model.beginSelection()
+        model.markAll()
+        model.sourceFilter = "Example"
+        precondition(!model.selecting && model.visible.isEmpty)
+        model.resetFilters()
+        precondition(model.visible.count == 2)
+        model.query = ""
+        let long = String(repeating: "中文🙂", count: 800) + "Café 目标"
+        model.insertClip(Clip(kind: .text, content: long, source: "Fresh"))
+        model.query = "CAFÉ 目标"
+        precondition(model.visible.count == 1 && model.selected?.content == long)
+        let snippet = SearchText.snippet(long, query: model.query)
+        precondition(snippet.contains("Café 目标") && snippet.count < 410)
+        let highlighted = SearchText.highlight(snippet, query: model.query)
+        precondition(String(highlighted.characters) == snippet && highlighted.runs.filter { $0.backgroundColor != nil }.count == 2)
+        model.query = ""
+        let prior = model.history.clips.map(\.id)
+        _ = a.write(board)
+        let stale = board.changeCount
+        _ = b.write(board)
+        model.clearClipboard(ifUnchanged: stale)
+        precondition(board.string(forType: .string) == b.content)
+        model.sequenceIDs = [a.id]
+        model.pendingPaste = board.changeCount
+        model.clearClipboard(ifUnchanged: board.changeCount)
+        precondition(board.string(forType: .string) == nil && model.lastChange == board.changeCount)
+        precondition(model.sequenceIDs.isEmpty && model.pendingPaste == nil && model.history.clips.map(\.id) == prior)
+        _ = a.write(board)
+        model.clearHistory()
+        precondition(board.string(forType: .string) == a.content)
+        model.demo = true
+        model.clearClipboard(ifUnchanged: board.changeCount)
+        precondition(board.string(forType: .string) == a.content)
+        model.demo = false
+        print("Source filters, snippet highlights, changed clipboard, independent clearing and demo protection passed")
 
         let combo = RecordedKey.make(code: 0, flags: [.command,.control])!
         precondition(RecordedKey.make(code: 0, flags: [.shift]) == nil)

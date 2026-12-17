@@ -4,12 +4,24 @@
 
 ## First launch
 
-Memora 0.6.1 (build 16) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
+Memora 0.6.2 (build 17) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Click the M in the menu bar to bring the panel back.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+
+## Search and cleanup (0.6.2 build 17 and later)
+
+**Filter by app.** Choose 来源应用 in the filter menu. Combine it with a date range, type, group or query. Sources use the saved display name and reflect the most recent copy. 清除筛选 clears the filters while keeping the query.
+
+**Highlights and details.** Separate terms with spaces. Cards show matching passages and preview highlights matches without changing the copied content. Right-click a card and choose 内容详情 or use ⓘ in preview to see source, time, estimated history usage and type-specific details. File sizes are read on demand. Folders are never scanned recursively.
+
+**Clear the system clipboard.** In the panel menu or Settings → Privacy, choose 清空系统剪贴板 and confirm. This ends sequential paste and keeps history, favorites and backups. A newer copy during confirmation cancels the action. Delete recorded clips separately.
+
+**Undo at capacity.** Undo preserves the order of recent copies and the original retention period. If space runs out, Memora asks before removing a specified number of the oldest eligible regular clips. That cleanup is irreversible. To keep those clips, or if none qualify, raise the limit and retry within the 30-second window.
+
+**Favorites and restore.** Favorites-only storage asks before removing even a single star. Restoring a backup keeps the local path for a relocated file card. If the merge would exceed capacity, restore stops without removing existing cards.
 
 ## Organization and recovery (0.6.1 build 16 and later)
 
@@ -33,7 +45,7 @@ Memora 0.6.1 (build 16) is a universal beta targeting Apple silicon and Intel Ma
 
 **Search.** Press ⌘F. Combine custom group names, file paths, source apps, recognized text and content. Try 富文本 (rich text), 收藏 (favorites) or 工作 (Work). Searching for “Reports Budget 文件” can find file clips in a Reports group with Budget in their paths. Search uses recorded information without scanning the disk.
 
-**Keyboard.** While editing a query, use ⌘A to select the text and ⌘Delete to clear it. Press ↑ or ↓ to navigate cards, then ⌘C to copy only or Return for the default action. Esc exits the current action, clears the query, resets the type filter and hides the panel in separate steps. ⌘W hides the panel immediately.
+**Keyboard.** While editing a query, use ⌘A to select the text and ⌘Delete to clear it. Press ↑ or ↓ to navigate cards, then ⌘C to copy only or Return for the default action. Esc exits the current action, clears the query, resets type, date and source filters and hides the panel in separate steps. ⌘W hides the panel immediately.
 
 **Batch favorites.** Select multiple cards and press ⌘D or click 收藏. Existing stars stay in place. If all are starred, ⌘D removes their stars. In favorites-only mode, review the confirmation before removing stars in bulk. On narrow panels, open 操作. Deleting a single favorite or grouped clip requires confirmation. Deleting a single regular clip takes effect immediately.
 
@@ -120,7 +132,7 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 | ⌘A | Select all results in selection mode |
 | ⌘⌫ | Clear a query while typing. On cards, delete with confirmation for favorites, grouped clips or multiple clips |
 | ⌘, | Open settings |
-| Esc / ⌘W | Esc steps out of preview, clears search, resets the type filter and hides the panel. ⌘W hides the panel immediately |
+| Esc / ⌘W | Esc steps out of preview, clears search, resets filters and hides the panel. ⌘W hides the panel immediately |
 
 ## Recording and startup
 

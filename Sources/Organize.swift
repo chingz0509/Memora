@@ -35,7 +35,30 @@ enum FavoriteSort: String, CaseIterable {
     case recent = "最近复制", added = "最近收藏", oldest = "最早复制", manual = "手动排序"
 }
 
+struct ResultKey: Equatable {
+    let query: String
+    let tab: ShelfTab
+    let kind: Kind?
+    let source: String?
+    let interval: Range<Date>?
+    let sort: FavoriteSort
+}
+
 @MainActor extension Controller {
+    var hasFilters: Bool { kind != nil || sourceFilter != nil || dateFilter != .all }
+
+    func resetFilters() {
+        sourceFilter = nil
+        dateFilter = .all
+        kind = nil
+    }
+
+    var sources: [String] {
+        var names = Set(history.clips.map(\.source))
+        if let sourceFilter { names.insert(sourceFilter) }
+        return names.sorted { $0.localizedStandardCompare($1) == .orderedAscending }
+    }
+
     var favoriteSort: FavoriteSort {
         get { prefs.favoriteSort.flatMap(FavoriteSort.init(rawValue:)) ?? .recent }
         set {
@@ -46,9 +69,16 @@ enum FavoriteSort: String, CaseIterable {
     }
 
     func filteredCards() -> [Clip] {
-        var items = history.search(query, tab: tab, kind: kind, groups: groups)
-        if let interval = dateFilter.interval() { items.removeAll { !interval.contains($0.time) } }
         let sort = tab == .favorites ? favoriteSort : .recent
+        let key = ResultKey(query: query, tab: tab, kind: kind, source: sourceFilter, interval: dateFilter.interval(), sort: sort)
+        if let cached = resultCache, cached.key == key { return cached.items }
+        let matches = history.search(query, tab: tab, kind: kind, groups: groups, source: sourceFilter, interval: key.interval)
+        let results = sortedCards(matches, sort: sort)
+        resultCache = (key, results)
+        return results
+    }
+
+    private func sortedCards(_ items: [Clip], sort: FavoriteSort) -> [Clip] {
         if sort == .recent && !items.contains(where: { $0.pinnedAt != nil }) { return items }
         return items.sorted { a,b in
             if (a.pinnedAt != nil) != (b.pinnedAt != nil) { return a.pinnedAt != nil }

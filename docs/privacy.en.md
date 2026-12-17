@@ -52,6 +52,12 @@ The default limits are 100 clips and 64 MiB. Choose 50, 100, 200 or 500 clips an
 
 Starting in 0.6.0, text clips can include RTF or HTML. Formatting may include links and information hidden in the preview. Memora does not render HTML. Choosing plain text affects output only. The original clip retains available formats. Edited and combined results go to the system clipboard as plain text. Use **合并后编辑** to review full paths and recognized image text before sharing.
 
+## Search and clipboard (0.6.2 build 17 and later)
+
+Search indexes and highlights stay in memory. App filtering uses the saved source name. Opening file details checks availability and size at the recorded paths. Favorites-only storage asks before removing even a single star.
+
+Clearing the system clipboard stops sequential paste and keeps history, favorites, exported files and copies saved by other apps. A newer copy detected during confirmation is preserved. Undo at capacity asks before permanently removing older regular clips.
+
 ## Undo and backups (0.6.1 build 16 and later)
 
 Single and batch deletions update the archive. The last manually deleted batch stays in memory for up to 30 seconds for undo. Another deletion, clearing all, changing storage scope successfully, restoring a backup or quitting ends the undo window. Expiration and storage cleanup cannot be undone.

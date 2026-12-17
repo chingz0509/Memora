@@ -66,7 +66,13 @@ import CryptoKit
         for (width, dark, suffix) in [(1190.0, false, ""), (1190, true, "-dark"), (640, false, "-compact"),
                                       (420, false, "-mini"), (1190, false, "-offline"), (960, false, "-multi"),
                                       (420, false, "-multimini"), (420, false, "-filter"), (640, true, "-editor"),
-                                      (960, false, "-groups"), (960, false, "-organized")] {
+                                      (960, false, "-groups"), (960, false, "-organized"), (640, true, "-search")] {
+            if suffix == "-search" {
+                model.tab = .history
+                model.sourceFilter = "示例"
+                model.kind = .text
+                model.query = "普通 预览"
+            }
             if suffix == "-offline" {
                 model.demo = false
                 model.recording = true

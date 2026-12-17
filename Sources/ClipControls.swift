@@ -8,6 +8,19 @@ private struct SelectionFavoriteButton: View {
     }
 }
 
+extension View {
+    @MainActor func clipboardConfirmation(_ model: Controller, request: Binding<Int?>) -> some View {
+        alert("清空系统剪贴板？", isPresented: Binding(
+            get: { request.wrappedValue != nil }, set: { if !$0 { request.wrappedValue = nil } }
+        ), presenting: request.wrappedValue) { change in
+            Button("取消", role: .cancel) {}
+            Button("清空剪贴板", role: .destructive) { model.clearClipboard(ifUnchanged: change) }
+        } message: { _ in
+            Text("当前可粘贴的内容将被清空，顺序粘贴将结束。此操作无法撤销，Memora 历史和收藏不受影响。")
+        }
+    }
+}
+
 struct ClipMenu: View {
     @ObservedObject var model: Controller
     let clip: Clip
@@ -29,6 +42,7 @@ struct ClipMenu: View {
                     model.togglePreview()
                 }
             }
+            Button("内容详情…") { model.detailTarget = clip }
             Button("复制到剪贴板") { model.choose(clip, copyOnly: true) }.disabled(model.demo)
             if !model.demo {
                 Button(clip.pinnedAt == nil ? "置顶  ⌘P" : "取消置顶  ⌘P") { model.togglePin(clip) }

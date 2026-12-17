@@ -32,12 +32,14 @@ struct ClipPreview: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     Label(clip.kind.rawValue, systemImage: clip.kind.icon).font(.headline)
-                    Text(clip.source).foregroundStyle(.secondary)
+                    SearchText.label(clip.source, query: model.query).foregroundStyle(.secondary)
                 }.fixedSize()
                 Text(clip.kind.rawValue).font(.headline).fixedSize()
                 EmptyView()
             }
             Spacer(minLength: 0)
+            Button { model.detailTarget = clip } label: { Image(systemName: "info.circle") }
+                .help("内容详情").accessibilityLabel("内容详情")
             if clip.hasFormatting {
                 Menu("格式") {
                     Button("原格式  ⌥↩") { model.choose(clip, plainOnly: false) }
@@ -65,7 +67,7 @@ struct ClipPreview: View {
 
     private func textContent(_ text: String) -> some View {
         ScrollView {
-            Text(verbatim: text).font(.system(size: 16)).lineSpacing(5)
+            SearchText.label(text, query: model.query).font(.system(size: 16)).lineSpacing(5)
                 .frame(maxWidth: .infinity, alignment: .leading)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(20)
@@ -151,7 +153,7 @@ struct ClipPreview: View {
                     Text("找不到原文件，可能已被移动或删除。")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                Text(url.path).lineLimit(2).truncationMode(.middle).foregroundStyle(.secondary)
+                SearchText.label(url.path, query: model.query).lineLimit(2).truncationMode(.middle).foregroundStyle(.secondary)
             }
         } else {
             Label(clip.content, systemImage: "doc").font(.title2)
@@ -162,7 +164,7 @@ struct ClipPreview: View {
         switch clip.kind {
         case .picture: picture
         case .files: files
-        case .color: Swatch(hex: clip.content.trimmingCharacters(in: .whitespacesAndNewlines))
+        case .color: Swatch(hex: clip.content.trimmingCharacters(in: .whitespacesAndNewlines), query: model.query)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
         case .text, .link:
             if model.demo { textContent(clip.content) }
@@ -175,6 +177,11 @@ struct ClipPreview: View {
             header
             Divider()
             content.frame(maxWidth: .infinity, maxHeight: .infinity).padding(20)
+        }.onAppear {
+            if clip.kind == .files, !model.query.isEmpty,
+               let hit = clip.files.firstIndex(where: { SearchText.matches($0.path, query: model.query) }) {
+                fileIndex = hit
+            }
         }
     }
 }

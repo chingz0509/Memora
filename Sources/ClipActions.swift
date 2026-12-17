@@ -3,7 +3,7 @@ import Carbon.HIToolbox
 import UniformTypeIdentifiers
 
 struct DeletionRequest: Identifiable {
-    enum Action { case single, selection, unstar }
+    enum Action { case single, selection, unstar, unstarSingle }
     let id = UUID()
     let action: Action
     let ids: Set<UUID>
@@ -151,12 +151,12 @@ extension Clip {
     }
 
     func confirmDeletion(_ request: DeletionRequest) {
-        guard !locked, selecting == (request.action != .single) else { return }
+        guard !locked, selecting == (request.action == .selection || request.action == .unstar) else { return }
         deletion = nil
         var ids = request.ids.intersection(visible.map(\.id))
         if selecting { ids.formIntersection(markedIDs) }
         guard !ids.isEmpty else { return }
-        if request.action == .unstar {
+        if request.action == .unstar || request.action == .unstarSingle {
             setFavorites(ids, starred: false)
             return
         }

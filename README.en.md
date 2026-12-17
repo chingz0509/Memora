@@ -15,9 +15,9 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.1/Memora-0.6.1-Build16-Universal.zip">Download Memora 0.6.1 for Mac (build 16)</a></strong> · ZIP · 7.7 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.2/Memora-0.6.2-Build17-Universal.zip">Download Memora 0.6.2 for Mac (build 17)</a></strong> · ZIP · 7.9 MB<br>
   macOS 13+ · Apple silicon and Intel · Beta · Not notarized by Apple<br>
-  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.1">Release notes and checksum</a>
+  <a href="https://chingz0509.github.io/Memora/">Website</a> · <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.2">Release notes and checksum</a>
 </p>
 
 <p align="center">
@@ -47,6 +47,15 @@ Unzip the download and drag Memora to Applications. The beta targets Apple silic
 2. Press <kbd>⇧⌘V</kbd> and search for “exhibition”. Select the first clip, press <kbd>Return</kbd> to copy it, then <kbd>⌘V</kbd> to paste.
 3. Press <kbd>⌘D</kbd> to star a clip. You can also search by source app, file name or content type.
 
+## 0.6.2 build 17 · Search and cleanup
+
+- Highlight multiple keywords and see matching passages in long clips. Filter by source app alongside date, type and group.
+- Right-click a card or click the info icon in preview for copy time, formats, text statistics, image dimensions or file paths.
+- Clear the system clipboard from the panel menu or Settings → Privacy while keeping history and favorites.
+- Restore backups after relocating files. Undo preserves recent copies, their order and the original retention period. Memora asks before cleaning up older clips to make room or removing a star in favorites-only storage.
+
+[Read the 0.6.2 guide](docs/guide.en.md)
+
 ## 0.6.1 build 16 · Organization and recovery
 
 - Undo the latest single or batch deletion with ⌘Z within 30 seconds. Export a password-encrypted backup in Settings → History and merge it on restore.
@@ -55,8 +64,6 @@ Unzip the download and drag Memora to Applications. The beta targets Apple silic
 - Search group names, full file paths or 富文本 (rich text). While editing a query, ⌘Delete clears it. Esc steps back one level at a time.
 - Use ⌘C to copy a card or combine several. Press ⌘D to star multiple cards. Copying the same content again preserves your selection and click order.
 - Deleting a favorite, pinned or grouped clip requires confirmation. The app remembers your merge order and separator after restart.
-
-[Read the 0.6.1 guide](docs/guide.en.md)
 
 ## 0.6.0 build 14 · Organize and reuse clips
 

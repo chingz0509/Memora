@@ -6,6 +6,13 @@ struct UndoBatch {
     let clips: [Clip]
     let order: [UUID]
     let deadline: Date
+    var originalTimes: [UUID: Date] = [:]
+    let id = UUID()
+}
+
+struct UndoProposal: Identifiable {
+    let id: UUID
+    let removals: Set<UUID>
 }
 
 enum RecoveryError: LocalizedError {
@@ -93,7 +100,8 @@ enum PortableBackup {
         discardUndo()
         let items = history.clips.filter { ids.contains($0.id) }
         guard !items.isEmpty else { return }
-        undoBatch = UndoBatch(clips: items, order: history.clips.map(\.id), deadline: Date().addingTimeInterval(30))
+        undoBatch = UndoBatch(clips: items, order: history.clips.map(\.id), deadline: Date().addingTimeInterval(30),
+                              originalTimes: Dictionary(uniqueKeysWithValues: history.clips.map { ($0.id, $0.time) }))
         let timer = Timer(timeInterval: 30, repeats: false) { [weak self] _ in
             MainActor.assumeIsolated { self?.discardUndo() }
         }
@@ -105,22 +113,66 @@ enum PortableBackup {
         undoTimer?.invalidate()
         undoTimer = nil
         undoBatch = nil
+        undoProposal = nil
     }
 
-    func undoDeletion() {
+    func undoDeletion() { restoreDeletion(approved: nil) }
+
+    func confirmUndo(_ proposal: UndoProposal) {
+        guard undoBatch?.id == proposal.id else { return }
+        undoProposal = nil
+        restoreDeletion(approved: proposal.removals)
+    }
+
+    private func restoreDeletion(approved: Set<UUID>?) {
         guard let batch = undoBatch, batch.deadline > Date() else { discardUndo(); return }
         do {
-            try mergeLibrary(LibrarySnapshot(clips: batch.clips, groups: groups), undoOrder: batch.order)
-            note = "已撤销删除"
+            try mergeLibrary(LibrarySnapshot(clips: batch.clips, groups: groups), undo: batch, approved: approved)
+            if undoBatch == nil { note = "已撤销删除" }
+        } catch RecoveryError.full {
+            note = "没有足够的旧记录可腾出空间，请提高容量上限后重试"
         } catch { note = error.localizedDescription }
+    }
+
+    // Insert only missing records. A new copy may have moved an existing ID to the front.
+    private func insertDeleted(_ deleted: [Clip], into items: inout [Clip], batch: UndoBatch) {
+        let ranks = Dictionary(uniqueKeysWithValues: batch.order.enumerated().map { ($1, $0) })
+        for clip in deleted {
+            let position = items.firstIndex {
+                batch.originalTimes[$0.id] == $0.time && (ranks[$0.id] ?? -1) > (ranks[clip.id] ?? -1)
+            }
+            items.insert(clip, at: position ?? items.endIndex)
+        }
+    }
+
+    private func makeUndoRoom(_ items: inout [Clip], batch: UndoBatch, approved: Set<UUID>?) throws -> Bool {
+        let restored = Set(batch.clips.map(\.id))
+        var bytes = items.reduce(0) { $0 + $1.size }
+        var removals = Set<UUID>()
+        func fits() -> Bool { items.count - removals.count <= prefs.limit && bytes <= prefs.budget }
+        for clip in items.reversed() {
+            if fits() { break }
+            guard !clip.protected, !restored.contains(clip.id), batch.originalTimes[clip.id] == clip.time else { continue }
+            removals.insert(clip.id)
+            bytes -= clip.size
+        }
+        guard fits() else { throw RecoveryError.full }
+        guard !removals.isEmpty else { return true }
+        // Recompute after confirmation. Never substitute a different victim silently.
+        guard approved == removals else {
+            undoProposal = UndoProposal(id: batch.id, removals: removals)
+            return false
+        }
+        items.removeAll { removals.contains($0.id) }
+        return true
     }
 
     func exportSnapshot(onlyStars: Bool) -> LibrarySnapshot {
         LibrarySnapshot(clips: onlyStars ? history.clips.filter(\.star) : history.clips, groups: groups)
     }
 
-    // Merge by group name and content. No live entry can be evicted to make room.
-    func mergeLibrary(_ snapshot: LibrarySnapshot, undoOrder: [UUID]? = nil) throws {
+    // A backup never evicts a live entry. Only undo can request explicit cleanup.
+    func mergeLibrary(_ snapshot: LibrarySnapshot, undo: UndoBatch? = nil, approved: Set<UUID>? = nil) throws {
         guard !demo, !locked else { throw RecoveryError.unavailable }
         var names = groups
         var mapping: [UUID:UUID] = [:]
@@ -137,12 +189,17 @@ enum PortableBackup {
         var items = history.clips
         var positions: [Data:Int] = [:]
         for (i, item) in items.enumerated() { positions[item.identity] = i }
+        let existing = Dictionary(uniqueKeysWithValues: items.enumerated().map { ($1.id, $0) })
+        let liveCount = items.count
         let now = Date()
         for var clip in snapshot.clips {
             let memberships = Set((clip.groupIDs ?? []).compactMap { mapping[$0] })
             clip.groupIDs = memberships.isEmpty ? nil : memberships
             let key = clip.identity
-            if let i = positions[key] {
+            // Relocation changes the path hash but preserves the logical file card.
+            let local = existing[clip.id]
+            let relocated = local.flatMap { clip.kind == .files && items[$0].kind == .files ? $0 : nil }
+            if let i = relocated ?? positions[key] {
                 var current = items[i]
                 if clip.star && !current.star {
                     current.star = true
@@ -156,18 +213,23 @@ enum PortableBackup {
                 if current.protected { current.unprotectedAt = nil }
                 items[i] = current
             } else {
-                if !clip.protected { clip.unprotectedAt = now }
+                if local != nil { clip = clip.withFreshID() }
+                if undo == nil && !clip.protected { clip.unprotectedAt = now }
                 positions[key] = items.count
                 items.append(clip)
             }
         }
-        if let undoOrder {
-            let ranks = Dictionary(uniqueKeysWithValues: undoOrder.enumerated().map { ($1, $0) })
-            items.sort { (ranks[$0.id] ?? -1) < (ranks[$1.id] ?? -1) }
+        if let undo {
+            let missing = Array(items.dropFirst(liveCount))
+            items.removeLast(missing.count)
+            insertDeleted(missing, into: &items, batch: undo)
+            guard try makeUndoRoom(&items, batch: undo, approved: approved) else { return }
         } else {
             items.sort { $0.time > $1.time }
         }
-        var updated = prefs.emptyHistory
+        var updated = history
+        updated.limit = prefs.limit
+        updated.budget = prefs.budget
         guard updated.replaceExactly(items) else { throw RecoveryError.full }
         if prefs.storage != .session {
             let saved = prefs.storage == .favorites ? items.filter(\.star) : items

@@ -22,6 +22,7 @@ private struct ClipTime: View {
 
 struct Swatch: View {
     let hex: String
+    var query = ""
 
     var body: some View {
         let value = UInt32(hex.dropFirst(), radix: 16) ?? 0
@@ -31,7 +32,7 @@ struct Swatch: View {
         let bright = red * 0.2126 + green * 0.7152 + blue * 0.0722 > 0.68
         Color(red: red, green: green, blue: blue)
             .overlay(alignment: .bottomLeading) {
-                Text(hex).font(.system(size: 20, weight: .bold))
+                SearchText.label(hex, query: query).font(.system(size: 20, weight: .bold))
                     .foregroundStyle(bright ? Color.black : Color.white)
                     .shadow(color: .black.opacity(bright ? 0 : 0.18), radius: 2, y: 1)
                     .padding(13)
@@ -41,9 +42,12 @@ struct Swatch: View {
 
 private struct FilePreview: View {
     let item: Clip
+    let query: String
 
     var body: some View {
-        let name = item.files.first?.lastPathComponent ?? item.content
+        let match = query.isEmpty ? nil : item.files.first { SearchText.matches($0.path, query: query) }
+        let name = (match ?? item.files.first)?.lastPathComponent ?? item.content
+        let title = match.map { SearchText.matches(name, query: query) ? name : $0.path } ?? name
         let ext = (name as NSString).pathExtension
         let type = UTType(filenameExtension: ext) ?? .data
         VStack(spacing: 12) {
@@ -61,8 +65,8 @@ private struct FilePreview: View {
                 Image(nsImage: NSWorkspace.shared.icon(for: type))
                     .resizable().scaledToFit().frame(width: 100, height: 100)
             }
-            Text(name).font(.system(size: 16, weight: .medium))
-                .lineLimit(1).truncationMode(.middle)
+            SearchText.label(SearchText.snippet(title, query: query, context: 4), query: query).font(.system(size: 16, weight: .medium))
+                .lineLimit(1).truncationMode(match == nil ? .middle : .tail)
             if item.files.count > 1 {
                 Text("共 \(item.files.count) 个文件").font(.caption).foregroundStyle(.secondary)
             }
@@ -72,6 +76,7 @@ private struct FilePreview: View {
 
 private struct LinkPreview: View {
     let item: Clip
+    let query: String
 
     var body: some View {
         let url = item.content.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -88,8 +93,9 @@ private struct LinkPreview: View {
                     .overlay { Image(systemName: "link").font(.system(size: 32)).foregroundStyle(.blue) }
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(item.title ?? host).font(.system(size: 17, weight: .semibold)).lineLimit(1)
-                Text(item.title == nil ? url : host).font(.system(size: 13)).opacity(0.65).lineLimit(1)
+                SearchText.label(item.title ?? host, query: query).font(.system(size: 17, weight: .semibold)).lineLimit(1)
+                let subtitle = item.title == nil || !query.isEmpty ? url : host
+                SearchText.label(SearchText.snippet(subtitle, query: query, context: 5), query: query).font(.system(size: 13)).opacity(0.65).lineLimit(1)
             }.padding(.horizontal, 4).padding(.bottom, 3)
         }
     }
@@ -97,19 +103,20 @@ private struct LinkPreview: View {
 
 private struct TextPreview: View {
     let content: String
+    let query: String
 
     var body: some View {
-        let text = String(content.prefix(400)).trimmingCharacters(in: .whitespacesAndNewlines)
+        let text = SearchText.snippet(content, query: query).trimmingCharacters(in: .whitespacesAndNewlines)
         let parts = text.split(maxSplits: 1, whereSeparator: \.isNewline)
         let shortFirstLine = (parts.first?.count ?? 0) <= 21
         VStack(alignment: .leading, spacing: 14) {
             if shortFirstLine, let first = parts.first {
-                Text(String(first)).font(.system(size: 21, weight: .bold)).lineLimit(2)
+                SearchText.label(String(first), query: query).font(.system(size: 21, weight: .bold)).lineLimit(2)
                 if parts.count > 1 {
-                    Text(String(parts[1])).font(.system(size: 16)).lineSpacing(7).lineLimit(4)
+                    SearchText.label(String(parts[1]), query: query).font(.system(size: 16)).lineSpacing(7).lineLimit(4)
                 }
             } else {
-                Text(text).font(.system(size: 15)).lineSpacing(4).lineLimit(7)
+                SearchText.label(text, query: query).font(.system(size: 15)).lineSpacing(4).lineLimit(7)
             }
         }.padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
@@ -126,6 +133,19 @@ struct Tile: View {
     var selecting = false
     var mergeNumber: Int?
     var cardHeight: CGFloat = 236
+    var query = ""
+    var groupNames: [String] = []
+
+    private var annotation: String? {
+        if !query.isEmpty {
+            let metadata = [item.memo, item.recognizedText, item.source, item.work ? "工作" : nil,
+                            item.star ? "收藏" : nil, item.pinnedAt == nil ? nil : "置顶"].compactMap { $0 } + groupNames
+            if let match = metadata.first(where: { SearchText.matches($0, query: query) }) {
+                return SearchText.snippet(match, query: query, context: 4)
+            }
+        }
+        return item.memo ?? (item.pinnedAt == nil ? nil : "已置顶")
+    }
 
     private var header: some View {
         HStack(spacing: 6) {
@@ -138,7 +158,7 @@ struct Tile: View {
                 }
             }
             .frame(width: 30, height: 30).help(item.source)
-            Text(item.hasFormatting && item.kind == .text ? "富文本" : item.kind.rawValue)
+            SearchText.label(item.hasFormatting && item.kind == .text ? "富文本" : item.kind.rawValue, query: query)
                 .font(.system(size: 16, weight: .semibold)).lineLimit(1)
             if let shortcut {
                 Text("⌘\(shortcut)").font(.system(size: 11, weight: .medium).monospacedDigit())
@@ -191,10 +211,10 @@ struct Tile: View {
             } else {
                 Image(systemName: "photo").font(.largeTitle)
             }
-        case .color: Swatch(hex: item.content.trimmingCharacters(in: .whitespacesAndNewlines))
-        case .link: LinkPreview(item: item)
-        case .files: FilePreview(item: item)
-        case .text: TextPreview(content: item.content)
+        case .color: Swatch(hex: item.content.trimmingCharacters(in: .whitespacesAndNewlines), query: query)
+        case .link: LinkPreview(item: item, query: query)
+        case .files: FilePreview(item: item, query: query)
+        case .text: TextPreview(content: item.content, query: query)
         }
     }
 
@@ -202,10 +222,10 @@ struct Tile: View {
         let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
         VStack(spacing: 0) {
             header
-            if item.pinnedAt != nil || item.memo != nil {
+            if let annotation {
                 HStack(spacing: 5) {
                     if item.pinnedAt != nil { Image(systemName: "pin.fill").foregroundStyle(Color.accentColor) }
-                    Text(item.memo ?? "已置顶").lineLimit(1).help(item.memo ?? "已置顶")
+                    SearchText.label(annotation, query: query).lineLimit(1).help(annotation)
                     Spacer(minLength: 0)
                 }.font(.callout).padding(.horizontal, 13).padding(.bottom, 6)
             }

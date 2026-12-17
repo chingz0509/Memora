@@ -181,6 +181,21 @@ struct Preferences: Codable {
         storageMessage = ""
         if scope == .all { pruneHistory() }
     }
+    func clearClipboard(ifUnchanged expected: Int) {
+        guard !demo else { return }
+        let message: String
+        if pasteboard.changeCount != expected {
+            message = "剪贴板已更新，已保留新内容"
+        } else {
+            lastChange = pasteboard.clearContents()
+            pendingPaste = nil
+            stopSequence()
+            message = "已清空系统剪贴板，历史记录已保留"
+        }
+        if settingsWindow?.isVisible == true { feedback.display(message) }
+        else { note = message }
+    }
+
     func clearHistory() {
         // Ignore copies made before Clear, even if the timer hasn't seen them yet.
         // Do not touch the system pasteboard in demo or while paused.
@@ -195,11 +210,11 @@ struct Preferences: Codable {
         discardUndo()
         stopSequence()
         memoTarget = nil
-        dateFilter = .all
+        detailTarget = nil
+        resetFilters()
         closePreview()
         endSelection()
         draft = nil
-        kind = nil
         if let boundary { lastChange = boundary }
         pendingPaste = nil
         capacityWarning = ""

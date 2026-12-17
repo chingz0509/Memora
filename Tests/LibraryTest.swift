@@ -68,6 +68,13 @@ import CryptoKit
         precondition(next.history.clips.map(\.id) == [a.id] && next.groups == model.groups)
         precondition(next.history.clips[0].groupIDs == [group.id, other.id])
         model.favorite(a)
+        precondition(model.deletion?.action == .unstarSingle)
+        model.deletion = nil
+        precondition(model.writer.flush())
+        let retained = try archive.load()
+        precondition(retained.map(\.id) == [a.id])
+        model.favorite(a)
+        model.confirmDeletion(model.deletion!)
         precondition(model.writer.flush())
         let none = try archive.load()
         precondition(none.isEmpty && model.history.clips.count == 3)
