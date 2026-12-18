@@ -42,7 +42,15 @@ nav a,.utilities a,footer a {line-height:44px}
 .language {gap:7px}
 .utilities .language:before {content:"";height:15px;border-left:1px solid var(--line);margin-right:15px}
 .menu {width:44px;height:44px}
-.hero {text-align:center;padding-top:clamp(44px,5vw,76px);isolation:isolate;overflow:clip}
+.hero {
+  --sky:#cfe4ff;
+  --lilac:#e8e1ff;
+  text-align:center;
+  padding-top:clamp(44px,5vw,76px);
+  background:
+    radial-gradient(ellipse 62% 49% at 18% 51%,var(--sky),transparent),
+    radial-gradient(ellipse 58% 43% at 83% 57%,var(--lilac),transparent);
+}
 h1 {font-size:clamp(56px,6.3vw,92px);line-height:1.12;font-weight:730}
 h1 span {color:var(--blue);white-space:nowrap}
 :lang(en) h1 {font-size:clamp(56px,5.1vw,78px);letter-spacing:-.04em}
@@ -58,11 +66,7 @@ h1 span {color:var(--blue);white-space:nowrap}
 .spec,.interface,.notice {color:var(--quiet);font-size:14px;line-height:1.65;text-wrap:balance}
 .notice {margin-top:2px}
 .notice a {white-space:nowrap}
-.stage {position:relative;max-width:1080px;width:86%;margin:52px auto 0;padding-bottom:96px}
-.stage:before {
-  content:"";position:absolute;z-index:-1;top:-185px;left:50%;transform:translateX(-50%);
-  width:100vw;height:calc(100% + 205px);background:url("assets/current.svg") center / 100% 100% no-repeat;opacity:.82;pointer-events:none
-}
+.stage {max-width:1080px;width:86%;margin:52px auto 0;padding-bottom:96px}
 .rail {border-radius:1.65% / 6.06%;box-shadow:0 22px 56px -20px rgb(0 0 0 / 25%);overflow:auto;scrollbar-width:none;overscroll-behavior-inline:contain}
 .rail::-webkit-scrollbar {display:none}
 .rail img {width:100%;max-width:none}
@@ -136,7 +140,6 @@ footer img {width:112px}
 }
 @media(max-width:1000px) {
   .stage {width:93%;margin-top:46px;padding-bottom:76px}
-  .stage:before {top:-130px;height:calc(100% + 130px)}
   .showcase,.split {grid-template-columns:40% 55%}
   .scene p {margin-left:0;font-size:15px}
   .scene button {gap:8px}
@@ -176,7 +179,6 @@ footer img {width:112px}
   .stage {width:90%;padding-bottom:42px}
   .rail {border-radius:13px}
   .rail img {width:880px}
-  .stage:before {height:calc(100% + 90px)}
   footer {gap:4px 21px}
   footer .logo {width:100%;margin:0 0 14px}
   footer .logo img {margin:auto}
@@ -193,7 +195,6 @@ footer img {width:112px}
   .button svg {width:18px}
   .spec,.interface,.notice {font-size:13px}
   .stage {margin-top:30px;padding-bottom:30px}
-  .stage:before {top:-76px;height:calc(100% + 64px)}
   .rail img {width:812px}
   .tour h2,.install h2 {text-align:left;margin-bottom:28px}
   h2 {font-size:clamp(27px,7.5vw,34px)}
@@ -227,7 +228,7 @@ footer img {width:112px}
     --paper:#101217;--ink:#f6f7fc;--body:#c5ccdb;--quiet:#b5bdd0;
     --ring:#8bbfff;--soft:#191d26;--line:#353b46;--blue:#88baff;--tint:#243451;
   }
-  .stage:before {opacity:.37;filter:saturate(1.25)}
+  .hero {--sky:#102c57;--lilac:#211d47}
   .screen {background:linear-gradient(130deg,#264570,#37568b 48%,#414579)}
 }
 @media(prefers-reduced-motion:no-preference) {
