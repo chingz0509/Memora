@@ -18,8 +18,8 @@
   <meta name="theme-color" media="(prefers-color-scheme:dark)" content="#101217">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="128x128" href="assets/favicon-128.png">
-  <link rel="stylesheet" href="site.css?v=2.1">
-  <script defer src="site.js?v=2.1"></script>
+  <link rel="stylesheet" href="site.css?v=2.2">
+  <script defer src="site.js?v=2.2"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">跳到正文</a>
@@ -41,12 +41,12 @@
   <section class="hero">
     <div class="wrap">
       <h1>让复制<span>拥有记忆。</span></h1>
-      <p class="lead">一款轻巧的 Mac 剪贴板管理工具。<br>按 <kbd>⇧⌘V</kbd>，找回复制过的文字、图片、链接和文件。</p>
+      <p class="lead">一款轻巧的 Mac 剪贴板管理工具。<br>按 <kbd>⇧⌘V</kbd> 找回复制过的文字、图片、链接和文件。</p>
       <div class="actions">
         <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>免费下载 Mac 版</a>
         <a class="button secondary" href="assets/demo.gif" id="watch" aria-controls="demo" aria-expanded="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.9c0-1 1-1.6 1.9-1.1l12 7.1a1.25 1.25 0 0 1 0 2.2l-12 7.1C7 20.7 6 20.1 6 19.1Z" fill="currentColor" stroke="none"/></svg>观看演示</a>
       </div>
-      <p class="spec">0.6.9 免费测试版 · macOS 13+ · Apple 芯片与 Intel</p>
+      <p class="spec"><span>0.6.9 免费测试版 · macOS 13+</span><span class="platform">Apple 芯片与 Intel</span></p>
       <p class="notice">测试版未经 Apple 公证，首次打开可能被拦截。 <a href="#security">安装说明</a></p>
     </div>
     <div class="stage">
@@ -61,8 +61,10 @@
       <figure id="demo" hidden>
         <div class="screen">
           <picture>
-            <source media="(prefers-color-scheme:dark)" srcset="assets/browse-dark.jpg">
-            <img src="assets/browse.jpg?v=2.1" alt="按 ⇧⌘V，打开剪贴板历史" width="1464" height="648">
+            <source media="(max-width:820px) and (prefers-color-scheme:dark)" srcset="assets/browse-compact-dark.jpg" width="992" height="648">
+            <source media="(max-width:820px)" srcset="assets/browse-compact.jpg" width="992" height="648">
+            <source media="(prefers-color-scheme:dark)" srcset="assets/browse-dark.jpg?v=2.2">
+            <img src="assets/browse.jpg?v=2.2" alt="按 ⇧⌘V，打开剪贴板历史" width="1444" height="648">
           </picture>
           <picture hidden>
             <source media="(prefers-color-scheme:dark)" srcset="assets/search-dark.jpg">
@@ -77,13 +79,15 @@
             <img src="assets/favorites.jpg?v=2.1" alt="打开「收藏」，再次查看清单" width="992" height="648">
           </picture>
           <picture hidden>
-            <source media="(prefers-color-scheme:dark)" srcset="assets/select-dark.jpg">
-            <img src="assets/select.jpg?v=2.1" alt="多选清单和链接，按编号依次使用" width="1464" height="648">
+            <source media="(max-width:820px) and (prefers-color-scheme:dark)" srcset="assets/select-compact-dark.jpg" width="992" height="648">
+            <source media="(max-width:820px)" srcset="assets/select-compact.jpg" width="992" height="648">
+            <source media="(prefers-color-scheme:dark)" srcset="assets/select-dark.jpg?v=2.2">
+            <img src="assets/select.jpg?v=2.2" alt="多选清单和链接，按编号依次使用" width="1444" height="648">
           </picture>
         </div>
         <figcaption>
           <button class="player" aria-label="播放 8 秒演示" data-pause="暂停演示" data-play="播放 8 秒演示"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.9c0-1 1-1.6 1.9-1.1l12 7.1a1.25 1.25 0 0 1 0 2.2l-12 7.1C7 20.7 6 20.1 6 19.1Z" fill="currentColor" stroke="none"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
-          <span aria-live="polite">按 ⇧⌘V，打开剪贴板历史</span>
+          <span class="caption" aria-live="polite">按 ⇧⌘V，打开剪贴板历史</span>
           <button aria-label="上一步"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
           <button aria-label="下一步"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
           <button class="close-demo" aria-label="关闭演示"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
@@ -94,8 +98,7 @@
   <section class="wrap tour" id="features" aria-label="核心功能">
     <article class="scene search">
       <div class="copy">
-        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
-        <h2>截图里的字，也能搜</h2>
+        <h2><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>截图里的字也能搜</span></h2>
         <p>搜「东京」，旅行清单和车次截图一起出现。还可以按来源应用、日期或类型筛选记录。</p>
         <p class="shortcut"><kbd>⌘F</kbd> 搜索记录</p>
       </div>
@@ -115,8 +118,7 @@
     </article>
     <article class="scene favorites">
       <div class="copy">
-        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.2 6.5 7.1 1-5.1 5 1.2 7-6.4-3.4-6.4 3.4 1.2-7-5.1-5 7.1-1Z"/></svg>
-        <h2>常用的，留在手边</h2>
+        <h2><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.2 6.5 7.1 1-5.1 5 1.2 7-6.4-3.4-6.4 3.4 1.2-7-5.1-5 7.1-1Z"/></svg><span>常用的，留在手边</span></h2>
         <p>给旅行清单加星，置顶出发前要看的内容。给路线链接写下备注，再把相关记录放进同一分组。</p>
         <p class="shortcut"><kbd>⌘D</kbd> 收藏或取消收藏</p>
       </div>
@@ -136,16 +138,17 @@
     </article>
     <article class="scene select">
       <div class="copy">
-        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
-        <h2>选好顺序，逐条粘贴</h2>
-        <p>按住 ⌘ 依次选中清单和链接，点「顺序粘贴」，按编号逐条使用。也可以合并复制、编辑文字或去掉格式。</p>
+        <h2><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>选好顺序，逐条粘贴</span></h2>
+        <p>按住 <kbd>⌘</kbd> 依次选中清单和链接，点「顺序粘贴」，按编号逐条使用。也可以合并复制、编辑文字或去掉格式。</p>
         <p class="shortcut"><kbd>⌃⌥⌘V</kbd> 继续下一条</p>
       </div>
       <div class="example">
         <div class="pan">
           <picture>
-            <source media="(prefers-color-scheme:dark)" srcset="assets/select-dark.jpg">
-            <img src="assets/select.jpg?v=2.1" alt="清单标为第 1 条，链接标为第 2 条，顶部可选择顺序粘贴或合并复制" width="1464" height="648" loading="lazy">
+            <source media="(max-width:820px) and (prefers-color-scheme:dark)" srcset="assets/select-compact-dark.jpg" width="992" height="648">
+            <source media="(max-width:820px)" srcset="assets/select-compact.jpg" width="992" height="648">
+            <source media="(prefers-color-scheme:dark)" srcset="assets/select-dark.jpg?v=2.2">
+            <img src="assets/select.jpg?v=2.2" alt="清单标为第 1 条，链接标为第 2 条，顶部可选择顺序粘贴或合并复制" width="1444" height="648" loading="lazy">
           </picture>
         </div>
         <button class="zoom" hidden aria-label="放大查看" data-in="放大查看" data-out="还原大小">
@@ -175,19 +178,31 @@
     <h2>三步找回上一句</h2>
     <ol>
       <li>
-        <div class="hint" aria-hidden="true"><img src="assets/favicon-128.png" width="32" height="32" alt=""><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 17V6a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></svg>应用程序</span></div>
+        <div class="hint transfer" aria-hidden="true">
+          <span><img src="assets/favicon-128.png" width="42" height="42" alt="">Memora</span>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+          <span><i class="folder"></i>应用程序</span>
+        </div>
         <h3>安装 Memora</h3>
         <p>解压 ZIP，将 Memora 拖进「应用程序」，双击打开。若系统拦截，请先看下方说明。</p>
       </li>
       <li>
-        <div class="hint" aria-hidden="true"><span class="record"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 5.5 18 12 7 18.5Z"/></svg>开启记录</span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><i></i></div>
+        <div class="hint capture" aria-hidden="true">
+          <span class="record"><svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5q0-2 2-1l12 7q2 1 0 2L8 20q-2 1-2-1Z"/></svg>开启记录</span>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+          <span class="status"><i></i>记录中</span>
+        </div>
         <h3>开启记录</h3>
         <p>点「开启记录」。在备忘录复制「周六看展」，等一秒，再复制「下午三点」。如有提示，请允许粘贴。</p>
       </li>
       <li>
-        <div class="hint" aria-hidden="true"><kbd>⇧⌘V</kbd><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>看展</span></div>
+        <div class="hint lookup" aria-hidden="true">
+          <kbd>⇧⌘V</kbd>
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg>
+          <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><mark>看展</mark></span>
+        </div>
         <h3>找回上一句</h3>
-        <p>按 <kbd>⇧⌘V</kbd> 或点菜单栏的 M，搜「看展」。回车复制，再到目标位置按 <kbd>⌘V</kbd> 粘贴。</p>
+        <p>按 <kbd>⇧⌘V</kbd> 或点菜单栏的 M，搜「看展」。按 <kbd>回车</kbd> 复制，再到目标位置按 <kbd>⌘V</kbd> 粘贴。</p>
       </li>
     </ol>
     <aside id="security">
@@ -217,7 +232,7 @@
       <div>
         <details><summary>快捷键没反应，怎么打开面板？</summary><p>点菜单栏的 M，或再次打开 Memora。即使还在示例模式也能呼出面板。若快捷键被占用，退出冲突应用后点「重试」，或点「更换快捷键」。</p></details>
         <details><summary>怎样截图并搜索图里的字？</summary><p>开启记录后按 <kbd>⌥⌘A</kbd> 框选，首次使用需允许屏幕录制。识别完成后按 <kbd>⇧⌘V</kbd> 搜索图中文字。也可在「设置 → 隐私」开启「自动收录系统截图」，仅收录新保存的系统截图。</p></details>
-        <details><summary>能直接粘贴或连续粘贴吗？</summary><p>默认按回车只复制。要直接粘贴，在「设置 → 通用」开启并授权辅助功能。多选后点「顺序粘贴」使用第一条，按 <kbd>⌃⌥⌘V</kbd> 逐条继续。未开启直接粘贴时，每条需手动按 <kbd>⌘V</kbd>。</p></details>
+        <details><summary>能直接粘贴或连续粘贴吗？</summary><p>默认按 <kbd>回车</kbd> 只复制。要直接粘贴，在「设置 → 通用」开启并授权辅助功能。多选后点「顺序粘贴」使用第一条，按 <kbd>⌃⌥⌘V</kbd> 逐条继续。未开启直接粘贴时，每条需手动按 <kbd>⌘V</kbd>。</p></details>
       </div>
     </div>
     <div class="topic">
@@ -234,7 +249,7 @@
       <img src="assets/favicon-128.png" alt="" width="58" height="58" loading="lazy">
       <div>
         <h2>Memora for Mac</h2>
-        <p class="spec">0.6.9 测试版 · 构建 24 · ZIP · 8.6 MB</p>
+        <p class="spec"><span>0.6.9 测试版</span> · <span>构建 24</span> · <span>ZIP</span> · <span>8.6 MB</span></p>
       </div>
       <div>
         <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>免费下载 Mac 版</a>

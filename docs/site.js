@@ -59,14 +59,20 @@ const demo = $('#demo');
 const watch = $('#watch');
 const shots = Array.from(demo.querySelectorAll('picture'));
 const [play, prev, next, closeDemo] = demo.querySelectorAll('button');
-const caption = demo.querySelector('figcaption span');
+const caption = demo.querySelector('.caption');
 let frame = 0;
 let timer;
 
 function show(index) {
   frame = (index + shots.length) % shots.length;
   shots.forEach((shot, i) => { shot.hidden = i !== frame; });
-  caption.textContent = shots[frame].querySelector('img').alt;
+  const label = shots[frame].querySelector('img').alt;
+  caption.replaceChildren(...label.split(/([⇧⌥⌃⌘]+[A-Z])/).map((part, i) => {
+    if (i % 2 === 0) return part;
+    const key = document.createElement('kbd');
+    key.textContent = part;
+    return key;
+  }));
 }
 function pause() {
   clearInterval(timer);

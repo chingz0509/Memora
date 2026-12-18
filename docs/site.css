@@ -1,6 +1,6 @@
 :root {
   color-scheme:light dark;
-  --section:clamp(80px,7vw,100px);
+  --section:clamp(88px,7vw,96px);
   --paper:#fff; --ink:#151923; --body:#464e5e; --quiet:#586273;
   --blue:#1461e8; --action:#125ee6; --line:#dfe4eb; --soft:#f5f8fd;
   --tint:#eaf3ff; --ring:#1264fc; --shadow:0 16px 40px -14px rgb(0 0 0 / 23%);
@@ -26,7 +26,12 @@ h1,h2,h3 {text-wrap:balance;line-height:1.18;font-weight:680;letter-spacing:-.03
 h2 {font-size:clamp(36px,3.2vw,44px)}
 h3 {font-size:20px;line-height:1.4;letter-spacing:-.015em}
 p {color:var(--body);text-wrap:pretty}
-kbd {white-space:nowrap;font:550 .97em -apple-system,BlinkMacSystemFont,sans-serif;color:var(--ink)}
+kbd {
+  display:inline-block;white-space:nowrap;vertical-align:baseline;
+  font:550 clamp(13px,.88em,16px)/1.48 -apple-system,BlinkMacSystemFont,sans-serif;
+  color:var(--ink);background:var(--paper);border:1px solid var(--line);
+  padding:1px 6px;border-radius:6px;box-shadow:0 1px var(--line)
+}
 .wrap {width:min(1120px,90%);margin-inline:auto}
 .skip {position:fixed;left:15px;top:-90px;padding:10px;z-index:5;background:var(--paper)}
 .skip:focus {top:15px}
@@ -57,16 +62,20 @@ h1 {font-size:clamp(54px,min(5.6vw,9.4vh),80px);line-height:1.12;font-weight:730
 h1 span {color:var(--blue);white-space:nowrap}
 :lang(en) h1 {font-size:clamp(46px,min(5.05vw,9.4vh),76px);letter-spacing:-.04em}
 .lead {font-size:clamp(18px,1.53vw,20px);line-height:1.6;margin:18px auto 0;text-wrap:balance}
-.lead kbd,.shortcut kbd,.hint kbd {padding:2px 6px;border:1px solid var(--line);font-size:.85em;border-radius:6px;background:var(--soft);box-shadow:0 1px var(--line)}
+.lead kbd {font-size:.85em}
 .actions {gap:14px;margin:clamp(20px,calc(6vh - 23px),26px) auto 14px}
-.button {font-size:17px;font-weight:600;gap:9px;min-height:54px;padding:0 25px;border-radius:14px;width:fit-content;transition:background .2s,transform .2s}
+.button {font-size:17px;font-weight:600;gap:9px;min-height:52px;padding:0 25px;border-radius:14px;width:fit-content;transition:background .2s,transform .2s}
 .primary {background:var(--action);color:white}
 .secondary {background:var(--paper);color:var(--ink);border:1px solid var(--line)}
 .button:hover {text-decoration:none;transform:translateY(-2px)}
 .primary:hover {background:#0b4ec9}
 .secondary:hover {background:var(--soft)}
 .spec,.interface,.notice {color:var(--quiet);font-size:14px;line-height:1.65;text-wrap:balance}
-.notice {margin-top:2px}
+.spec span {white-space:nowrap}
+.platform::before {content:" · "}
+.hero .spec {font-weight:500;color:var(--body)}
+.notice {margin-top:7px}
+.interface {margin-top:3px}
 .notice a {white-space:nowrap}
 .stage {max-width:clamp(820px,132vh,1080px);width:90%;margin:clamp(24px,calc(10vh - 44px),38px) auto 0;padding-bottom:58px}
 .rail {border-radius:1.65% / 6.06%;box-shadow:0 22px 56px -20px rgb(0 0 0 / 25%);overflow:auto;scrollbar-width:none;overscroll-behavior-inline:contain}
@@ -79,11 +88,11 @@ button:disabled {opacity:.4;cursor:default}
 
 /* The demo reuses the feature images and keeps its controls still between frames. */
 #demo {
-  width:min(800px,100%,124vh);margin:auto;scroll-margin-bottom:24px;border-radius:16px;
+  width:min(800px,100%,124vh);margin:auto;scroll-margin-bottom:24px;border-radius:18px;
   background:var(--paper);overflow:hidden;box-shadow:var(--shadow)
 }
 .screen {
-  display:grid;place-items:center;aspect-ratio:1.92;padding:4%;
+  display:grid;grid-template:100% / 100%;place-items:center;aspect-ratio:1.92;padding:4%;
   background:linear-gradient(125deg,var(--sky),var(--lilac))
 }
 .screen picture {width:100%;grid-area:1/1}
@@ -92,7 +101,7 @@ button:disabled {opacity:.4;cursor:default}
 .screen picture:is(:first-child,:last-child) img,.select img {border-radius:2.6% / 5.85%}
 figcaption {gap:5px;padding:9px 14px;text-align:left}
 figcaption button:hover,.paging button:enabled:hover {background:var(--tint)}
-figcaption span {flex:1;margin-left:7px;line-height:1.45;font-size:15px}
+figcaption .caption {flex:1;margin-left:7px;line-height:1.45;font-size:15px}
 figcaption button:focus-visible {outline-offset:-2px}
 .player {color:var(--blue)}
 .player:not(.playing) svg+svg,.player.playing svg:first-child {display:none}
@@ -102,20 +111,20 @@ figcaption button:focus-visible {outline-offset:-2px}
 .scene,.split {display:grid;grid-template-columns:39% 55%;align-items:center;justify-content:space-between}
 .favorites {grid-template-columns:55% 39%}
 .favorites .example {order:-1}
-.copy {padding-inline:clamp(0px,1.6vw,22px)}
-.copy > svg,.privacy svg,.faq svg,#security>svg {color:var(--blue)}
-.copy h2,.privacy h2 {margin:14px 0 18px}
-.copy h2 {font-size:clamp(30px,3vw,40px)}
+.copy h2 svg,.privacy svg,.faq svg,#security>svg {color:var(--blue)}
+.privacy h2 {margin:14px 0 18px}
+.copy h2 {display:flex;align-items:center;gap:12px;font-size:clamp(28px,3vw,40px);margin-bottom:16px}
+.copy h2 span {text-wrap:balance}
 .copy p {font-size:17px;line-height:1.75}
 .copy .shortcut {font-size:14px;color:var(--quiet);margin-top:21px;display:flex;align-items:center;gap:9px}
-.shortcut kbd,.hint kbd {font-size:15px;line-height:1.5;padding:2px 9px;background:var(--paper)}
+.shortcut kbd,.hint kbd {font-size:15px;padding:2px 8px}
 .example {
   display:grid;grid-template-columns:100%;place-items:center;aspect-ratio:1.62;padding:6% 0;
-  background:var(--soft);border-radius:16px
+  background:var(--soft);border-radius:18px
 }
 .example picture {display:block}
 .pan {width:75%;min-width:0}
-.select .pan {width:92%}
+.select .pan {width:90%}
 .privacy {padding:var(--section) 0;background:var(--soft)}
 .privacy h3+p,.install li p {margin-top:8px}
 .privacy p+h3 {margin-top:26px}
@@ -129,13 +138,32 @@ figcaption button:focus-visible {outline-offset:-2px}
   content:counter(step);display:grid;place-items:center;width:25px;height:25px;flex:none;
   font-size:15px;font-weight:650;color:var(--blue);background:var(--tint);border-radius:50%
 }
-.hint {padding:12px 4px;margin-bottom:20px;min-height:88px;background:var(--soft);border-radius:14px;gap:13px;font-size:15px}
-.hint svg {width:20px;height:20px}
-.hint>svg {color:var(--quiet)}
-.hint span {gap:7px;font-weight:550}
-.hint span svg {color:var(--blue)}
-.hint .record {color:var(--blue)}
-.hint i {width:11px;height:11px;border-radius:50%;background:#25b762}
+/* Three non-interactive examples mirror the actions in the instructions. */
+.hint {
+  padding:14px;margin-bottom:20px;min-height:108px;gap:clamp(10px,1.2vw,18px);
+  background:var(--soft);border-radius:14px;font-size:15px
+}
+.hint>svg {color:var(--quiet);width:21px}
+.hint span {gap:6px;font-weight:550;white-space:nowrap}
+.transfer span {flex-direction:column;font-size:13px;min-width:76px}
+.transfer>svg {margin-bottom:27px}
+.folder {
+  position:relative;width:44px;height:31px;margin:7px 0 4px;
+  background:#288ad8;border-radius:4px 5px 5px 5px;box-shadow:0 2px 3px rgb(0 0 0 / 12%)
+}
+.folder:before {
+  content:"";position:absolute;top:-4px;left:0;width:19px;height:10px;
+  background:inherit;border-radius:4px 4px 0 0;transform:skewX(24deg);transform-origin:bottom
+}
+.folder:after {
+  content:"";position:absolute;inset:4px 0 0;border-radius:4px;
+  background:linear-gradient(#8cdcff,#51b4f3);box-shadow:inset 0 1px #cdf1ff
+}
+.record {color:var(--blue);background:var(--tint);padding:5px 10px;border-radius:8px}
+.status i {width:11px;height:11px;border-radius:50%;background:#20b15d}
+.lookup span {padding:5px 12px 5px 9px;background:var(--paper);border-radius:18px;box-shadow:inset 0 0 0 1px var(--line)}
+.lookup span svg {color:var(--quiet)}
+.lookup mark {border-radius:3px;color:#202023;background:#ffe39b;padding:0 2px}
 #security {
   display:flex;gap:14px;align-items:flex-start;padding:26px 0 0;
   border-top:1px solid var(--line);margin-top:36px;font-size:15px
@@ -168,9 +196,11 @@ details p {padding:0 24px 20px 0}
 footer {gap:32px;flex-wrap:wrap;padding:26px 0}
 footer .to-top {margin-right:auto}
 @media(max-width:1050px) {
-  .copy {padding:0}
   .copy p {font-size:16px}
   .install ol {gap:24px}
+  .hint {gap:7px;padding-inline:10px;font-size:14px}
+  .hint kbd {font-size:14px;padding-inline:6px}
+  .transfer span {min-width:64px}
   .utilities {gap:14px}
   .utilities .language:before {margin-right:7px}
   footer {gap:22px}
@@ -194,14 +224,19 @@ footer .to-top {margin-right:auto}
   .tour,.split,.install,.faq {max-width:580px}
   .scene,.split {grid-template-columns:100%;gap:26px}
   .favorites .example {order:0}
-  .copy h2,.privacy h2 {margin:10px 0 12px}
+  .privacy h2 {margin:10px 0 12px}
+  .copy h2 {margin-bottom:12px;font-size:34px}
+  /* The compact native panels are all 496 × 324 points. */
+  #demo {max-width:540px}
+  .screen {aspect-ratio:1.46;padding:3.5% 4%}
+  .screen picture:not(:first-child):not(:last-child) {width:100%}
+  .screen picture:is(:first-child,:last-child) img,.select img {border-radius:3.8% / 5.85%}
   .copy .shortcut {margin-top:14px}
-  .pan {max-width:460px}
-  .select .pan {max-width:none}
+  .pan,.select .pan {width:75%;max-width:460px}
   .install h2 {text-align:left;margin-bottom:30px}
   .install ol {grid-template-columns:1fr;gap:28px}
-  .install li {display:grid;grid-template-columns:180px 1fr;column-gap:22px}
-  .hint {grid-row:1/3;gap:5px;font-size:14px;margin:0}
+  .install li {display:grid;grid-template-columns:224px 1fr;column-gap:24px}
+  .hint {grid-row:1/3;margin:0}
   #security {padding-top:20px;gap:10px}
   .topic {display:block}
   .topic h3 {font-size:16px;padding-top:22px}
@@ -226,25 +261,29 @@ footer .to-top {margin-right:auto}
   .actions {margin:22px 0 14px;gap:10px}
   .button {min-height:48px;font-size:15px;gap:6px;padding:0 16px;border-radius:12px}
   .spec,.interface,.notice {font-size:13px}
+  .hero .spec,.hero .notice {line-height:1.55}
+  .hero .notice {margin-top:6px}
   .stage {margin-top:28px;padding-bottom:18px}
   .rail img {width:812px}
   .tour {padding-top:32px}
   h2,.copy h2 {font-size:clamp(27px,7.5vw,34px)}
   figcaption {display:grid;grid-template-columns:repeat(4,1fr);justify-items:center;padding:7px 8px 4px;gap:2px}
-  figcaption span {grid-row:1;grid-column:1/-1;margin:0;min-height:42px;display:grid;place-items:center;text-align:center;font-size:14px}
+  figcaption .caption {grid-row:1;grid-column:1/-1;margin:0;min-height:46px;align-content:center;text-align:center;font-size:14px}
   .screen img,.example img {box-shadow:0 10px 20px -10px rgb(0 0 0 / 22%)}
   .scene {gap:18px}
+  .copy h2 {gap:9px}
+  .copy h2 svg {width:22px}
+  .copy h2:lang(en) {font-size:clamp(25px,7vw,34px)}
   .example {padding:16px 0 46px;aspect-ratio:auto;position:relative}
-  .pan,.select .pan {width:92%}
+  .pan,.select .pan {width:90%}
   .zoom {display:grid;place-items:center;width:48px;height:44px;position:absolute;right:0;bottom:0;color:var(--body)}
   .zoom:focus-visible {outline-offset:-5px}
   .expanded .plus {display:none}
   .expanded .pan {width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
   .expanded picture {width:496px;padding:0 10px;box-sizing:content-box}
-  .select .expanded picture {width:732px}
   .expanded img {box-shadow:none}
   .install li {display:block}
-  .hint {margin:0 0 14px;gap:12px;min-height:64px;font-size:15px}
+  .hint {margin:0 0 14px;gap:14px;min-height:94px;font-size:15px}
   .install li h3 {font-size:19px}
   #security>svg {width:20px;height:20px}
   .faq-head {align-items:flex-start;flex-direction:column;gap:10px}
@@ -259,6 +298,8 @@ footer .to-top {margin-right:auto}
   .button svg {width:18px}
 }
 @media(max-width:359px) {
+  .platform {display:block}
+  .platform::before {content:none}
   :lang(en) .actions {flex-direction:column}
   :lang(en) .actions .button {width:min(272px,100%)}
   .actions .button {padding-inline:8px}
@@ -277,6 +318,12 @@ footer .to-top {margin-right:auto}
 @media(prefers-reduced-motion:no-preference) {
   html {scroll-behavior:smooth}
   .screen picture:not([hidden]) {animation:focus .32s ease-out}
+  .install li:hover .transfer img {animation:drag .9s ease-in-out}
+  .install li:hover .status i {animation:confirm .7s ease-out}
+  .install li:hover mark {animation:highlight .65s ease-out}
+  @keyframes drag {50% {transform:translate(22px,-4px)}}
+  @keyframes confirm {50% {box-shadow:0 0 0 5px rgb(32 177 93 / 18%)}}
+  @keyframes highlight {from {background-color:transparent;color:var(--ink)}}
   @keyframes focus {from {opacity:.66;transform:translateY(4px);filter:blur(2px)}}
   @supports (animation-timeline:view()) {
     .stage .rail {animation:lift linear both;animation-timeline:view();animation-range:entry 0% entry 88%}
