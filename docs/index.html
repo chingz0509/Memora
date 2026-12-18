@@ -18,8 +18,8 @@
   <meta name="theme-color" media="(prefers-color-scheme:dark)" content="#101217">
   <link rel="icon" type="image/png" sizes="32x32" href="assets/favicon-32.png">
   <link rel="icon" type="image/png" sizes="128x128" href="assets/favicon-128.png">
-  <link rel="stylesheet" href="site.css?v=2.0.1">
-  <script defer src="site.js"></script>
+  <link rel="stylesheet" href="site.css?v=2.1">
+  <script defer src="site.js?v=2.1"></script>
 </head>
 <body id="top">
 <a class="skip" href="#main">跳到正文</a>
@@ -32,9 +32,9 @@
     <a href="#faq">常见问题</a>
   </nav>
   <div class="utilities">
-    <a class="github" href="https://github.com/chingz0509/Memora">GitHub <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-    <a class="language" href="en/" lang="en" hreflang="en"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>English</a>
-    <button class="menu" aria-label="导航菜单" aria-expanded="false" aria-controls="nav" hidden><svg aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M3 16h18"/></svg></button>
+    <a class="github" href="https://github.com/chingz0509/Memora">GitHub <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+    <a class="language" href="en/" lang="en" hreflang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>English</a>
+    <button class="menu" aria-label="导航菜单" aria-expanded="false" aria-controls="nav" hidden><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h18M3 16h18"/></svg></button>
   </div>
 </header>
 <main id="main">
@@ -44,10 +44,9 @@
       <p class="lead">一款轻巧的 Mac 剪贴板管理工具。<br>按 <kbd>⇧⌘V</kbd>，找回复制过的文字、图片、链接和文件。</p>
       <div class="actions">
         <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>免费下载 Mac 版</a>
-        <a class="button secondary" href="#features" id="watch"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.9c0-1 1-1.6 1.9-1.1l12 7.1a1.25 1.25 0 0 1 0 2.2l-12 7.1C7 20.7 6 20.1 6 19.1Z" fill="currentColor" stroke="none"/></svg>观看演示</a>
+        <a class="button secondary" href="assets/demo.gif" id="watch" aria-controls="demo" aria-expanded="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.9c0-1 1-1.6 1.9-1.1l12 7.1a1.25 1.25 0 0 1 0 2.2l-12 7.1C7 20.7 6 20.1 6 19.1Z" fill="currentColor" stroke="none"/></svg>观看演示</a>
       </div>
       <p class="spec">0.6.9 免费测试版 · macOS 13+ · Apple 芯片与 Intel</p>
-
       <p class="notice">测试版未经 Apple 公证，首次打开可能被拦截。 <a href="#security">安装说明</a></p>
     </div>
     <div class="stage">
@@ -59,109 +58,198 @@
         <span>左右滑动查看卡片</span>
         <button aria-label="下一张卡片"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
       </div>
-    </div>
-  </section>
-  <section class="wrap tour" id="features" aria-labelledby="tour-heading">
-    <h2 id="tour-heading">找回来，接着用。</h2>
-    <div class="showcase">
-      <div class="scenes">
-        <div class="scene">
-          <h3><button disabled data-step="1" aria-controls="demo"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>搜到截图里的字</button></h3>
-          <p>输入关键词，按应用、日期或类型筛选。截图里的中英文也能搜，文字识别在 Mac 上完成。</p>
-        </div>
-        <div class="scene">
-          <h3><button disabled data-step="3" aria-controls="demo"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.2 6.5 7.1 1-5.1 5 1.2 7-6.4-3.4-6.4 3.4 1.2-7-5.1-5 7.1-1Z"/></svg>整理常用内容</button></h3>
-          <p>按 <kbd>⌘D</kbd> 收藏，按 <kbd>⌘P</kbd> 置顶。给常用回复加上备注，再按项目分组。</p>
-        </div>
-        <div class="scene">
-          <h3><button disabled data-step="4" aria-controls="demo"><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>一次选好，逐条粘贴</button></h3>
-          <p>按住 ⌘ 点选多条，合并复制或按顺序逐条使用。也可以先编辑，或用 <kbd>⇧ 回车</kbd> 去掉格式。</p>
-        </div>
-      </div>
-      <figure id="demo">
+      <figure id="demo" hidden>
         <div class="screen">
-          <img src="assets/browse.jpg" alt="按 ⇧⌘V，打开剪贴板历史">
-          <img src="assets/search.jpg" alt="搜索「东京」，同时找到清单和截图" hidden>
-          <img src="assets/star.jpg" alt="按 ⌘D，给清单加星" hidden>
-          <img src="assets/favorites.jpg" alt="打开「收藏」，再次查看清单" hidden>
-          <img src="assets/select.jpg" alt="多选清单和链接，按编号依次使用" hidden>
+          <picture>
+            <source media="(prefers-color-scheme:dark)" srcset="assets/browse-dark.jpg">
+            <img src="assets/browse.jpg?v=2.1" alt="按 ⇧⌘V，打开剪贴板历史" width="1464" height="648">
+          </picture>
+          <picture hidden>
+            <source media="(prefers-color-scheme:dark)" srcset="assets/search-dark.jpg">
+            <img src="assets/search.jpg?v=2.1" alt="搜索「东京」，同时找到清单和截图" width="992" height="648">
+          </picture>
+          <picture hidden>
+            <source media="(prefers-color-scheme:dark)" srcset="assets/star-dark.jpg">
+            <img src="assets/star.jpg?v=2.1" alt="按 ⌘D，给清单加星" width="992" height="648">
+          </picture>
+          <picture hidden>
+            <source media="(prefers-color-scheme:dark)" srcset="assets/favorites-dark.jpg">
+            <img src="assets/favorites.jpg?v=2.1" alt="打开「收藏」，再次查看清单" width="992" height="648">
+          </picture>
+          <picture hidden>
+            <source media="(prefers-color-scheme:dark)" srcset="assets/select-dark.jpg">
+            <img src="assets/select.jpg?v=2.1" alt="多选清单和链接，按编号依次使用" width="1464" height="648">
+          </picture>
         </div>
         <figcaption>
-          <button class="player" hidden aria-label="播放 8 秒演示" data-pause="暂停演示" data-play="播放 8 秒演示"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.9c0-1 1-1.6 1.9-1.1l12 7.1a1.25 1.25 0 0 1 0 2.2l-12 7.1C7 20.7 6 20.1 6 19.1Z" fill="currentColor" stroke="none"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
-          <span>按 ⇧⌘V，打开剪贴板历史</span>
-          <button hidden aria-label="上一步"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
-          <button hidden aria-label="下一步"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button class="player" aria-label="播放 8 秒演示" data-pause="暂停演示" data-play="播放 8 秒演示"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.9c0-1 1-1.6 1.9-1.1l12 7.1a1.25 1.25 0 0 1 0 2.2l-12 7.1C7 20.7 6 20.1 6 19.1Z" fill="currentColor" stroke="none"/></svg><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 5v14m8-14v14" stroke-width="4"/></svg></button>
+          <span aria-live="polite">按 ⇧⌘V，打开剪贴板历史</span>
+          <button aria-label="上一步"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 6-6 6 6 6"/></svg></button>
+          <button aria-label="下一步"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m9 6 6 6-6 6"/></svg></button>
+          <button class="close-demo" aria-label="关闭演示"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
         </figcaption>
-        <noscript><a href="assets/demo.gif">查看 8 秒演示</a></noscript>
       </figure>
     </div>
+  </section>
+  <section class="wrap tour" id="features" aria-label="核心功能">
+    <article class="scene search">
+      <div class="copy">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+        <h2>截图里的字，也能搜</h2>
+        <p>搜「东京」，旅行清单和车次截图一起出现。还可以按来源应用、日期或类型筛选记录。</p>
+        <p class="shortcut"><kbd>⌘F</kbd> 搜索记录</p>
+      </div>
+      <div class="example">
+        <div class="pan">
+          <picture>
+            <source media="(prefers-color-scheme:dark)" srcset="assets/search-dark.jpg">
+            <img src="assets/search.jpg?v=2.1" alt="东京旅行清单和车次截图中的「东京」同时高亮" width="992" height="648" loading="lazy">
+          </picture>
+        </div>
+        <button class="zoom" hidden aria-label="放大查看" data-in="放大查看" data-out="还原大小">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7.5 10.5h6"/><path class="plus" d="M10.5 7.5v6"/>
+          </svg>
+        </button>
+      </div>
+    </article>
+    <article class="scene favorites">
+      <div class="copy">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3.2 6.5 7.1 1-5.1 5 1.2 7-6.4-3.4-6.4 3.4 1.2-7-5.1-5 7.1-1Z"/></svg>
+        <h2>常用的，留在手边</h2>
+        <p>给旅行清单加星，置顶出发前要看的内容。给路线链接写下备注，再把相关记录放进同一分组。</p>
+        <p class="shortcut"><kbd>⌘D</kbd> 收藏或取消收藏</p>
+      </div>
+      <div class="example">
+        <div class="pan">
+          <picture>
+            <source media="(prefers-color-scheme:dark)" srcset="assets/favorites-dark.jpg">
+            <img src="assets/favorites.jpg?v=2.1" alt="收藏中置顶的旅行清单和带路线备注的链接" width="992" height="648" loading="lazy">
+          </picture>
+        </div>
+        <button class="zoom" hidden aria-label="放大查看" data-in="放大查看" data-out="还原大小">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7.5 10.5h6"/><path class="plus" d="M10.5 7.5v6"/>
+          </svg>
+        </button>
+      </div>
+    </article>
+    <article class="scene select">
+      <div class="copy">
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg>
+        <h2>选好顺序，逐条粘贴</h2>
+        <p>按住 ⌘ 依次选中清单和链接，点「顺序粘贴」，按编号逐条使用。也可以合并复制、编辑文字或去掉格式。</p>
+        <p class="shortcut"><kbd>⌃⌥⌘V</kbd> 继续下一条</p>
+      </div>
+      <div class="example">
+        <div class="pan">
+          <picture>
+            <source media="(prefers-color-scheme:dark)" srcset="assets/select-dark.jpg">
+            <img src="assets/select.jpg?v=2.1" alt="清单标为第 1 条，链接标为第 2 条，顶部可选择顺序粘贴或合并复制" width="1464" height="648" loading="lazy">
+          </picture>
+        </div>
+        <button class="zoom" hidden aria-label="放大查看" data-in="放大查看" data-out="还原大小">
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+            <circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5M7.5 10.5h6"/><path class="plus" d="M10.5 7.5v6"/>
+          </svg>
+        </button>
+      </div>
+    </article>
   </section>
   <section class="privacy" id="privacy">
     <div class="wrap split">
       <div>
-        <svg aria-hidden="true" width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.8 5v6c0 5 3.4 8.9 8.2 11 4.8-2.1 8.2-6 8.2-11V5Z"/><path d="m8.6 11.6 2.3 2.3 4.8-4.8"/></svg>
-        <h2>留在本机，<br>留多久由你决定。</h2>
-        <a href="https://github.com/chingz0509/Memora/blob/main/docs/privacy.md">了解隐私与存储 <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+        <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.8 5v6c0 5 3.4 8.9 8.2 11 4.8-2.1 8.2-6 8.2-11V5Z"/><path d="m8.6 11.6 2.3 2.3 4.8-4.8"/></svg>
+        <h2>记录留在本机，<br>保留多久由你定。</h2>
+        <a href="https://github.com/chingz0509/Memora/blob/main/docs/privacy.md">了解隐私与存储 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
       </div>
       <div>
         <h3>无需注册，也不收集使用统计</h3>
         <p>首次打开只显示示例。点击「开启记录」后，Memora 才会读取新复制的内容。复制敏感信息前可暂停记录，或提前排除指定应用。</p>
         <h3>默认退出清空，包括收藏</h3>
-        <p>想在下次打开时继续使用，可在「设置 → 历史记录」选择「仅加密保存收藏」或「加密保存全部」。也可以导出加密备份。</p>
+        <p>想在下次打开时继续使用，可在「设置 → 历史记录」选择「仅加密保存收藏」或「加密保存全部」。也能导出加密备份。</p>
       </div>
     </div>
   </section>
   <section class="wrap install" id="install">
-    <h2>三步找回上一句。</h2>
+    <h2>三步找回上一句</h2>
     <ol>
-      <li><h3>把 Memora 放进应用程序</h3><p>解压 ZIP，把 Memora 拖进「应用程序」，再双击打开。若 macOS 阻止打开，请先看下方安全说明。</p></li>
-      <li><h3>点「开启记录」</h3><p>在备忘录里复制「周六看展」，等一秒，再复制「下午三点」。若系统询问粘贴权限，允许后才能记录。</p></li>
-      <li><h3>按 <kbd>⇧⌘V</kbd> 搜索</h3><p>搜索「看展」，选中第一句。按回车复制，再按 <kbd>⌘V</kbd> 粘贴。也可以点菜单栏的 M 打开面板。</p></li>
+      <li>
+        <div class="hint" aria-hidden="true"><img src="assets/favicon-128.png" width="32" height="32" alt=""><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M3 17V6a2 2 0 0 1 2-2h5l2.5 3H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2ZM3 10h18"/></svg>应用程序</span></div>
+        <h3>安装 Memora</h3>
+        <p>解压 ZIP，将 Memora 拖进「应用程序」，双击打开。若系统拦截，请先看下方说明。</p>
+      </li>
+      <li>
+        <div class="hint" aria-hidden="true"><span class="record"><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M7 5.5 18 12 7 18.5Z"/></svg>开启记录</span><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><i></i></div>
+        <h3>开启记录</h3>
+        <p>点「开启记录」。在备忘录复制「周六看展」，等一秒，再复制「下午三点」。如有提示，请允许粘贴。</p>
+      </li>
+      <li>
+        <div class="hint" aria-hidden="true"><kbd>⇧⌘V</kbd><svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none"><path d="M4 12h16m-6-6 6 6-6 6"/></svg><span><svg aria-hidden="true" width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>看展</span></div>
+        <h3>找回上一句</h3>
+        <p>按 <kbd>⇧⌘V</kbd> 或点菜单栏的 M，搜「看展」。回车复制，再到目标位置按 <kbd>⌘V</kbd> 粘贴。</p>
+      </li>
     </ol>
     <aside id="security">
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.8 5v6c0 5 3.4 8.9 8.2 11 4.8-2.1 8.2-6 8.2-11V5Z"/><path d="m8.6 11.6 2.3 2.3 4.8-4.8"/></svg>
       <div>
         <h3>安装前请注意</h3>
-        <p>测试版使用本地临时签名，未经 Apple 公证。macOS 可能无法验证开发者。遇到拦截，请暂停安装并阅读<a href="https://support.apple.com/zh-cn/102445">Apple 官方安全说明</a>。来源或完整性存疑、系统提示损坏或存在恶意软件时，请停止安装。请勿关闭系统安全保护。</p>
+        <p>测试版使用本地临时签名，未经 Apple 公证。macOS 可能无法验证开发者。遇到拦截，请暂停安装并阅读 <a href="https://support.apple.com/zh-cn/102445">Apple 官方安全说明</a>。来源或完整性存疑、系统提示损坏或存在恶意软件时，请停止安装。请勿关闭系统安全保护。</p>
         <p>通用版面向 macOS 13 及以上，尚未在 macOS 13 或 Intel 真机上验证。</p>
-        <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.9">版本说明与 SHA-256 校验值 <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.9">版本说明与 SHA-256 校验值 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
       </div>
     </aside>
   </section>
-  <section id="faq" class="wrap split faq">
-    <div>
+  <section id="faq" class="wrap faq">
+    <div class="faq-head">
       <h2>常见问题</h2>
-      <a href="https://github.com/chingz0509/Memora/blob/main/docs/guide.md">完整使用指南 <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
+      <a href="https://github.com/chingz0509/Memora/blob/main/docs/guide.md">完整使用指南 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-6-6 6 6-6 6"/></svg></a>
     </div>
-    <div>
+    <div class="topic">
       <h3>安装与升级</h3>
-      <details><summary>我的 Mac 应该下载哪个版本？</summary><p>Apple 芯片与 Intel Mac 使用同一份通用安装包。最低目标系统为 macOS 13。软件界面目前为简体中文。</p></details>
-      <details><summary>怎么更新？旧记录会保留吗？</summary><p>在「设置 → 关于」检查更新。自动检查默认关闭。升级前先保存需要的内容，导出加密备份，再退出旧版，用新版替换「应用程序」中的 Memora。原保存设置不变。回退到早期版本可能丢失数据。</p></details>
-      <h3>日常使用</h3>
-      <details><summary>快捷键没反应，怎么打开面板？</summary><p>点菜单栏的 M，或再次打开 Memora。即使还在示例模式也能呼出面板。若快捷键被占用，退出冲突应用后点「重试」，或点「更换快捷键」。</p></details>
-      <details><summary>怎样截图并搜索图里的字？</summary><p>开启记录后按 <kbd>⌥⌘A</kbd> 框选，首次使用需允许屏幕录制。识别完成后按 <kbd>⇧⌘V</kbd> 搜索图中文字。也可在「设置 → 隐私」开启「自动收录系统截图」，仅收录新保存的系统截图。</p></details>
-      <details><summary>能直接粘贴或连续粘贴吗？</summary><p>默认按回车只复制。要直接粘贴，在「设置 → 通用」开启并授权辅助功能。多选后点「顺序粘贴」使用第一条，按 <kbd>⌃⌥⌘V</kbd> 逐条继续。未开启直接粘贴时，每条需手动按 <kbd>⌘V</kbd>。</p></details>
-      <h3>隐私与存储</h3>
-      <details><summary>记录会上传吗？什么时候会联网？</summary><p>历史记录在本机处理，不做云端同步。检查更新时会访问 GitHub。主动确认获取网页标题或图标后，才会访问所选网址。</p></details>
-      <details><summary>加密保存后，内容会保留多久？</summary><p>仅保存收藏时，未加星的记录退出即清空。保存全部时，普通记录默认保留 7 天，容量不足可能提前清理。收藏、置顶和分组记录默认不过期，手动设置的到期时间仍生效。</p></details>
-      <p class="feedback"><a href="https://github.com/chingz0509/Memora/issues/new">反馈问题 <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a> 反馈公开可见，请使用示例数据。</p>
+      <div>
+        <details><summary>我的 Mac 应该下载哪个版本？</summary><p>Apple 芯片与 Intel Mac 使用同一份通用安装包。最低目标系统为 macOS 13。软件界面目前为简体中文。</p></details>
+        <details><summary>怎么更新？旧记录会保留吗？</summary><p>在「设置 → 关于」检查更新。自动检查默认关闭。升级前先保存需要的内容，导出加密备份，再退出旧版，用新版替换「应用程序」中的 Memora。原保存设置不变。回退到早期版本可能丢失数据。</p></details>
+      </div>
     </div>
+    <div class="topic">
+      <h3>日常使用</h3>
+      <div>
+        <details><summary>快捷键没反应，怎么打开面板？</summary><p>点菜单栏的 M，或再次打开 Memora。即使还在示例模式也能呼出面板。若快捷键被占用，退出冲突应用后点「重试」，或点「更换快捷键」。</p></details>
+        <details><summary>怎样截图并搜索图里的字？</summary><p>开启记录后按 <kbd>⌥⌘A</kbd> 框选，首次使用需允许屏幕录制。识别完成后按 <kbd>⇧⌘V</kbd> 搜索图中文字。也可在「设置 → 隐私」开启「自动收录系统截图」，仅收录新保存的系统截图。</p></details>
+        <details><summary>能直接粘贴或连续粘贴吗？</summary><p>默认按回车只复制。要直接粘贴，在「设置 → 通用」开启并授权辅助功能。多选后点「顺序粘贴」使用第一条，按 <kbd>⌃⌥⌘V</kbd> 逐条继续。未开启直接粘贴时，每条需手动按 <kbd>⌘V</kbd>。</p></details>
+      </div>
+    </div>
+    <div class="topic">
+      <h3>隐私与存储</h3>
+      <div>
+        <details><summary>记录会上传吗？什么时候会联网？</summary><p>历史记录在本机处理，不做云端同步。检查更新时会访问 GitHub。主动确认获取网页标题或图标后，才会访问所选网址。</p></details>
+        <details><summary>加密保存后，内容会保留多久？</summary><p>仅保存收藏时，未加星的记录退出即清空。保存全部时，普通记录默认保留 7 天，容量不足可能提前清理。收藏、置顶和分组记录默认不过期，手动设置的到期时间仍生效。</p></details>
+      </div>
+    </div>
+    <p class="feedback"><a href="https://github.com/chingz0509/Memora/issues/new">反馈问题 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a> 反馈公开可见，请使用示例数据。</p>
   </section>
   <section class="closing">
-    <img src="assets/favicon-128.png" alt="" width="72" height="72" loading="lazy">
-    <h2>下次复制，随时找回。</h2>
-    <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>免费下载 Mac 版</a>
-    <p class="spec">0.6.9 测试版 · 构建 24 · ZIP · 8.6 MB</p>
-    <p class="notice">测试版未经 Apple 公证，首次打开可能被拦截。 <a href="#security">安装说明</a></p>
+    <div class="wrap">
+      <img src="assets/favicon-128.png" alt="" width="58" height="58" loading="lazy">
+      <div>
+        <h2>Memora for Mac</h2>
+        <p class="spec">0.6.9 测试版 · 构建 24 · ZIP · 8.6 MB</p>
+      </div>
+      <div>
+        <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>免费下载 Mac 版</a>
+        <p class="notice">测试版未经 Apple 公证，首次打开可能被拦截。 <a href="#security">安装说明</a></p>
+      </div>
+    </div>
   </section>
 </main>
 <footer class="wrap">
-  <a class="logo" href="#top"><picture><source media="(prefers-color-scheme:dark)" srcset="assets/wordmark-dark.png"><img width="132" src="assets/wordmark.png" alt="Memora"></picture></a>
+  <a href="#top" class="to-top">回到顶部 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V4m-6 6 6-6 6 6"/></svg></a>
   <a href="https://github.com/chingz0509/Memora/blob/main/docs/guide.md">使用指南</a>
   <a href="https://github.com/chingz0509/Memora/blob/main/docs/privacy.md">隐私说明</a>
   <a href="https://github.com/chingz0509/Memora/releases">全部版本</a>
-  <a href="https://github.com/chingz0509/Memora">GitHub <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
-  <a class="language" href="en/" lang="en" hreflang="en"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>English</a>
+  <a href="https://github.com/chingz0509/Memora">GitHub <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+  <a class="language" href="en/" lang="en" hreflang="en"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9.5"/><ellipse cx="12" cy="12" rx="4.2" ry="9.5"/><path d="M3 12h18"/></svg>English</a>
 </footer>
 </body>
 </html>

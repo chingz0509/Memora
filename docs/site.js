@@ -54,19 +54,19 @@ rail.addEventListener('scroll', updateRail);
 new ResizeObserver(updateRail).observe(rail);
 updateRail();
 
-const shots = Array.from(document.querySelectorAll('.screen img'));
-const scenes = Array.from(document.querySelectorAll('.scene button'));
-const [play, prev, next] = document.querySelectorAll('figcaption button');
-const caption = $('figcaption span');
+// Swap the hero preview for a user-controlled, inline walkthrough.
 const demo = $('#demo');
+const watch = $('#watch');
+const shots = Array.from(demo.querySelectorAll('picture'));
+const [play, prev, next, closeDemo] = demo.querySelectorAll('button');
+const caption = demo.querySelector('figcaption span');
 let frame = 0;
 let timer;
+
 function show(index) {
   frame = (index + shots.length) % shots.length;
   shots.forEach((shot, i) => { shot.hidden = i !== frame; });
-  caption.textContent = shots[frame].alt;
-  const active = frame < 2 ? 0 : frame < 4 ? 1 : 2;
-  scenes.forEach((button, i) => button.setAttribute('aria-pressed', String(i === active)));
+  caption.textContent = shots[frame].querySelector('img').alt;
 }
 function pause() {
   clearInterval(timer);
@@ -84,28 +84,52 @@ function start() {
     else show(frame + 1);
   }, 1600);
 }
-for (const button of [play, prev, next]) button.hidden = false;
+function dismissDemo() {
+  pause();
+  demo.hidden = true;
+  watch.setAttribute('aria-expanded', 'false');
+  rail.hidden = false;
+  updateRail();
+  watch.focus();
+}
 play.onclick = () => timer ? pause() : start();
 prev.onclick = () => { pause(); show(frame - 1); };
 next.onclick = () => { pause(); show(frame + 1); };
+closeDemo.onclick = dismissDemo;
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
-function reveal() {
-  const rect = demo.getBoundingClientRect();
-  if (rect.top < 0 || rect.bottom > innerHeight) demo.scrollIntoView({block:'center'});
-}
-scenes.forEach(button => {
-  button.disabled = false;
-  button.onclick = () => {
-    pause();
-    show(Number(button.dataset.step));
-    reveal();
-  };
+document.addEventListener('keydown', event => {
+  if (event.key === 'Escape' && !demo.hidden && demo.contains(document.activeElement)) dismissDemo();
 });
-$('#watch').onclick = event => {
+watch.onclick = event => {
+  if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
   event.preventDefault();
-  reveal();
-  play.focus({preventScroll:true});
+  rail.hidden = true;
+  paging.hidden = true;
+  demo.hidden = false;
+  watch.setAttribute('aria-expanded', 'true');
   show(0);
+  play.focus({preventScroll:true});
+  demo.scrollIntoView({block:'nearest'});
   start();
 };
-show(0);
+
+// On phones, open each screenshot at its native point size for closer reading.
+const small = matchMedia('(max-width: 600px)');
+document.querySelectorAll('.example').forEach(example => {
+  const button = example.querySelector('.zoom');
+  const pan = example.querySelector('.pan');
+  function setZoom(expanded) {
+    button.hidden = !small.matches;
+    button.setAttribute('aria-label', expanded ? button.dataset.out : button.dataset.in);
+    example.classList.toggle('expanded', expanded);
+    pan.tabIndex = expanded ? 0 : -1;
+    if (!expanded) pan.scrollLeft = 0;
+  }
+  button.onclick = () => {
+    const top = button.getBoundingClientRect().top;
+    setZoom(!example.classList.contains('expanded'));
+    window.scrollBy({top: button.getBoundingClientRect().top - top, behavior:'instant'});
+  };
+  small.addEventListener('change', () => setZoom(false));
+  setZoom(false);
+});
