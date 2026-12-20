@@ -40,7 +40,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var skipKeyRef: EventHotKeyRef?
     var clearTimer: Timer?
     var clearRevision: Int?
-    @Published var keepOpen = false
+    var outsidePanelClickMonitor: Any?
+    @Published var keepOpen = false {
+        didSet { panel?.hidesOnDeactivate = !keepOpen }
+    }
     @Published var partialFiles: PartialFiles?
     var resultCache: (key: ResultKey, items: [Clip])?
     var deadlineTimer: Timer?
@@ -187,7 +190,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary,.transient]
-        panel.hidesOnDeactivate = false
+        panel.hidesOnDeactivate = !keepOpen
         panel.isReleasedWhenClosed = false
         panel.delegate = self
         let backdrop = NSVisualEffectView(frame: panel.contentRect(forFrameRect: panel.frame))
@@ -539,14 +542,17 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         recognizeNextImage()
         return true
     }
-    func dismiss() {
+    func dismiss() { dismiss(restoringFocus: true) }
+
+    func dismiss(restoringFocus: Bool) {
         let wasKey = panel.isKeyWindow
         cancelPanelPresentation()
+        stopMonitoringPanelClicks()
         panel.orderOut(nil)
         lockIfHidden()
         endSelection()
         closePreview()
-        if wasKey { restoreFocus(to: destination) }
+        if restoringFocus && wasKey { restoreFocus(to: destination) }
     }
     static func shortcutIndex(_ key: UInt16) -> Int? {
         [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,

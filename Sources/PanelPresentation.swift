@@ -12,11 +12,38 @@ import AppKit
         guard notification.object as? NSWindow === panel, !settlingPanel else { return }
         let id = presentationID
         DispatchQueue.main.async { [weak self] in
-            guard let self, self.presentationID == id, !self.keepOpen,
-                  self.panel.isVisible, !self.panel.isKeyWindow,
-                  self.panel.attachedSheet == nil else { return }
-            self.dismiss()
+            guard let self, self.presentationID == id, !self.panel.isKeyWindow else { return }
+            self.dismissUnpinnedPanel()
         }
+    }
+
+    func applicationDidResignActive(_ notification: Notification) {
+        dismissUnpinnedPanel()
+    }
+
+    private func dismissUnpinnedPanel() {
+        guard let panel, !keepOpen, panel.attachedSheet == nil,
+              panel.isVisible || outsidePanelClickMonitor != nil else { return }
+        dismiss(restoringFocus: false)
+    }
+
+    private func monitorOutsidePanelClicks() {
+        #if !PREVIEW
+        guard outsidePanelClickMonitor == nil else { return }
+        outsidePanelClickMonitor = NSEvent.addGlobalMonitorForEvents(
+            matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
+        ) { [weak self] _ in
+            MainActor.assumeIsolated {
+                guard let self, let panel = self.panel, !panel.frame.contains(NSEvent.mouseLocation) else { return }
+                self.dismissUnpinnedPanel()
+            }
+        }
+        #endif
+    }
+
+    func stopMonitoringPanelClicks() {
+        if let monitor = outsidePanelClickMonitor { NSEvent.removeMonitor(monitor) }
+        outsidePanelClickMonitor = nil
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
@@ -98,6 +125,7 @@ import AppKit
         else { NSApp.activate(ignoringOtherApps: true) }
         #endif
         panel.makeKeyAndOrderFront(nil)
+        monitorOutsidePanelClicks()
         focus += 1
 
         // AppKit can restore the previous key window at the end of launch or
@@ -109,7 +137,7 @@ import AppKit
                   self.settingsWindow?.isKeyWindow != true, !panel.isMiniaturized,
                   !panel.isKeyWindow || !panel.isVisible || NSApp.isHidden else { return }
             if let origin, let current = self.targetApp, current.processIdentifier != origin.processIdentifier {
-                if !self.keepOpen { self.dismiss() }
+                self.dismissUnpinnedPanel()
                 return
             }
             if NSApp.isHidden { NSApp.unhideWithoutActivation() }
