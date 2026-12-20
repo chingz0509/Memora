@@ -120,8 +120,10 @@ import CryptoKit
                 await wait()
                 precondition(!panel.isVisible)
                 statusClick()
+                await wait(35)
+                model.applicationDidResignActive(Notification(name: NSApplication.didResignActiveNotification, object: app))
                 await wait()
-                check("menu bar")
+                check("menu bar after transient deactivation")
                 if panel.screen == hotKeyScreen {
                     precondition(panel.frame == hotKeyFrame, "Menu bar and shortcut must use the same panel position")
                 }

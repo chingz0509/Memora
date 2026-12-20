@@ -18,7 +18,13 @@ import AppKit
     }
 
     func applicationDidResignActive(_ notification: Notification) {
-        dismissUnpinnedPanel()
+        // Status-item tracking can deactivate the app while presentation is still settling.
+        guard !settlingPanel else { return }
+        let id = presentationID
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.presentationID == id, !NSApp.isActive else { return }
+            self.dismissUnpinnedPanel()
+        }
     }
 
     private func dismissUnpinnedPanel() {
@@ -34,11 +40,18 @@ import AppKit
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
         ) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, let panel = self.panel, !panel.frame.contains(NSEvent.mouseLocation) else { return }
+                guard let self, let panel = self.panel else { return }
+                let point = NSEvent.mouseLocation
+                guard !panel.frame.contains(point), !self.isOverStatusItem(point) else { return }
                 self.dismissUnpinnedPanel()
             }
         }
         #endif
+    }
+
+    private func isOverStatusItem(_ point: NSPoint) -> Bool {
+        guard let button = status?.button, let window = button.window else { return false }
+        return window.convertToScreen(button.convert(button.bounds, to: nil)).contains(point)
     }
 
     func stopMonitoringPanelClicks() {
@@ -120,13 +133,8 @@ import AppKit
         panel.setFrame(Self.panelFrame(in: screen.visibleFrame, prefs: prefs, pointer: pointer), display: true)
         settlingPanel = true
         let id = presentationID
-        #if !PREVIEW
-        if #available(macOS 14.0, *) { NSApp.activate() }
-        else { NSApp.activate(ignoringOtherApps: true) }
-        #endif
-        panel.makeKeyAndOrderFront(nil)
         monitorOutsidePanelClicks()
-        focus += 1
+        focusPanel(panel)
 
         // AppKit can restore the previous key window at the end of launch or
         // status-item tracking. Retry once, never after an explicit dismissal.
@@ -141,9 +149,17 @@ import AppKit
                 return
             }
             if NSApp.isHidden { NSApp.unhideWithoutActivation() }
-            panel.orderFrontRegardless()
-            panel.makeKeyAndOrderFront(nil)
-            self.focus += 1
+            self.focusPanel(panel)
         }
+    }
+
+    private func focusPanel(_ panel: NSPanel) {
+        #if !PREVIEW
+        if #available(macOS 14.0, *) { NSApp.activate() }
+        else { NSApp.activate(ignoringOtherApps: true) }
+        #endif
+        panel.orderFrontRegardless()
+        panel.makeKeyAndOrderFront(nil)
+        focus += 1
     }
 }

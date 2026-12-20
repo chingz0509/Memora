@@ -41,9 +41,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var clearTimer: Timer?
     var clearRevision: Int?
     var outsidePanelClickMonitor: Any?
-    @Published var keepOpen = false {
-        didSet { panel?.hidesOnDeactivate = !keepOpen }
-    }
+    @Published var keepOpen = false
     @Published var partialFiles: PartialFiles?
     var resultCache: (key: ResultKey, items: [Clip])?
     var deadlineTimer: Timer?
@@ -190,7 +188,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         panel.isFloatingPanel = true
         panel.level = .floating
         panel.collectionBehavior = [.canJoinAllSpaces,.fullScreenAuxiliary,.transient]
-        panel.hidesOnDeactivate = !keepOpen
+        panel.hidesOnDeactivate = false
         panel.isReleasedWhenClosed = false
         panel.delegate = self
         let backdrop = NSVisualEffectView(frame: panel.contentRect(forFrameRect: panel.frame))
