@@ -19,14 +19,26 @@ import IOKit.hidsystem
         return true
     }
 
+    func requestPasteAccess() {
+        #if !PREVIEW
+        prefs.pasteAccessRequested = true
+        needsPasteAccess = !CGRequestPostEventAccess()
+        #endif
+    }
+
+    private func handleMissingPasteAccess(forSequence: Bool) {
+        needsPasteAccess = true
+        if prefs.pasteAccessRequested != true { requestPasteAccess() }
+        feedback.display(forSequence ? "已复制，请按 ⌘V，再跳过本条" : "已复制，请按 ⌘V")
+    }
+
     func pasteIfSafe(to target: NSRunningApplication?, change: Int, sequenceID: UUID? = nil) {
         guard let target, !target.isTerminated else {
             feedback.display("已复制，请在目标应用按 ⌘V")
             return
         }
         guard CGPreflightPostEventAccess() else {
-            needsPasteAccess = true
-            feedback.display("已复制，请按 ⌘V。想直接粘贴，可在 Memora 设置中授权。")
+            handleMissingPasteAccess(forSequence: sequenceID != nil)
             return
         }
         needsPasteAccess = false
@@ -41,11 +53,14 @@ import IOKit.hidsystem
                 self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
                 return
             }
+            guard CGPreflightPostEventAccess() else {
+                self.handleMissingPasteAccess(forSequence: sequenceID != nil)
+                return
+            }
             guard self.presentationID == presentation,
                   (!self.panel.isVisible || (self.keepOpen && !self.panel.isKeyWindow)),
                   !target.isTerminated, !self.screenshot.active,
                   self.targetApp?.processIdentifier == target.processIdentifier,
-                  CGPreflightPostEventAccess(),
                   let source = CGEventSource(stateID: .combinedSessionState),
                   let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
                   let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {

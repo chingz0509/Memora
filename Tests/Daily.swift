@@ -74,7 +74,6 @@ import CryptoKit
         model.setPersistence(false)
         print("Filtered groups, command and shift selection, cancel, protected count and persisted deletion passed")
 
-        model.prefs.paste = true
         model.startEditing(incoming)
         precondition(model.draft == incoming.content)
         model.draft = "edited\nsecond line"
@@ -140,7 +139,6 @@ import CryptoKit
         next.restoreRecording()
         precondition(!next.recording && next.resumeTimer == nil && next.prefs.pauseUntil == nil)
         model.clearHistory()
-        model.prefs.paste = false
         precondition(model.prefs.appLock == nil && model.prefs.filterSensitive == nil && model.clearTimer == nil)
         for input in ["验证码：384215", "987654", "Password: example", "api_key=dummy", "-----BEGIN PRIVATE KEY-----", "OTP 1234"] {
             precondition(SensitiveText.matches(input), "missed sample")

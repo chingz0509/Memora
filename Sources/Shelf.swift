@@ -75,6 +75,9 @@ struct Shelf: View {
             Button("软件更新…", action: model.showUpdates)
             Button("设置…", action: model.openSettings).keyboardShortcut(",")
             Button("顺序粘贴", action: model.openSequence).disabled(model.locked)
+            if model.needsPasteAccess {
+                Button("允许直接粘贴…", action: model.requestPasteAccess)
+            }
             Button(recordLabel, action: model.record)
             if model.recording || model.pauseHint != nil {
                 Menu(model.pauseHint ?? "定时暂停") { PauseOptions(model: model) }
@@ -108,7 +111,7 @@ struct Shelf: View {
             Button("清空全部记录…") { model.prepareClear(); model.clear = true }.disabled(model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil)
             Divider()
             Text(model.retentionHint)
-            Text(model.shortcut ? model.prefs.hotkey.0 + (model.prefs.paste ? " 唤出　↩ 尝试粘贴" : " 唤出　↩ 复制　⌘V 粘贴") : "快捷键不可用，请点菜单栏图标")
+            Text(model.shortcut ? model.prefs.hotkey.0 + " 唤出　↩ 粘贴　⌘C 复制" : "快捷键不可用，请点菜单栏图标")
             Button("退出 Memora") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
             Image(systemName: "ellipsis")
@@ -394,12 +397,8 @@ struct Shelf: View {
         !model.storageMessage.isEmpty || model.accessDenied || !model.capacityWarning.isEmpty
     }
 
-    private var showPasteAccess: Bool {
-        model.needsPasteAccess && (model.prefs.paste || model.prefs.quickPaste == true)
-    }
-
     private var warningHeight: CGFloat {
-        (hasStorageWarning ? 28 : 0) + (model.demo || !model.shortcutWarning.isEmpty ? 32 : 0) + (showPasteAccess ? 28 : 0)
+        (hasStorageWarning ? 28 : 0) + (model.demo || !model.shortcutWarning.isEmpty ? 32 : 0)
     }
 
     private func warningText(_ message: String, short: String) -> some View {
@@ -415,13 +414,6 @@ struct Shelf: View {
     @ViewBuilder private var warnings: some View {
         if !model.shortcutWarning.isEmpty || model.demo {
             LaunchHint(model: model)
-        }
-        if showPasteAccess {
-            Button("直接粘贴需要授权 · 前往设置") {
-                model.settingsPage = 0
-                model.openSettings()
-            }.buttonStyle(.link).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
-                .padding(.horizontal, 14)
         }
         if hasStorageWarning {
             HStack(spacing: 16) {

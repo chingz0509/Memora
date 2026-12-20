@@ -60,11 +60,9 @@ import CryptoKit
         model.poll()
         precondition(model.history.clips.first?.content == "pending" && board.string(forType: .string) == second.content)
         precondition(model.feedback.message == "已复制")
-        model.prefs.paste = true
         model.destination = nil
         model.choose(first)
         precondition(model.feedback.message?.contains("⌘V") == true && board.string(forType: .string) == first.content)
-        model.prefs.paste = false
         model.feedback.hideMessage()
         model.record()
         precondition(!model.recording && model.timer == nil)
@@ -231,6 +229,9 @@ import CryptoKit
         host.layoutSubtreeIfNeeded()
         panel.displayIfNeeded()
         precondition(host.bounds.size == frame.size)
+        var legacy = try! JSONSerialization.jsonObject(with: JSONEncoder().encode(model.prefs)) as! [String: Any]
+        legacy["paste"] = false
+        model.prefs = try! JSONDecoder().decode(Preferences.self, from: JSONSerialization.data(withJSONObject: legacy))
         model.query = "Even"
         let before = board.changeCount
         model.chooseNumber(8)
@@ -375,7 +376,6 @@ import CryptoKit
                 model.deletion = nil
                 for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
                 precondition(panel.attachedSheet == nil && model.history.clips.count == 2)
-                model.prefs.paste = true
                 model.select(1)
                 key(8, "c", .command)
                 precondition(!panel.isVisible && board.string(forType: .string) == "second" && model.feedback.message == "已复制")
@@ -389,7 +389,6 @@ import CryptoKit
                 print("Search select-all and clear, layered Escape, batch favorite, protected confirmation, copy-only shortcut passed")
                 model.feedback.hideMessage()
                 print("New group sheet, named membership, plain/rich Return and Cmd-C merge passed")
-                model.prefs.paste = false
                 model.prefs.panelWidth = 760
                 model.prefs.panelHeight = 364
                 model.prefs.panelPosition = PanelPosition.center.rawValue
@@ -686,7 +685,7 @@ import CryptoKit
             model.openSettings()
             await settle()
             precondition(!panel.isVisible && model.settingsWindow?.isVisible == true)
-            precondition(!model.prefs.persist && model.prefs.recordsAtLaunch && !model.prefs.paste)
+            precondition(!model.prefs.persist && model.prefs.recordsAtLaunch)
             model.showUpdates()
             await settle()
             precondition(model.settingsPage == 3 && model.settingsWindow?.isVisible == true)

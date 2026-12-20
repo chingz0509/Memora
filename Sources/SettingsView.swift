@@ -28,7 +28,6 @@ struct SettingsView: View {
     @FlagState private var confirmClear = false
     @FlagState private var login = false
     @NoteState private var loginNote = ""
-    @FlagState private var trusted = false
     private var version: String { AppVersion.current.version }
     private let sections = ["通用", "历史记录", "隐私", "关于", "分组"]
     private let symbols = ["gearshape", "clock.arrow.circlepath", "hand.raised", "info.circle", "folder"]
@@ -37,8 +36,6 @@ struct SettingsView: View {
         #if !PREVIEW
         login = SMAppService.mainApp.status == .enabled
         if login { loginNote = "" }
-        trusted = CGPreflightPostEventAccess()
-        if trusted { model.needsPasteAccess = false }
         if SMAppService.mainApp.status == .requiresApproval {
             loginNote = "请在系统设置的「登录项」中批准 Memora。"
         }
@@ -56,20 +53,7 @@ struct SettingsView: View {
     }
     private var general: some View {
         Group {
-            SettingsGroup("使用历史记录时") {
-                Picker("取用方式", selection: $model.prefs.paste) {
-                    Text("复制，再手动粘贴").tag(false)
-                    Text("粘贴到刚才的应用").tag(true)
-                }.pickerStyle(.radioGroup)
-                if (model.prefs.paste || model.prefs.quickPaste == true) && !trusted {
-                    Text("直接粘贴需要系统授权。授权前，复制后按 ⌘V。")
-                        .font(.callout).foregroundStyle(.secondary)
-                    Button("前往授权") {
-                        trusted = CGRequestPostEventAccess()
-                        if trusted { model.needsPasteAccess = false }
-                    }
-                }
-                Divider()
+            SettingsGroup("粘贴") {
                 Picker("文字格式", selection: Binding(get: { model.prefs.plainByDefault == true },
                                                      set: { model.prefs.plainByDefault = $0 })) {
                     Text("保留原格式").tag(false)

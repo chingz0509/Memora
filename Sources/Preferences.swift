@@ -26,7 +26,7 @@ struct Preferences: Codable {
     var resume = true
     var manuallyPaused: Bool?
     var recordsAtLaunch: Bool { resume && manuallyPaused != true }
-    var paste = true
+    var pasteAccessRequested: Bool?
     var shortcut = 0
     var excluded: [String: String] = [:]
     // An absent value in older archives selects the default shortcut.

@@ -601,8 +601,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             panel.resignKey()
             restoreFocus(to: target)
         } else { dismiss() }
-        if !copyOnly && prefs.paste { pasteIfSafe(to: target, change: lastChange, sequenceID: sequenceID) }
-        else { feedback.display("已复制") }
+        if copyOnly { feedback.display("已复制") }
+        else { pasteIfSafe(to: target, change: lastChange, sequenceID: sequenceID) }
         return true
     }
     func toggleWork(_ item: Clip) {

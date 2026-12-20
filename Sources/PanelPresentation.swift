@@ -79,6 +79,7 @@ import AppKit
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
         if !panel.isVisible || origin != nil { destination = origin }
         closePreview()
+        if needsPasteAccess && CGPreflightPostEventAccess() { needsPasteAccess = false }
         poll()
         pruneHistory()
         if !panel.isVisible {

@@ -65,10 +65,10 @@ struct ClipMenu: View {
                     Button("收藏后移") { model.moveFavorite(clip, offset: 1) }
                 }
                 if clip.canPasteRichText {
-                    Button(model.prefs.paste ? "按原格式粘贴  ⌥↩" : "按原格式复制  ⌥↩") {
+                    Button("按原格式粘贴  ⌥↩") {
                         model.choose(clip, plainOnly: false)
                     }
-                    Button(model.prefs.paste ? "粘贴纯文本  ⇧↩" : "复制纯文本  ⇧↩") {
+                    Button("粘贴纯文本  ⇧↩") {
                         model.choose(clip, plainOnly: true)
                     }
                 }

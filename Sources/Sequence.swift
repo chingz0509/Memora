@@ -128,7 +128,7 @@ import Carbon.HIToolbox
     }
 
     var sequenceUsesDirectPaste: Bool {
-        !demo && prefs.paste && sequenceTarget != nil && !needsPasteAccess
+        !demo && sequenceTarget != nil
     }
 
     private var sequenceBlocker: String? {

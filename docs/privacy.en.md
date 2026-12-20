@@ -94,4 +94,4 @@ If the archive cannot be unlocked, recording pauses. Check your keychain and cli
 - **Clear all records** to remove history, favorites, Work clips, custom groups and the archive. Changes during confirmation cancel the operation. Recording continues if it was enabled.
 - Neither action clears the current system clipboard, backups or copies held by other apps.
 
-Direct paste is optional. It requires Accessibility access to send ⌘V to the original app. You can always paste manually.
+Direct paste requires macOS permission to send ⌘V to the original app. Memora sends it when you choose to paste. You can always copy and paste manually.

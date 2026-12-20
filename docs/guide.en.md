@@ -11,7 +11,7 @@ Memora 0.6.9 (build 24) is a universal beta targeting Apple silicon and Intel Ma
 1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording), choose whether to clear history on quit, keep favorites, or keep history, then confirm. Memora discards the samples and captures new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
-4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
+4. Press Return or double-click to paste into the previous app. Follow the macOS permission prompt the first time. Until access is granted, press ⌘V to paste the copied clip. Use ⌘C or **复制到剪贴板** to copy only.
 
 If the panel shortcut is unavailable, click the menu bar M. Quit the app using that shortcut and click **重试** (Retry), or click **更换快捷键…** (Change shortcut) to choose another combination. Both options work before you start recording.
 
@@ -84,7 +84,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 **Missing files.** Right-click a file clip or select a missing file in preview and choose 重新定位. Pick the replacement for each missing path. Original files stay in place.
 
-**Sequential paste.** Open the panel from the destination app and choose 顺序粘贴 from the toolbar. Click a card to add it to the queue. Click it again to remove it. In demo mode, try the same flow with sample cards. The demo action advances the queue while leaving the clipboard untouched. Drag queued entries to reorder them, or right-click to move them earlier or later. Click 复制下一条 or press ⌃⌥⌘V to copy the next item, then press ⌘V in the target app. With direct paste and Accessibility enabled, Memora can send the paste command to the original app. Switching windows or fields within that app is not detected. If you switch apps, return to the original app or choose 仅复制 to copy manually. Skip removes the next item from the queue, and End clears the queue. Your history remains available.
+**Sequential paste.** Open the panel from the destination app and choose 顺序粘贴 from the toolbar. Click a card to add it to the queue. Click it again to remove it. In demo mode, try the same flow with sample cards. The demo action advances the queue while leaving the clipboard untouched. Drag queued entries to reorder them, or right-click to move them earlier or later. Click 粘贴下一条 or press ⌃⌥⌘V to paste the next clip into the original app. If permission is missing, Memora copies the clip and keeps its place in the queue. Switching windows or fields within that app is not detected. If you switch apps, return to the original app or choose 仅复制 to copy manually. Skip removes the next item from the queue, and End clears the queue. Your history remains available.
 
 **Shortcuts and layout.** Set width, height and position in Settings → General. Choose bottom, center, top or near the pointer. Click the menu bar icon or press the shortcut to show or hide the panel. Both use the same position, at the bottom by default. Click 录制 to record a panel or capture shortcut with at least one of ⌃, ⌥ or ⌘ and a main key. Labels use US key positions. Esc cancels. Choose a preset to reset. The sequence shortcut is reserved.
 
@@ -104,7 +104,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 **Save favorites only.** Choose **只保留收藏** in **设置 → 历史记录 → 保存方式**. Use ⌘D to star a clip. Group names and order persist. All unstarred clips disappear on quit, including grouped ones. Read the [storage and downgrade notes](privacy.en.md) before switching.
 
-**Text formatting.** Set the default in **设置 → 通用 → 文字格式**. Override it with ⇧Return for plain text or ⌥Return for original formatting. Both follow the direct paste setting and copy only by default. Plain text is the fallback. The destination app decides how to display the result.
+**Text formatting.** Set the default in **设置 → 通用 → 文字格式**. Override it with ⇧Return for plain text or ⌥Return for original formatting. Both paste into the previous app. Plain text is the fallback. The destination app decides how to display the result.
 
 **Capacity.** Open **设置 → 历史记录** to check used, free and protected space. Adjust clip and size limits and review any projected removals. Use **清理普通记录** to remove all regular clips, just images or clips older than 1, 7 or 30 days. Favorites, pinned and grouped clips are protected.
 
@@ -136,7 +136,7 @@ Go to **设置 → 关于** (Settings → About) and click **检查更新**, or 
 
 Press Space to see full text, a larger image or a file. On panels at least 1120 points wide, click the card with a magnifying glass to preview a saved clip, even while recording is paused. Use the arrow keys to move between clips. Space or Esc returns to the selected card. While typing a search, Space still separates keywords. Press ⌘Y to preview directly, or select a card with ↑ or ↓ before pressing Space. For a group of files, choose a file to preview. Copying still uses the entire group.
 
-Press ⌘1 through ⌘9 to use one of the first nine results in the current tab and search. Press ⌘V to paste by default. With direct paste enabled and Accessibility access granted, numbered shortcuts attempt to paste into the original app just like Return.
+Press ⌘1 through ⌘9 to use one of the first nine results in the current tab and search. Numbered shortcuts use the same paste action as Return.
 
 Copy an image containing text. Once local recognition finishes, you can search for words in the image. Press Space and choose **复制文字**, or right-click the card and choose **复制图片文字**. Both actions copy only the text. Return still uses the original image. Check the result against the image for errors. File paths do not trigger recognition.
 
