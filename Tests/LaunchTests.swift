@@ -99,12 +99,33 @@ import CryptoKit
             sendPanelHotKey()
             await wait()
             check("Carbon panel event")
+            let hotKeyFrame = panel.frame
+            let hotKeyScreen = panel.screen
             sendPanelHotKey()
             await wait()
             precondition(!panel.isVisible)
             statusClick()
             await wait()
             check("menu bar")
+            if panel.screen == hotKeyScreen {
+                precondition(panel.frame == hotKeyFrame, "Menu bar and shortcut must use the same panel position")
+            }
+            statusClick()
+            await wait()
+            precondition(!panel.isVisible, "Clicking the menu bar icon again must close the panel")
+            statusClick()
+            await wait()
+            check("reopened via menu bar")
+            sendPanelHotKey()
+            await wait()
+            precondition(!panel.isVisible, "The shortcut must close a panel opened from the menu bar")
+            sendPanelHotKey()
+            await wait()
+            check("reopened via shortcut")
+            statusClick()
+            await wait()
+            precondition(!panel.isVisible, "The menu bar must close a panel opened by the shortcut")
+            print(mode, "both entrances open and close the same panel")
             if mode == "fresh" {
                 // Recreate transient loss of key status and a stale dismiss callback.
                 model.show()
@@ -123,7 +144,9 @@ import CryptoKit
                     statusClick()
                     await wait()
                     check("repeated status click")
-                    model.dismiss()
+                    statusClick()
+                    await wait()
+                    precondition(!panel.isVisible)
                 }
                 model.show()
                 model.openSettings()
@@ -137,7 +160,12 @@ import CryptoKit
                 model.setCombination(RecordedKey.make(code: kVK_ANSI_K, flags:[.control,.option,.command,.shift]), preset:nil, forCapture:false)
                 precondition(model.shortcut && model.prefs.hotkey.1 == kVK_ANSI_K && model.demo)
                 model.prefs.captureShortcut = 3
-                model.setRecording(true)
+                model.record()
+                precondition(model.firstRecordingPrompt && model.demo && model.timer == nil)
+                model.firstRecordingPrompt = false
+                precondition(model.demo && board.changeCount == initial && model.timer == nil)
+                model.record()
+                try! model.startFirstRecording(.session)
                 precondition(!model.demo && model.recording && model.shortcut && model.history.clips.isEmpty)
                 model.setRecording(false)
                 precondition(model.shortcut && model.timer == nil && board.changeCount == initial)

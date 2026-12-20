@@ -1,5 +1,78 @@
 import SwiftUI
 
+struct FirstRecordingSheet: View {
+    @ObservedObject var model: Controller
+    private typealias Choice = State<StorageScope>
+    private typealias Flag = State<Bool>
+    @Choice private var scope: StorageScope
+    @Flag private var failure = false
+
+    init(model: Controller, scope: StorageScope) {
+        self.model = model
+        _scope = Choice(wrappedValue: scope)
+    }
+
+    private func choiceText(_ choice: StorageScope) -> (title: String, detail: String) {
+        switch choice {
+        case .session: return ("退出后清空", "只在这次打开 Memora 时可用。")
+        case .favorites: return ("保留收藏", "加星的内容下次还能用。")
+        case .all:
+            let days = model.prefs.days
+            return ("保留历史", days == 0 ? "复制过的内容下次仍可找回。" : "未收藏、置顶或分组的记录保留 \(days) 天。")
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("退出后保留哪些记录？").font(.title2.weight(.semibold))
+            Text("保留的内容会加密存放在这台 Mac。")
+                .foregroundStyle(.secondary)
+            VStack(spacing: 0) {
+                ForEach(StorageScope.allCases) { option in
+                    let copy = choiceText(option)
+                    Button {
+                        scope = option
+                    } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: scope == option ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(scope == option ? Color.accentColor : .secondary)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(copy.title).fontWeight(.medium)
+                                Text(copy.detail).font(.callout).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 9).padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(scope == option ? .isSelected : [])
+                    if option != .all { Divider().padding(.leading, 35) }
+                }
+            }
+            .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+            if failure {
+                Text("暂时无法加密保存。请重试，或选择「退出后清空」。")
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("取消") { model.firstRecordingPrompt = false }.keyboardShortcut(.cancelAction)
+                Button("开启记录") {
+                    do { try model.startFirstRecording(scope) }
+                    catch { failure = true }
+                }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 410)
+        .onChange(of: scope) { _ in failure = false }
+    }
+}
+
 private struct PendingChange: Identifiable {
     let id = UUID()
     let title: String

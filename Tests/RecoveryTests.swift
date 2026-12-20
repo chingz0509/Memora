@@ -149,7 +149,10 @@ import CryptoKit
         model.beginSelection()
         model.mark(a)
         model.mark(b)
-        model.startSequence()
+        let beforeQueue = board.changeCount
+        model.enqueueSelection()
+        precondition(board.changeCount == beforeQueue && model.sequenceIDs == [a.id, b.id] && !model.selecting)
+        model.advanceSequence()
         precondition(board.string(forType: .string) == a.content && model.sequenceIDs == [b.id])
         model.startEditing(a)
         model.dismiss()
@@ -165,7 +168,8 @@ import CryptoKit
         model.mark(b)
         try FileManager.default.removeItem(at: file)
         let change = board.changeCount
-        model.startSequence()
+        model.enqueueSelection()
+        model.advanceSequence()
         precondition(board.changeCount == change && model.sequenceIDs.count == 2)
         model.skipSequence()
         model.clearHistory()
@@ -322,7 +326,7 @@ import CryptoKit
         let screen = NSRect(x: -1500,y: 47,width: 1400,height: 900)
         for position in PanelPosition.allCases {
             model.prefs.panelPosition = position.rawValue
-            let frame = Controller.panelFrame(in: screen, under: nil, prefs: model.prefs, pointer: screen.origin)
+            let frame = Controller.panelFrame(in: screen, prefs: model.prefs, pointer: screen.origin)
             precondition(screen.contains(frame) && frame.width == 800 && frame.height == 384)
         }
         print("Custom shortcut guard, preference round trip, screen positions and dimensions passed")

@@ -216,7 +216,7 @@ import CryptoKit
     @MainActor static func testOffscreen(_ model: Controller, board: NSPasteboard) {
         // Leave the app delegate unset so launch cannot show the tray or claim focus.
         let frame = Controller.panelFrame(in: NSRect(x: 0, y: 0, width: 1280, height: 800),
-                                          under: nil, prefs: model.prefs)
+                                          prefs: model.prefs)
         let panel = Tray(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: false)
         model.panel = panel

@@ -18,9 +18,104 @@ import CryptoKit
         let mixed = try formats(board)
         actions(model, mixed, board)
         try storage(model, archive)
+        try firstRecording(in: folder, key: key, board: board)
+        sequence(model, board: board)
         capacity()
         model.feedback.hideMessage()
         print("Quick paste, drafting, link metadata, mixed formats, pause, cleanup, drops, storage review and restore totals passed")
+    }
+
+    @MainActor static func firstRecording(in folder: URL, key: SymmetricKey, board: NSPasteboard) throws {
+        let previous = Clip.plain("already on the clipboard", from: "Test")
+        precondition(previous.write(board))
+        let revision = board.changeCount
+        for scope in StorageScope.allCases {
+            var keyAvailable = false
+            let archive = Archive(url: folder.appendingPathComponent(scope.id)) { _ in
+                guard keyAvailable else { throw VaultError.unavailable }
+                return key
+            }
+            let fixture = Controller(archive: archive)
+            fixture.pasteboard = board
+            fixture.record()
+            precondition(fixture.firstRecordingPrompt && fixture.demo && !fixture.prefs.started && fixture.timer == nil)
+            fixture.firstRecordingPrompt = false
+            precondition(fixture.demo && !fixture.recording && board.changeCount == revision)
+            fixture.record()
+            if scope != .session {
+                do {
+                    try fixture.startFirstRecording(scope)
+                    preconditionFailure("An unavailable key must leave recording off")
+                } catch VaultError.unavailable {}
+                precondition(fixture.demo && !fixture.prefs.started && fixture.prefs.storage == .session &&
+                             fixture.firstRecordingPrompt && fixture.timer == nil)
+                keyAvailable = true
+            }
+            try fixture.startFirstRecording(scope)
+            fixture.poll()
+            precondition(!fixture.firstRecordingPrompt && !fixture.demo && fixture.prefs.started && fixture.recording &&
+                         fixture.prefs.storage == scope && fixture.history.clips.isEmpty && board.changeCount == revision)
+            var favorite = Clip.plain("favorite", from: "Test")
+            favorite.star = true
+            let regular = Clip.plain("regular", from: "Test")
+            fixture.insertClip(favorite)
+            fixture.insertClip(regular)
+            fixture.setRecording(false)
+            precondition(fixture.writer.flush())
+            let reopened = Controller(archive: archive)
+            reopened.restore(fixture.prefs)
+            let expected: Set<UUID> = scope == .session ? [] : scope == .favorites ? [favorite.id] : [favorite.id, regular.id]
+            precondition(!reopened.demo && Set(reopened.history.clips.map(\.id)) == expected)
+        }
+        print("First recording consent, key failure, clipboard boundary and all three storage scopes passed")
+    }
+
+    @MainActor static func sequence(_ model: Controller, board: NSPasteboard) {
+        model.setStorage(.session)
+        model.clearHistory()
+        let a = Clip.plain("Field A", from: "Test")
+        let b = Clip.plain("Field B", from: "Test")
+        let c = Clip.plain("Field C", from: "Test")
+        let d = Clip.plain("Field D", from: "Test")
+        for clip in [a, b, c, d] { model.insertClip(clip) }
+
+        let revision = board.changeCount
+        let demo = Controller(archive: model.archive)
+        demo.pasteboard = board
+        demo.openSequence()
+        let sample = demo.visible[0]
+        demo.toggleSequenceItem(sample)
+        precondition(demo.sequenceIDs == [sample.id])
+        demo.advanceSequence()
+        precondition(demo.sequenceSession == nil && demo.demo && !demo.recording && board.changeCount == revision)
+
+        model.openSequence()
+        let session = model.sequenceSession
+        precondition(session != nil && model.sequenceIDs.isEmpty)
+        model.toggleSequenceItem(a)
+        model.toggleSequenceItem(a)
+        precondition(model.sequenceIDs.isEmpty && model.sequenceSession == session && board.changeCount == revision)
+        model.toggleSequenceItem(a)
+        model.beginSelection()
+        model.mark(b)
+        model.mark(c)
+        model.enqueueSelection()
+        model.appendToSequence([a.id, d.id, UUID()])
+        precondition(model.sequenceSession == session && model.sequenceIDs == [a.id, b.id, c.id, d.id] &&
+                     board.changeCount == revision && !model.selecting)
+        model.moveSequenceItem(d.id, to: b.id)
+        model.moveSequenceItem(a.id, to: d.id)
+        precondition(model.sequenceIDs == [d.id, a.id, b.id, c.id] && board.changeCount == revision)
+        model.advanceSequence(manual: true)
+        precondition(board.string(forType: .string) == d.content && model.sequenceIDs == [a.id, b.id, c.id])
+        let afterCopy = board.changeCount
+        model.skipSequence()
+        precondition(board.changeCount == afterCopy && model.sequenceIDs == [b.id, c.id])
+        model.stopSequence()
+        model.advanceSequence()
+        precondition(model.sequenceSession == nil && model.sequenceIDs.isEmpty && board.changeCount == afterCopy &&
+                     model.history.clips.count == 4)
+        print("Independent queue, append, both reorder directions, explicit start, skip and end passed")
     }
 
     static func formats(_ board: NSPasteboard) throws -> Clip {

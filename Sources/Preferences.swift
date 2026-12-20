@@ -113,16 +113,55 @@ struct Preferences: Codable {
         groups = []
         if prefs.storage != .session { loadArchive() }
     }
+    func startFirstRecording(_ scope: StorageScope) throws {
+        guard demo, !interfaceLocked else { return }
+        let library: LibrarySnapshot
+        let restored: History
+        if scope == .session {
+            library = LibrarySnapshot(clips: [], groups: [])
+            restored = prefs.emptyHistory
+        } else {
+            library = try archive.loadLibrary()
+            _ = try archive.key(true)
+            restored = try restoredHistory(from: library, scope: scope)
+        }
+        var settings = prefs
+        settings.storage = scope
+        settings.started = true
+        settings.pauseUntil = nil
+        cancelResume()
+        prefs = settings
+        stopSequence()
+        demo = false
+        history = restored
+        groups = library.groups
+        endSelection()
+        resetFilters()
+        query = ""
+        tab = .history
+        if shortcut { installRecordingKeys() } else { installKey() }
+        setRecording(true)
+        recognizeNextImage()
+        firstRecordingPrompt = false
+        focus += 1
+        note = "已开启记录 · " + retentionHint
+    }
+
+    private func restoredHistory(from library: LibrarySnapshot, scope: StorageScope) throws -> History {
+        var restored = prefs.emptyHistory
+        for clip in library.clips.reversed() where scope == .all || clip.star {
+            let inserted = restored.insert(clip, promoteUsed: prefs.promoteUsed == true)
+            if !inserted && clip.star { throw RecoveryError.full }
+        }
+        restored.prune(days: scope == .all ? prefs.days : 0, promoteUsed: prefs.promoteUsed == true)
+        return restored
+    }
+
     func loadArchive() {
         guard prefs.storage != .session, !demo, !recording, history.clips.isEmpty else { return }
         do {
             let library = try archive.loadLibrary()
-            var restored = prefs.emptyHistory
-            for clip in library.clips.reversed() where prefs.storage == .all || clip.star {
-                let inserted = restored.insert(clip, promoteUsed: prefs.promoteUsed == true)
-                if !inserted && clip.star { throw RecoveryError.full }
-            }
-            restored.prune(days: prefs.storage == .all ? prefs.days : 0, promoteUsed: prefs.promoteUsed == true)
+            let restored = try restoredHistory(from: library, scope: prefs.storage)
             groups = library.groups
             history = restored
             locked = false
@@ -330,11 +369,12 @@ struct Preferences: Codable {
             feedback.display("已复制，无法直接粘贴。请按 ⌘V", success: false)
             return
         }
+        let queueSession = sequenceSession
         pendingPaste = change
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             guard let self, self.pendingPaste == change else { return }
             self.pendingPaste = nil
-            if let sequenceID, self.sequenceIDs.first != sequenceID { return }
+            if let sequenceID, self.sequenceSession != queueSession || self.sequenceIDs.first != sequenceID { return }
             guard self.pasteboard.changeCount == change else {
                 self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
                 return
