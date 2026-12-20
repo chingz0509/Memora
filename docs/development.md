@@ -13,7 +13,7 @@ zsh test.command --panel
 
 只有在可以占用桌面时，才运行 `zsh test.command --panel --interactive`。它会额外打开小面板、预览和设置窗口，测试真实的键盘焦点、点击和弹窗交互。
 
-运行 `zsh Tests/Launch.command` 可单独检查首次打开、隐藏启动、重启、升级、快捷键冲突和静默启动。测试应用使用独立标识和模拟存档，会短暂注册全局快捷键并打开窗口。测试通过系统启动服务再次打开应用，向本进程发送 Carbon 事件并触发菜单栏按钮。发布前还应在全新账户中用浏览器下载压缩包，检查系统首次打开提示、实际按键和鼠标点击。
+桌面空闲时可运行 `zsh Tests/Launch.command --interactive`，检查启动、重启和快捷键行为。测试应用会打开窗口并短暂注册快捷键。可在命令末尾加场景名，例 `zsh Tests/Launch.command --interactive resume` 只测重启后自动记录。面板开合、焦点和重开的共同行为只在 `fresh` 场景验证。
 
 可选执行 `build/test-archive --test-keychain`，创建、读取并删除一个随机命名的临时钥匙串条目。系统登录项和跨应用粘贴请在用户授权后手测。
 
