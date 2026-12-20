@@ -11,10 +11,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     GetEventParameter(event, EventParamName(kEventParamDirectObject), EventParamType(typeEventHotKeyID), nil, MemoryLayout<EventHotKeyID>.size, nil, &id)
     guard id.signature == 0x4D454D4F else {return OSStatus(eventNotHandledErr)}
     let action = id.id
+    let origin = action == 1 ? NSWorkspace.shared.frontmostApplication : nil
     DispatchQueue.main.async {
         guard let controller = NSApp.delegate as? Controller else { return }
         switch action {
-        case 1: controller.toggle()
+        case 1: controller.toggle(from: controller.externalTarget(origin))
         case 2: controller.captureRegion()
         case 3: controller.advanceSequence()
         case 4: controller.quickPause()
@@ -178,7 +179,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         status.button?.action = #selector(toggleFromMenuBar(_:))
         status.button?.sendAction(on: [.leftMouseUp,.rightMouseUp])
         refreshStatus()
-        panel = Tray(contentRect: NSRect(x:0,y:0,width:960,height:324), styleMask:[.borderless,.nonactivatingPanel,.fullSizeContentView], backing:.buffered, defer:false)
+        panel = Tray(contentRect: NSRect(x:0,y:0,width:960,height:324), styleMask:[.borderless,.fullSizeContentView], backing:.buffered, defer:false)
         panel.title = "Memora"
         panel.backgroundColor = .clear
         panel.isOpaque = false
@@ -538,11 +539,13 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         return true
     }
     func dismiss() {
+        let wasKey = panel.isKeyWindow
         cancelPanelPresentation()
         panel.orderOut(nil)
         lockIfHidden()
         endSelection()
         closePreview()
+        if wasKey { restoreFocus(to: destination) }
     }
     static func shortcutIndex(_ key: UInt16) -> Int? {
         [kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5,
@@ -592,10 +595,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return false
         }
         recordUse(clip.id)
-        let target = keepOpen && sequenceID == nil ? targetApp : destination
+        let target = keepOpen && sequenceID == nil ? targetApp ?? destination : destination
         if keepOpen {
             endSelection()
             panel.resignKey()
+            restoreFocus(to: target)
         } else { dismiss() }
         if !copyOnly && prefs.paste { pasteIfSafe(to: target, change: lastChange, sequenceID: sequenceID) }
         else { feedback.display("已复制") }

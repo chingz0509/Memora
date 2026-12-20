@@ -26,7 +26,7 @@ struct Preferences: Codable {
     var resume = true
     var manuallyPaused: Bool?
     var recordsAtLaunch: Bool { resume && manuallyPaused != true }
-    var paste = false
+    var paste = true
     var shortcut = 0
     var excluded: [String: String] = [:]
     // An absent value in older archives selects the default shortcut.
@@ -361,8 +361,10 @@ struct Preferences: Codable {
         }
     }
 
-    var targetApp: NSRunningApplication? {
-        guard let app = NSWorkspace.shared.frontmostApplication,
+    var targetApp: NSRunningApplication? { externalTarget(NSWorkspace.shared.frontmostApplication) }
+
+    func externalTarget(_ candidate: NSRunningApplication?) -> NSRunningApplication? {
+        guard let app = candidate,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
         return app
     }

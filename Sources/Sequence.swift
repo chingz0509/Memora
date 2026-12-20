@@ -110,7 +110,8 @@ import Carbon.HIToolbox
         }
         let copyOnly = manual || !sequenceUsesDirectPaste
         if !copyOnly, let target = sequenceTarget,
-           target.isTerminated || targetApp?.processIdentifier != target.processIdentifier {
+           target.isTerminated || (targetApp?.processIdentifier != target.processIdentifier
+               && !(ownsForeground && panel.isKeyWindow && destination?.processIdentifier == target.processIdentifier)) {
             sequenceFeedback("目标应用已变化，请返回原应用或在面板中手动复制")
             return
         }
@@ -119,8 +120,7 @@ import Carbon.HIToolbox
             sequenceFeedback("复制失败，请在面板中重新定位文件或跳过")
             return
         }
-        // For direct paste, advance only when the guarded event is actually sent.
-        guard pendingPaste == nil else { return }
+        guard copyOnly else { return }
         skipSequence()
         let remaining = sequenceIDs.count
         let hint = remaining == 0 ? "已复制最后一条" : "已复制，还有 \(remaining) 条"

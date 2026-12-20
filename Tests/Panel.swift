@@ -236,7 +236,7 @@ import CryptoKit
         model.chooseNumber(8)
         precondition(board.changeCount == before)
         model.chooseNumber(1)
-        precondition(board.string(forType: .string) == "item 4" && model.feedback.message == "已复制")
+        precondition(board.string(forType: .string) == "item 4" && model.feedback.message?.contains("⌘V") == true)
         precondition(!panel.isVisible && !panel.isKeyWindow && !NSApp.windows.contains(where: { $0.isVisible }))
         testSearchLayout(model)
         print("Offscreen panel layout and filtered shortcuts passed. Foreground interaction tests skipped.")

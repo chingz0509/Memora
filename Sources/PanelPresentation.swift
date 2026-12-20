@@ -26,25 +26,44 @@ import AppKit
 
     @objc func toggleFromMenuBar(_ sender: NSStatusBarButton) {
         // Finish tracking the menu bar button before requesting keyboard focus.
+        let origin = targetApp
         cancelPanelPresentation()
         let id = presentationID
         DispatchQueue.main.async { [weak self] in
             guard let self, id == self.presentationID else { return }
-            self.toggle()
+            self.toggle(from: origin)
         }
     }
 
-    func toggle() {
+    func toggle() { toggle(from: targetApp) }
+
+    func toggle(from origin: NSRunningApplication?) {
         guard let panel else { return }
         if panel.isVisible && panel.isOnActiveSpace && !NSApp.isHidden && panel.attachedSheet == nil {
             dismiss()
-        } else { show() }
+        } else { show(from: origin) }
     }
 
-    func show() {
+    func show() { show(from: targetApp) }
+
+    func restoreFocus(to target: NSRunningApplication?) {
+        guard let target, !target.isTerminated, ownsForeground else { return }
+        if #available(macOS 14.0, *) {
+            NSApp.yieldActivation(to: target)
+            target.activate(from: .current, options: [])
+        } else {
+            target.activate(options: [])
+        }
+    }
+
+    var ownsForeground: Bool {
+        NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier
+    }
+
+    private func show(from origin: NSRunningApplication?) {
         guard let panel, !screenshot.active else { lockIfHidden(); return }
         if interfaceLocked {
-            requestAccess { [weak self] in self?.show() }
+            requestAccess { [weak self] in self?.show(from: origin) }
             return
         }
         cancelPanelPresentation()
@@ -58,7 +77,6 @@ import AppKit
         }
         let pointer = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
-        let origin = targetApp
         if !panel.isVisible || origin != nil { destination = origin }
         closePreview()
         poll()
@@ -74,7 +92,10 @@ import AppKit
         panel.setFrame(Self.panelFrame(in: screen.visibleFrame, prefs: prefs, pointer: pointer), display: true)
         settlingPanel = true
         let id = presentationID
-        panel.orderFrontRegardless()
+        #if !PREVIEW
+        if #available(macOS 14.0, *) { NSApp.activate() }
+        else { NSApp.activate(ignoringOtherApps: true) }
+        #endif
         panel.makeKeyAndOrderFront(nil)
         focus += 1
 

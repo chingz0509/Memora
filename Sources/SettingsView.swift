@@ -37,7 +37,7 @@ struct SettingsView: View {
         #if !PREVIEW
         login = SMAppService.mainApp.status == .enabled
         if login { loginNote = "" }
-        trusted = AXIsProcessTrusted()
+        trusted = CGPreflightPostEventAccess()
         if trusted { model.needsPasteAccess = false }
         if SMAppService.mainApp.status == .requiresApproval {
             loginNote = "请在系统设置的「登录项」中批准 Memora。"
@@ -65,8 +65,7 @@ struct SettingsView: View {
                     Text("直接粘贴需要系统授权。授权前，复制后按 ⌘V。")
                         .font(.callout).foregroundStyle(.secondary)
                     Button("前往授权") {
-                        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-                        trusted = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+                        trusted = CGRequestPostEventAccess()
                         if trusted { model.needsPasteAccess = false }
                     }
                 }

@@ -1,5 +1,6 @@
 import AppKit
 import Carbon.HIToolbox
+import IOKit.hidsystem
 
 @MainActor extension Controller {
     func writeClipToClipboard(_ clip: Clip, plainOnly: Bool) -> Bool {
@@ -23,13 +24,14 @@ import Carbon.HIToolbox
             feedback.display("已复制，请在目标应用按 ⌘V")
             return
         }
-        guard AXIsProcessTrusted() else {
+        guard CGPreflightPostEventAccess() else {
             needsPasteAccess = true
             feedback.display("已复制，请按 ⌘V。想直接粘贴，可在 Memora 设置中授权。")
             return
         }
         needsPasteAccess = false
         let queueSession = sequenceSession
+        let presentation = presentationID
         pendingPaste = change
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
             guard let self, self.pendingPaste == change else { return }
@@ -39,18 +41,22 @@ import Carbon.HIToolbox
                 self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
                 return
             }
-            guard (!self.panel.isVisible || (self.keepOpen && !self.panel.isKeyWindow)), !target.isTerminated, !self.screenshot.active,
+            guard self.presentationID == presentation,
+                  (!self.panel.isVisible || (self.keepOpen && !self.panel.isKeyWindow)),
+                  !target.isTerminated, !self.screenshot.active,
                   self.targetApp?.processIdentifier == target.processIdentifier,
-                  AXIsProcessTrusted(),
-                  let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
-                  let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
+                  CGPreflightPostEventAccess(),
+                  let source = CGEventSource(stateID: .combinedSessionState),
+                  let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
+                  let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
                 self.feedback.display(sequenceID == nil ? "已复制，未发送粘贴指令。请按 ⌘V" : "目标已变化，顺序暂停。本条尚未发送。", success: false)
                 return
             }
-            down.flags = .maskCommand
-            up.flags = .maskCommand
-            down.postToPid(target.processIdentifier)
-            up.postToPid(target.processIdentifier)
+            let command = CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | UInt64(NX_DEVICELCMDKEYMASK))
+            down.flags = command
+            up.flags = command
+            down.post(tap: .cgSessionEventTap)
+            up.post(tap: .cgSessionEventTap)
             if sequenceID != nil { self.skipSequence() }
             self.feedback.display("已发送粘贴指令" + (self.sequenceIDs.isEmpty ? "" : " · 还剩 \(self.sequenceIDs.count) 条" + (self.sequenceShortcut ? " · ⌃⌥⌘V 继续" : " · 打开面板继续")))
         }

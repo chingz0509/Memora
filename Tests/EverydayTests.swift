@@ -214,7 +214,7 @@ import CryptoKit
         model.performQuickPaste(.plain, revision: revision, target: nil)
         precondition(board.string(forType: .string) == mixed.content && board.data(forType: .html) == nil && board.data(forType: .png) == nil)
         let changed = board.changeCount
-        if !AXIsProcessTrusted() {
+        if !CGPreflightPostEventAccess() {
             model.pasteIfSafe(to: .current, change: changed)
             precondition(model.needsPasteAccess && model.pendingPaste == nil && board.changeCount == changed)
             precondition(model.feedback.message?.contains("⌘V") == true)
