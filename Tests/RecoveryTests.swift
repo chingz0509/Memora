@@ -382,7 +382,7 @@ import CryptoKit
         model.saveDraft()
         precondition(model.note.contains("加星后"))
         model.favorite(model.selected!)
-        precondition(model.note.contains("退出后保留"))
+        precondition(model.note == "已收藏 · 下次打开仍可用")
         model.favorite(model.selected!)
         let unstar = model.deletion!
         model.insertClip(.plain("favorite draft", from: "new"))
