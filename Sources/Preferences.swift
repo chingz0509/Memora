@@ -5,6 +5,7 @@ import Carbon.HIToolbox
 
 enum StorageScope: String, CaseIterable, Identifiable {
     case all = "保存在这台 Mac", favorites = "只保留收藏", session = "退出 Memora 时清空"
+    static let savedScopes: [Self] = [.all, .favorites]
     var id: String { rawValue }
     func keepsAfterQuit(starred: Bool) -> Bool {
         self == .all || (self == .favorites && starred)
@@ -114,18 +115,11 @@ struct Preferences: Codable {
         groups = []
         if prefs.storage != .session { loadArchive() }
     }
-    func startFirstRecording(_ scope: StorageScope) throws {
-        guard demo, !interfaceLocked else { return }
-        let library: LibrarySnapshot
-        let restored: History
-        if scope == .session {
-            library = LibrarySnapshot(clips: [], groups: [])
-            restored = prefs.emptyHistory
-        } else {
-            library = try archive.loadLibrary()
-            _ = try archive.key(true)
-            restored = try restoredHistory(from: library, scope: scope)
-        }
+    func startFirstRecording(_ scope: StorageScope = .all) throws {
+        guard demo, !interfaceLocked, StorageScope.savedScopes.contains(scope) else { return }
+        let library = try archive.loadLibrary()
+        _ = try archive.key(true)
+        let restored = try restoredHistory(from: library, scope: scope)
         var settings = prefs
         settings.storage = scope
         settings.started = true

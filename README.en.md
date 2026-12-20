@@ -59,7 +59,7 @@ Follow the macOS permission prompt on the first paste. Until access is granted, 
 
 ## Choose what stays
 
-When you first start recording, choose whether to save clips on this Mac, keep only favorites, or clear everything on quit. Clearing on quit also clears favorites. Click the green dot to pause before copying sensitive information, or exclude specific apps.
+Memora saves history on this Mac by default after you enable recording. You can keep only favorites, or opt in to clearing history on quit in Privacy settings. Click the green dot to pause before copying sensitive information, or exclude specific apps.
 
 Memora collects no usage analytics. Update checks contact GitHub. Automatic checks are off by default. Fetching a page title or icon contacts the selected site only after you confirm. [Privacy and storage](docs/privacy.en.md)
 

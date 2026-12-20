@@ -3,6 +3,7 @@ import SwiftUI
 
 struct PrivacyControls: View {
     @ObservedObject var model: Controller
+    let changeScope: (StorageScope) -> Void
 
     var body: some View {
         Group {
@@ -36,6 +37,14 @@ struct PrivacyControls: View {
                 }
                 Text("通过 Mac 系统验证。收起面板并关闭设置后自动锁定，后台记录不受影响。保持面板打开时，请离开前手动锁定。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            SettingsGroup("历史隐私") {
+                if model.prefs.storage == .session && !model.demo {
+                    Text("历史仅在本次运行中可用，退出后清空。")
+                    Button("保存在这台 Mac") { changeScope(.all) }
+                } else {
+                    Button("退出时清空…", role: .destructive) { changeScope(.session) }
+                }
             }
             SettingsGroup("哪些内容不进历史") {
                 Toggle("启用全局快捷键", isOn: Binding(get: { model.prefs.privacyKeys == true }, set: {

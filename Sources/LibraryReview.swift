@@ -56,11 +56,37 @@ struct LibraryReview: Equatable {
     }
 }
 
+struct StorageScopeChange: Identifiable {
+    let id = UUID()
+    let target: StorageScope
+    let review: LibraryReview
+
+    var destructive: Bool { target == .session || review.scope == .all }
+    var title: String { "切换为「\(target.rawValue)」？" }
+    var message: String {
+        let warning: String
+        if target == .session {
+            warning = "本机存档将立即删除。当前历史和分组在退出前仍可使用。"
+        } else if destructive {
+            warning = "未收藏的记录将从本机存档移除，退出前仍可使用。"
+        } else {
+            warning = "当前记录和之后复制的内容都会按这个范围保存。"
+        }
+        return review.impact(target) + "\n" + warning
+    }
+}
+
 @MainActor extension Controller {
     func reviewLibrary() -> LibraryReview {
         LibraryReview(records: history.clips.map(LibraryReview.Record.init), groups: groups, scope: prefs.storage,
                       locked: locked, undo: undoBatch?.id, draft: draft?.hashValue,
                       revision: recording && !demo ? pasteboard.changeCount : nil)
+    }
+
+    func planStorageChange(to target: StorageScope) -> StorageScopeChange? {
+        guard !demo, target != prefs.storage else { return nil }
+        poll()
+        return StorageScopeChange(target: target, review: reviewLibrary())
     }
 
     func prepareClear() {

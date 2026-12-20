@@ -171,8 +171,8 @@ import CryptoKit
                 model.firstRecordingPrompt = false
                 precondition(model.demo && board.changeCount == initial && model.timer == nil)
                 model.record()
-                try! model.startFirstRecording(.session)
-                precondition(!model.demo && model.recording && model.shortcut && model.history.clips.isEmpty)
+                try! model.startFirstRecording()
+                precondition(!model.demo && model.recording && model.shortcut && model.history.clips.isEmpty && model.prefs.storage == .all)
                 model.record()
                 precondition(model.shortcut && model.timer == nil && board.changeCount == initial)
                 model.dismiss()

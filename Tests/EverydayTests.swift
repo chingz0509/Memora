@@ -32,7 +32,7 @@ import CryptoKit
         let previous = Clip.plain("already on the clipboard", from: "Test")
         precondition(Clipboard.write(previous, to: board))
         let revision = board.changeCount
-        for scope in StorageScope.allCases {
+        for scope in StorageScope.savedScopes {
             var keyAvailable = false
             let archive = Archive(url: folder.appendingPathComponent(scope.id)) { _ in
                 guard keyAvailable else { throw VaultError.unavailable }
@@ -45,16 +45,14 @@ import CryptoKit
             fixture.firstRecordingPrompt = false
             precondition(fixture.demo && !fixture.recording && board.changeCount == revision)
             fixture.record()
-            if scope != .session {
-                do {
-                    try fixture.startFirstRecording(scope)
-                    preconditionFailure("An unavailable key must leave recording off")
-                } catch VaultError.unavailable {}
-                precondition(fixture.demo && !fixture.prefs.started && fixture.prefs.storage == .session &&
-                             fixture.firstRecordingPrompt && fixture.timer == nil)
-                keyAvailable = true
-            }
-            try fixture.startFirstRecording(scope)
+            do {
+                try fixture.startFirstRecording(scope)
+                preconditionFailure("An unavailable key must leave recording off")
+            } catch VaultError.unavailable {}
+            precondition(fixture.demo && !fixture.prefs.started && fixture.firstRecordingPrompt && fixture.timer == nil)
+            keyAvailable = true
+            if scope == .all { try fixture.startFirstRecording() }
+            else { try fixture.startFirstRecording(scope) }
             fixture.poll()
             precondition(!fixture.firstRecordingPrompt && !fixture.demo && fixture.prefs.started && fixture.recording &&
                          fixture.prefs.storage == scope && fixture.history.clips.isEmpty && board.changeCount == revision)
@@ -67,7 +65,7 @@ import CryptoKit
             precondition(fixture.writer.flush())
             let reopened = Controller(archive: archive)
             reopened.restore(fixture.prefs)
-            let expected: Set<UUID> = scope == .session ? [] : scope == .favorites ? [favorite.id] : [favorite.id, regular.id]
+            let expected: Set<UUID> = scope == .favorites ? [favorite.id] : [favorite.id, regular.id]
             precondition(!reopened.demo && Set(reopened.history.clips.map(\.id)) == expected)
             reopened.pasteboard = board
             reopened.restoreRecording()
@@ -81,7 +79,7 @@ import CryptoKit
             precondition(afterPause.recording && afterPause.timer != nil)
             afterPause.setRecording(false)
         }
-        print("First recording consent, key failure, clipboard boundary and all three storage scopes passed")
+        print("First recording consent, key failure, clipboard boundary and both saved scopes passed")
     }
 
     @MainActor static func sequence(_ model: Controller, board: NSPasteboard) {
@@ -314,7 +312,11 @@ import CryptoKit
         model.setStorage(.all, reviewed: model.reviewLibrary())
         let saved = try archive.load()
         precondition(saved.count == 2 && saved.last?.unprotectedAt != nil && saved.last?.time == old.time)
-        model.setStorage(.session)
+        let temporary = model.planStorageChange(to: .session)!
+        precondition(temporary.destructive && temporary.review.records.count == 2)
+        model.setStorage(temporary.target, reviewed: temporary.review)
+        let remainingArchive = try archive.load()
+        precondition(remainingArchive.isEmpty && model.history.clips.count == 2)
         let c = Clip.plain("third", from: "App")
         model.insertClip(c)
         for clip in [old,b,c] { model.placeCard(clip.id, at: .favorite) }

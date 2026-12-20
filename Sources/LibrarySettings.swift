@@ -2,9 +2,9 @@ import SwiftUI
 
 struct FirstRecordingSheet: View {
     @ObservedObject var model: Controller
-    private typealias Choice = State<StorageScope?>
+    private typealias Choice = State<StorageScope>
     private typealias Flag = State<Bool>
-    @Choice private var scope: StorageScope?
+    @Choice private var scope: StorageScope = .all
     @Flag private var failure = false
 
     private func choiceDetail(_ choice: StorageScope) -> String {
@@ -19,9 +19,9 @@ struct FirstRecordingSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("下次打开 Memora 时，想保留什么？").font(.title2.weight(.semibold))
+            Text("保存剪贴板历史").font(.title2.weight(.semibold))
             VStack(spacing: 0) {
-                ForEach(StorageScope.allCases) { option in
+                ForEach(StorageScope.savedScopes) { option in
                     Button {
                         scope = option
                     } label: {
@@ -41,12 +41,12 @@ struct FirstRecordingSheet: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(scope == option ? .isSelected : [])
-                    if option != .session { Divider().padding(.leading, 35) }
+                    if option == .all { Divider().padding(.leading, 35) }
                 }
             }
             .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
             if failure {
-                Text("暂时无法保存到这台 Mac。请重试，或选择「退出 Memora 时清空」。")
+                Text("暂时无法保存到这台 Mac。请检查钥匙串和磁盘，再试一次。")
                     .foregroundStyle(.red)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -54,10 +54,9 @@ struct FirstRecordingSheet: View {
                 Spacer()
                 Button("取消") { model.firstRecordingPrompt = false }.keyboardShortcut(.cancelAction)
                 Button("开启记录") {
-                    guard let scope else { return }
                     do { try model.startFirstRecording(scope) }
                     catch { failure = true }
-                }.keyboardShortcut(.defaultAction).disabled(scope == nil)
+                }.keyboardShortcut(.defaultAction)
             }
         }
         .padding(20)
@@ -76,6 +75,7 @@ private struct PendingChange: Identifiable {
 
 struct StorageControls: View {
     @ObservedObject var model: Controller
+    let changeScope: (StorageScope) -> Void
     private typealias Pending = State<PendingChange?>
     private typealias Days = State<String>
     @Days private var customDays = ""
@@ -89,24 +89,6 @@ struct StorageControls: View {
         if bytes < 1024 { return "\(bytes) B" }
         if bytes < 1_048_576 { return String(format: "%.1f KiB", Double(bytes) / 1024) }
         return String(format: "%.1f MiB", Double(bytes) / 1_048_576)
-    }
-
-    private func changeScope(_ scope: StorageScope) {
-        guard scope != prefs.storage else { return }
-        model.poll()
-        let review = model.reviewLibrary()
-        let warning: String
-        if scope == .session {
-            warning = "将删除整个本机存档。当前面板的内容仍可用到退出。"
-        } else if prefs.storage == .all {
-            warning = "将从本机存档移除所有未加星的记录。当前面板的内容仍可用到退出。"
-        } else {
-            warning = "目前的记录和之后复制的内容都会按这个选择保存。"
-        }
-        pending = PendingChange(title: "切换为「\(scope.rawValue)」？", detail: review.impact(scope) + "\n" + warning + "\n" + scope.hint,
-                                destructive: prefs.storage == .all || scope == .session) {
-            model.setStorage(scope, reviewed: review)
-        }
     }
 
     private func limits(count: Int? = nil, capacity: Int? = nil, days: Int? = nil) {
@@ -181,12 +163,18 @@ struct StorageControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 19) {
             SettingsGroup("保存方式") {
-                Picker("退出后保留什么", selection: Binding(get: { prefs.storage }, set: changeScope)) {
-                    ForEach(StorageScope.allCases) { scope in
-                        Text(scope.rawValue).tag(scope).disabled(model.locked && scope != .session)
-                    }
+                if prefs.storage == .session && !model.demo {
+                    Text("当前历史仅在本次运行中可用。").font(.callout).foregroundStyle(.secondary)
+                    Button("保存在这台 Mac") { changeScope(.all) }
+                } else {
+                    Picker("保留内容", selection: Binding(get: { model.demo ? .all : prefs.storage }, set: changeScope)) {
+                        ForEach(StorageScope.savedScopes) { scope in
+                            Text(scope.rawValue).tag(scope)
+                        }
+                    }.disabled(model.locked || model.demo)
+                    Text((model.demo ? StorageScope.all : prefs.storage).hint)
+                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
-                Text(prefs.storage.hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if prefs.storage == .all {
                     Picker("普通记录保留", selection: Binding(get: { prefs.days }, set: { limits(days: $0) })) {
                         Text("不按天清理").tag(0)

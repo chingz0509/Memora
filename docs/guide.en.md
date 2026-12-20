@@ -9,7 +9,7 @@
 Memora 0.6.9 (build 24) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/en/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
-2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording), choose whether to clear history on quit, keep favorites, or keep history, then confirm. Memora discards the samples and captures new copies. If macOS requests paste permission, Memora needs it to read new clips.
+2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording), confirm the default to keep history on this Mac, or choose to keep only favorites. Memora discards the samples and captures new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to paste into the previous app. Follow the macOS permission prompt the first time. Until access is granted, press ⌘V to paste the copied clip. Use ⌘C or **复制到剪贴板** to copy only.
 
@@ -128,7 +128,7 @@ After **已复制** (Copied), press ⌘V at the destination. **已发送粘贴�
 
 ## Update checks (0.5.1 and later)
 
-For earlier versions, [download the new build](https://chingz0509.github.io/Memora/en/), save any clips you need and quit the old app. Unzip and replace Memora in Applications. By default quitting clears clips, including favorites.
+For earlier versions, [download the new build](https://chingz0509.github.io/Memora/en/), save any clips you need and quit the old app. Unzip and replace Memora in Applications. If your earlier version held history only in memory, save the clips you need before upgrading.
 
 Go to **设置 → 关于** (Settings → About) and click **检查更新**, or open **… → 软件更新** in the panel. Recording is optional. Automatic checks are off by default. If enabled, Memora checks GitHub for public releases including betas about once a day while running. Click the panel reminder for release notes. **跳过此构建** hides reminders for that build only. You can still select **立即下载** in About to download it in your browser. Install and restart manually.
 
@@ -191,7 +191,7 @@ Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60
 
 Silent launch (**设置 → 通用 → 静默启动**) is off by default. It starts with just the menu bar icon except on first use or when the archive cannot be unlocked. Login and recording preferences are independent.
 
-When you first start recording, choose what to keep after quitting. If you choose to clear on quit, clips and favorites stay available only until you quit Memora. See [privacy and storage](privacy.en.md) for details.
+Memora saves history locally by default. Opt in to clearing on quit in Privacy settings if you want clips and favorites to last only for the current run. See [privacy and storage](privacy.en.md) for details.
 
 ## Supported formats
 

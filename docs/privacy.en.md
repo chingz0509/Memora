@@ -48,7 +48,7 @@ Memora uses Apple Vision on the Mac to recognize text in recorded images. The re
 | Encrypted favorites only | Cleared on quit | Cleared on quit | No time limit |
 | Encrypt all clips | Seven days by default, configurable from 1–3650 days or no age limit | No time limit | No time limit |
 
-Starting with 0.6.0, choose a scope in **设置 → 历史记录** (Settings → History). Both encrypted modes save group names and order. Switching from all to favorites only removes unstarred clips from the archive after confirmation. They remain available during this session. In favorites-only mode, unstarring a clip removes it from the archive.
+Memora saves history on this Mac by default. Choose the saved scope in History settings, or opt in to clearing on quit in Privacy settings. Both encrypted modes save group names and order. Switching from all to favorites only removes unstarred clips from the archive after confirmation. They remain available during this session. In favorites-only mode, unstarring a clip removes it from the archive.
 
 When saving all clips, Memora checks for expiration on restore, when opening the panel and about once per minute while running. Removing the last star, pin or group membership restarts the regular retention period and preserves the original copy time.
 

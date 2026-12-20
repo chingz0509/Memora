@@ -24,10 +24,12 @@ struct SettingsView: View {
     @ObservedObject var model: Controller
     private typealias FlagState = State<Bool>
     private typealias NoteState = State<String>
+    private typealias StorageChangeState = State<StorageScopeChange?>
     private var page: Int { model.settingsPage }
     @FlagState private var confirmClear = false
     @FlagState private var login = false
     @NoteState private var loginNote = ""
+    @StorageChangeState private var storageChange: StorageScopeChange?
     private var version: String { AppVersion.current.version }
     private let sections = ["通用", "历史记录", "隐私", "关于", "分组"]
     private let symbols = ["gearshape", "clock.arrow.circlepath", "hand.raised", "info.circle", "folder"]
@@ -87,6 +89,10 @@ struct SettingsView: View {
             }
         }
     }
+    private func requestStorageChange(_ scope: StorageScope) {
+        storageChange = model.planStorageChange(to: scope)
+    }
+
     private var history: some View {
         Group {
             if !model.storageMessage.isEmpty {
@@ -99,7 +105,7 @@ struct SettingsView: View {
                     }
                 }
             }
-            StorageControls(model: model)
+            StorageControls(model: model, changeScope: requestStorageChange)
             BackupControls(model: model)
             SettingsGroup {
                 Button("清空全部记录…", role: .destructive) { model.prepareClear(); confirmClear = true }
@@ -112,7 +118,7 @@ struct SettingsView: View {
 
     private var privacy: some View {
         Group {
-            PrivacyControls(model: model)
+            PrivacyControls(model: model, changeScope: requestStorageChange)
             SettingsGroup("暂停与恢复") {
                 HStack {
                     Button(model.locked ? "解锁历史…" : model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)
@@ -206,6 +212,13 @@ struct SettingsView: View {
                     }
                     }.padding(20)
                 }.id(page).toggleStyle(.switch).pickerStyle(.menu)
+                    .alert(item: $storageChange) { change in
+                        let apply = { model.setStorage(change.target, reviewed: change.review) }
+                        return Alert(title: Text(change.title), message: Text(change.message),
+                                     primaryButton: change.destructive ? .destructive(Text("确认"), action: apply)
+                                                                       : .default(Text("确认"), action: apply),
+                                     secondaryButton: .cancel(Text("取消")))
+                    }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }.frame(width: 620, height: 470).background(Color(nsColor: .windowBackgroundColor))
         .onAppear(perform: refresh)
