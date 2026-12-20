@@ -113,7 +113,7 @@ import CryptoKit
         model.pause(until: Date().addingTimeInterval(0.35))
         precondition(!model.recording && model.timer == nil && model.resumeTimer != nil && model.prefs.resume)
         precondition(!model.canRecordScreenshot(from: "example"))
-        precondition(Clip.plain("paused", from: "test").write(board))
+        precondition(Clipboard.write(Clip.plain("paused", from: "test"), to: board))
         for _ in 0..<100 where !model.recording { try await Task.sleep(for: .milliseconds(20)) }
         model.poll()
         precondition(model.recording && model.resumeTimer == nil && model.prefs.pauseUntil == nil)
@@ -150,7 +150,7 @@ import CryptoKit
         precondition((model.timer?.timeInterval ?? 1) < 0.04)
         // Exercise the actual timer, without manually calling poll().
         for i in 0..<6 {
-            precondition(Clip.plain("burst \(i)", from: "Test").write(board))
+            precondition(Clipboard.write(Clip.plain("burst \(i)", from: "Test"), to: board))
             try await Task.sleep(for: .milliseconds(80))
         }
         precondition(model.history.clips.map(\.content) == (0..<6).reversed().map { "burst \($0)" })
@@ -165,13 +165,13 @@ import CryptoKit
         precondition(model.clearRevision == nil && model.history.clips.isEmpty)
         model.toggleSkip()
         precondition(model.recording && model.skipNext)
-        _ = Clip.plain("one", from: "Test").write(board)
+        _ = Clipboard.write(Clip.plain("one", from: "Test"), to: board)
         model.poll()
         precondition(!model.skipNext && model.history.clips.isEmpty)
-        _ = Clip.plain("123456", from: "Test").write(board)
+        _ = Clipboard.write(Clip.plain("123456", from: "Test"), to: board)
         model.poll()
         precondition(model.history.clips.isEmpty && model.clearRevision == board.changeCount)
-        _ = Clip.plain("new", from: "Test").write(board)
+        _ = Clipboard.write(Clip.plain("new", from: "Test"), to: board)
         model.runAutoClear()
         precondition(board.string(forType:.string) == "new")
         model.poll()

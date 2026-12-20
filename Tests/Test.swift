@@ -55,9 +55,9 @@ import AppKit
         precondition(history.clips.count == 2)
         for i in 0..<120 { history.insert(.plain("test \(i)",from:"Test")) }
         precondition(history.clips.count == 101 && history.clips.last!.star)
-        precondition(!Clip.allowed(types:["org.nspasteboard.ConcealedType"],app:"x"))
-        precondition(!Clip.allowed(types:["public.plain-text"],app:"com.agilebits.onepassword"))
-        precondition(Clip.allowed(types:["public.plain-text"],app:"com.apple.Safari"))
+        precondition(!Clipboard.allowed(types:["org.nspasteboard.ConcealedType"],app:"x"))
+        precondition(!Clipboard.allowed(types:["public.plain-text"],app:"com.agilebits.onepassword"))
+        precondition(Clipboard.allowed(types:["public.plain-text"],app:"com.apple.Safari"))
         var pictures = History()
         let image = Clip(kind: .picture, content: "mock", image: Data([1]), source: "相机")
         var result = image
@@ -77,7 +77,7 @@ import AppKit
             let photo = Clip(kind:.picture,content:"2 × 2",image:png.representation(using:.png,properties:[:])!)
             let file = Clip(kind:.files,content:"Test.swift",files:[URL(fileURLWithPath:#filePath).standardizedFileURL])
             for clip in [u,c,s,photo,file] {
-                guard clip.write(board), let result = Clip.read(board,app:"test",name:"test"), result.kind == clip.kind, result.identity == clip.identity else {print("Failed \(clip.kind)");exit(1)}
+                guard Clipboard.write(clip, to: board), let result = Clipboard.read(board,app:"test",name:"test"), result.kind == clip.kind, result.identity == clip.identity else {print("Failed \(clip.kind)");exit(1)}
                 print("Round trip OK \(clip.kind)")
             }
         }

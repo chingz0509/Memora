@@ -10,7 +10,7 @@ swiftc "${flags[@]}" -D PREVIEW Sources/UpdateChecker.swift Tests/UpdateTests.sw
 build/test-updates
 swiftc "${flags[@]}" Sources/History.swift Sources/Vault.swift Tests/ArchiveTest.swift -o build/test-archive
 build/test-archive
-swiftc "${flags[@]}" Sources/History.swift Tests/Test.swift -o build/test-history
+swiftc "${flags[@]}" Sources/History.swift Sources/Clipboard.swift Tests/Test.swift -o build/test-history
 swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tools/Preview.swift -o build/preview
 build/test-history --private-board
 build/preview

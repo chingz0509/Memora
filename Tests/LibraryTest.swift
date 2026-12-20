@@ -99,8 +99,8 @@ import CryptoKit
         var rich = Clip.plain("Style", from: "test")
         rich.rtf = rtf
         rich.html = html
-        precondition(rich.write(board))
-        let captured = Clip.read(board, app: "test", name: "Example")!
+        precondition(Clipboard.write(rich, to: board))
+        let captured = Clipboard.read(board, app: "test", name: "Example")!
         precondition(captured.rtf == rtf && captured.html == html && captured.content == "Style")
         precondition(captured.size == rtf.count + html.count + 5)
         precondition(captured.identity != Clip.plain("Style", from: "test").identity)
@@ -115,11 +115,11 @@ import CryptoKit
         precondition(board.data(forType: .rtf) == rtf && board.data(forType: .html) == html)
         board.clearContents()
         precondition(board.setData(rtf, forType: .rtf))
-        precondition(Clip.read(board, app: "test", name: "test")?.content == "Style")
+        precondition(Clipboard.read(board, app: "test", name: "test")?.content == "Style")
         var large = Clip.plain("fallback", from: "test")
         large.html = Data(repeating: 0, count: 2 * 1024 * 1024 + 1)
-        precondition(large.write(board))
-        let fallback = Clip.read(board, app: "test", name: "test")!
+        precondition(Clipboard.write(large, to: board))
+        let fallback = Clipboard.read(board, app: "test", name: "test")!
         precondition(!fallback.hasFormatting && fallback.content == "fallback")
         model.clearHistory()
         model.setStorage(.session)

@@ -251,14 +251,11 @@ struct Preferences: Codable {
     func clearClipboard(ifUnchanged expected: Int) {
         guard !demo, !interfaceLocked else { return }
         let message: String
-        if pasteboard.changeCount != expected {
-            message = "剪贴板已更新，已保留新内容"
-        } else {
-            cancelAutoClear()
-            lastChange = pasteboard.clearContents()
-            pendingPaste = nil
+        if clearClipboardContents(ifUnchanged: expected) {
             stopSequence()
             message = "已清空系统剪贴板，历史记录已保留"
+        } else {
+            message = "剪贴板已更新，已保留新内容"
         }
         if settingsWindow?.isVisible == true { feedback.display(message) }
         else { note = message }
@@ -363,36 +360,5 @@ struct Preferences: Codable {
         guard let app = NSWorkspace.shared.frontmostApplication,
               app.processIdentifier != ProcessInfo.processInfo.processIdentifier else { return nil }
         return app
-    }
-    func pasteIfSafe(to target: NSRunningApplication?, change: Int, sequenceID: UUID? = nil) {
-        guard let target, !target.isTerminated, AXIsProcessTrusted() else {
-            feedback.display("已复制，无法直接粘贴。请按 ⌘V", success: false)
-            return
-        }
-        let queueSession = sequenceSession
-        pendingPaste = change
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            guard let self, self.pendingPaste == change else { return }
-            self.pendingPaste = nil
-            if let sequenceID, self.sequenceSession != queueSession || self.sequenceIDs.first != sequenceID { return }
-            guard self.pasteboard.changeCount == change else {
-                self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
-                return
-            }
-            guard (!self.panel.isVisible || (self.keepOpen && !self.panel.isKeyWindow)), !target.isTerminated, !self.screenshot.active,
-                  self.targetApp?.processIdentifier == target.processIdentifier,
-                  AXIsProcessTrusted(),
-                  let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
-                  let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
-                self.feedback.display(sequenceID == nil ? "已复制，未发送粘贴指令。请按 ⌘V" : "目标已变化，顺序暂停。本条尚未发送。", success: false)
-                return
-            }
-            down.flags = .maskCommand
-            up.flags = .maskCommand
-            down.postToPid(target.processIdentifier)
-            up.postToPid(target.processIdentifier)
-            if sequenceID != nil { self.skipSequence() }
-            self.feedback.display("已发送粘贴指令" + (self.sequenceIDs.isEmpty ? "" : " · 还剩 \(self.sequenceIDs.count) 条" + (self.sequenceShortcut ? " · ⌃⌥⌘V 继续" : " · 打开面板继续")))
-        }
     }
 }

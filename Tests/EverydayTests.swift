@@ -20,6 +20,7 @@ import CryptoKit
         try storage(model, archive)
         try firstRecording(in: folder, key: key, board: board)
         sequence(model, board: board)
+        clipboardItemBoundaries(model, board: board)
         capacity()
         model.feedback.hideMessage()
         print("Quick paste, drafting, link metadata, mixed formats, pause, cleanup, drops, storage review and restore totals passed")
@@ -27,7 +28,7 @@ import CryptoKit
 
     @MainActor static func firstRecording(in folder: URL, key: SymmetricKey, board: NSPasteboard) throws {
         let previous = Clip.plain("already on the clipboard", from: "Test")
-        precondition(previous.write(board))
+        precondition(Clipboard.write(previous, to: board))
         let revision = board.changeCount
         for scope in StorageScope.allCases {
             var keyAvailable = false
@@ -118,6 +119,23 @@ import CryptoKit
         print("Independent queue, append, both reorder directions, explicit start, skip and end passed")
     }
 
+    @MainActor static func clipboardItemBoundaries(_ model: Controller, board: NSPasteboard) {
+        let first = NSPasteboardItem()
+        precondition(first.setString("plain Alpha", forType: .string))
+        let second = NSPasteboardItem()
+        precondition(second.setString("<b>rich Beta</b>", forType: .html))
+        board.clearContents()
+        precondition(board.writeObjects([first, second]))
+        model.recording = true
+        model.poll()
+        guard let card = model.history.clips.first else { preconditionFailure("Missing copied text") }
+        precondition(card.content == "plain Alpha" && card.html == nil)
+        precondition(model.choose(card, copyOnly: true, plainOnly: false))
+        precondition(board.string(forType: .string) == card.content && board.data(forType: .html) == nil)
+        precondition(model.lastChange == board.changeCount)
+        print("Clipboard item isolation verified through capture and copy")
+    }
+
     static func formats(_ board: NSPasteboard) throws -> Clip {
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8,
             samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -126,16 +144,16 @@ import CryptoKit
         let html = Data("<style>hidden</style><b>A &amp; B</b><br>C".utf8)
         board.clearContents()
         board.setData(html, forType: .html)
-        guard var mixed = Clip.read(board, app: "", name: "Test") else { fatalError("HTML-only copy") }
+        guard var mixed = Clipboard.read(board, app: "", name: "Test") else { fatalError("HTML-only copy") }
         precondition(mixed.content == "A & B\nC" && mixed.html == html)
         let original = mixed
         mixed.companionImage = png
         precondition(mixed.identity != original.identity && mixed.size == original.size + png.count)
         for order: Bool? in [nil, false, true] {
             mixed.imageFirst = order
-            precondition(mixed.write(board))
+            precondition(Clipboard.write(mixed, to: board))
             precondition(board.pasteboardItems?.count == (order == nil ? 1 : 2))
-            let read = Clip.read(board, app: "", name: "Test")
+            let read = Clipboard.read(board, app: "", name: "Test")
             precondition(read?.identity == mixed.identity && read?.imageFirst == order)
         }
         let backup = try PortableBackup.encode(LibrarySnapshot(clips: [mixed], groups: []), password: "fixture-12345")
@@ -156,7 +174,7 @@ import CryptoKit
         let changed = board.changeCount
         model.performQuickPaste(.previous, revision: revision, target: nil)
         precondition(board.changeCount == changed)
-        precondition(mixed.write(board))
+        precondition(Clipboard.write(mixed, to: board))
         model.performQuickPaste(.previous, revision: board.changeCount, target: nil)
         precondition(board.string(forType: .string) == first.content)
         model.newDraft()
@@ -189,8 +207,8 @@ import CryptoKit
         precondition(model.draft == nil && board.string(forType: .string) == "new card")
         var link = Clip.plain("https://example.org/entry", from: "Browser")
         link.title = "Browser title"
-        precondition(link.write(board))
-        precondition(Clip.read(board, app: "", name: "")?.title == link.title)
+        precondition(Clipboard.write(link, to: board))
+        precondition(Clipboard.read(board, app: "", name: "")?.title == link.title)
         model.insertClip(link)
         model.applyLinkMetadata(link, title: "Test title", icon: mixed.companionImage)
         precondition(model.history.search("Test title", tab: .history).first?.siteIcon == mixed.companionImage)

@@ -492,12 +492,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             pendingRead = (app?.processIdentifier, attempts + 1)
             return
         }
-        guard let types = pb.types, !types.isEmpty,
-              Clip.allowed(types: types.map(\.rawValue), app: app?.bundleIdentifier ?? "") else { return }
+        guard Clipboard.allowsReading(pb, app: app?.bundleIdentifier ?? "") else { return }
         scheduleAutoClear(count)
         if consumeSkip() { return }
         var partial: String?
-        guard var clip = Clip.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用",
+        guard var clip = Clipboard.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用",
                                   partial: { partial = $0 }, rejected: { reason in
             guard pb.changeCount == count else { return }
             self.capacityWarning = reason + "，未收录"
@@ -587,13 +586,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                                                    queueSession: sequenceID == nil ? nil : sequenceSession) { return false }
         // Save any pending external copy before replacing the pasteboard.
         poll()
-        guard clip.write(pasteboard, plainOnly: plainOnly ?? prefs.plainByDefault ?? false) else {
+        guard writeClipToClipboard(clip, plainOnly: plainOnly ?? prefs.plainByDefault ?? false) else {
             note = clip.files.isEmpty ? "复制失败，请重试" : "复制失败，请检查原文件是否还在"
             return false
         }
-        lastChange = pasteboard.changeCount
-        scheduleAutoClear(lastChange)
-        pendingPaste = nil
         recordUse(clip.id)
         let target = keepOpen && sequenceID == nil ? targetApp : destination
         if keepOpen {
