@@ -36,6 +36,7 @@ struct SettingsView: View {
         #if !PREVIEW
         login = SMAppService.mainApp.status == .enabled
         if login { loginNote = "" }
+        model.refreshPasteAccess()
         if SMAppService.mainApp.status == .requiresApproval {
             loginNote = "请在系统设置的「登录项」中批准 Memora。"
         }

@@ -138,6 +138,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     let screenshot = RegionCapture()
     let feedback = ActionFeedback()
     @Published var pendingPaste: Int?
+    @Published var hasPasteAccess = false
     @Published var needsPasteAccess = false
     var systemShots: SystemShotMonitor?
     @Published var screenshotFolder: URL?
@@ -324,6 +325,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         }
         observePrivacy()
         loadState()
+        refreshPasteAccess()
         #if !PREVIEW
         updates.checkIfDue()
         updateTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
@@ -344,6 +346,10 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             feedback.display(shortcutWarning + "，请点菜单栏 M 图标", success: false)
         }
     }
+    func applicationDidBecomeActive(_ notification: Notification) {
+        refreshPasteAccess()
+    }
+
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         validateDraft()
         if draftChanged {

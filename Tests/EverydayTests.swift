@@ -218,6 +218,14 @@ import CryptoKit
             model.pasteIfSafe(to: .current, change: changed)
             precondition(model.needsPasteAccess && model.pendingPaste == nil && board.changeCount == changed)
             precondition(model.feedback.message?.contains("⌘V") == true)
+            precondition(model.prefs.pasteAccessConfirmationPending == true)
+            model.needsPasteAccess = false
+            model.updatePasteAccess(true)
+            precondition(model.hasPasteAccess && model.prefs.pasteAccessConfirmationPending == nil)
+            precondition(model.feedback.message == "已授权，可以直接粘贴")
+            model.feedback.hideMessage()
+            model.updatePasteAccess(true)
+            precondition(model.feedback.message == nil && board.changeCount == changed)
         }
         model.performQuickPaste(.previous, revision: revision, target: nil)
         precondition(board.changeCount == changed)

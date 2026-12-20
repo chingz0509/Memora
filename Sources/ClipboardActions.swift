@@ -19,17 +19,41 @@ import IOKit.hidsystem
         return true
     }
 
+    @discardableResult
+    func refreshPasteAccess() -> Bool {
+        let allowed = CGPreflightPostEventAccess()
+        updatePasteAccess(allowed)
+        return allowed
+    }
+
+    func updatePasteAccess(_ allowed: Bool) {
+        if hasPasteAccess != allowed { hasPasteAccess = allowed }
+        guard allowed, needsPasteAccess || prefs.pasteAccessConfirmationPending == true else { return }
+        needsPasteAccess = false
+        prefs.pasteAccessConfirmationPending = nil
+        feedback.display("已授权，可以直接粘贴")
+    }
+
     func requestPasteAccess() {
         #if !PREVIEW
+        if refreshPasteAccess() { return }
+        let previouslyRequested = prefs.pasteAccessRequested == true
         prefs.pasteAccessRequested = true
-        needsPasteAccess = !CGRequestPostEventAccess()
+        prefs.pasteAccessConfirmationPending = true
+        needsPasteAccess = true
+        updatePasteAccess(CGRequestPostEventAccess())
+        if !hasPasteAccess, previouslyRequested,
+           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+            NSWorkspace.shared.open(url)
+        }
         #endif
     }
 
     private func handleMissingPasteAccess(forSequence: Bool) {
         needsPasteAccess = true
+        if prefs.pasteAccessConfirmationPending != true { prefs.pasteAccessConfirmationPending = true }
+        feedback.display(forSequence ? "已复制，请按 ⌘V，再跳过本条" : "直贴未获系统授权，已复制。按 ⌘V 粘贴")
         if prefs.pasteAccessRequested != true { requestPasteAccess() }
-        feedback.display(forSequence ? "已复制，请按 ⌘V，再跳过本条" : "已复制，请按 ⌘V")
     }
 
     func pasteIfSafe(to target: NSRunningApplication?, change: Int, sequenceID: UUID? = nil) {
@@ -37,11 +61,10 @@ import IOKit.hidsystem
             feedback.display("已复制，请在目标应用按 ⌘V")
             return
         }
-        guard CGPreflightPostEventAccess() else {
+        guard refreshPasteAccess() else {
             handleMissingPasteAccess(forSequence: sequenceID != nil)
             return
         }
-        needsPasteAccess = false
         let queueSession = sequenceSession
         let presentation = presentationID
         pendingPaste = change
@@ -53,7 +76,7 @@ import IOKit.hidsystem
                 self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
                 return
             }
-            guard CGPreflightPostEventAccess() else {
+            guard self.refreshPasteAccess() else {
                 self.handleMissingPasteAccess(forSequence: sequenceID != nil)
                 return
             }
