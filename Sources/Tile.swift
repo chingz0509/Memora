@@ -184,9 +184,7 @@ struct Tile: View {
             }
             Spacer(minLength: 0)
             if sequencePicker {
-                Text(mergeNumber.map { "已加入 \($0)" } ?? "＋ 加入")
-                    .font(.caption.weight(.semibold)).foregroundStyle(active ? Color.accentColor : .secondary)
-                    .fixedSize()
+                queueMarker
             } else if selecting {
                 if item.star {
                     Image(systemName: "star.fill").foregroundStyle(.orange)
@@ -269,13 +267,25 @@ struct Tile: View {
             }
             Spacer(minLength: 0)
             if sequencePicker {
-                Text(mergeNumber.map { "已加入 \($0)" } ?? "＋ 加入")
-                    .font(.caption.weight(.medium)).foregroundStyle(active ? Color.accentColor : .secondary).fixedSize()
+                queueMarker
             } else if let number = mergeNumber ?? shortcut {
                 Text(mergeNumber == nil ? "⌘\(number)" : String(number))
                     .font(.caption.monospacedDigit()).foregroundStyle(.secondary).fixedSize()
             }
         }.padding(.horizontal, 10)
+    }
+
+    private var queueMarker: some View {
+        Group {
+            if let mergeNumber {
+                Text(String(mergeNumber)).monospacedDigit()
+            } else {
+                Image(systemName: "plus").accessibilityHidden(true)
+            }
+        }
+        .font(.caption.weight(.semibold))
+        .foregroundStyle(active ? Color.accentColor : .secondary)
+        .frame(minWidth: 16)
     }
 
     var body: some View {

@@ -148,67 +148,51 @@ import Carbon.HIToolbox
 
 struct SequenceControls: View {
     @ObservedObject var model: Controller
-    private let itemWidth: CGFloat = 150
+    private let itemWidth: CGFloat = 224
     private let itemSpacing: CGFloat = 6
     @GestureState private var dragged: UUID?
     @GestureState private var displacement: CGFloat = 0
 
     private var paused: Bool { model.selecting || model.pendingPaste != nil }
-    private var empty: Bool { model.sequenceIDs.isEmpty }
     private var direct: Bool { model.sequenceUsesDirectPaste }
     private var actionTitle: String { model.demo ? "试用下一条" : direct ? "粘贴下一条" : "复制下一条" }
 
-    private var instruction: String {
-        if empty {
-            if model.visible.isEmpty && model.recording && !model.hasFilters && model.query.isEmpty {
-                return "去其他应用复制内容，再回来点击卡片加入队列。"
-            }
-            return model.demo ? "点两张示例卡片，再试用下一条。" : "点下面的卡片添加。再点一次可移出。"
-        }
-        return model.demo ? "示例不会改动剪贴板。" : "复制后，回到刚才的应用按 ⌘V。"
-    }
-
     var body: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 8) {
-                Text("顺序粘贴").fontWeight(.semibold).fixedSize()
+        HStack(spacing: 8) {
+            if model.sequenceIDs.isEmpty {
+                Text(model.visible.isEmpty ? "复制内容后，点卡片加入" : "点卡片加入队列")
+                    .foregroundStyle(.secondary).lineLimit(1)
                 Spacer(minLength: 0)
-                if direct && !empty {
-                    Button("仅复制") { model.advanceSequence(manual: true) }.disabled(paused).fixedSize()
-                }
-                if !empty {
-                    Button("跳过", action: model.skipSequence).disabled(paused).fixedSize()
-                    Button(actionTitle) { model.advanceSequence() }
-                        .buttonStyle(.borderedProminent).disabled(paused).fixedSize()
-                        .help(!direct ? instruction : model.sequenceShortcut ? "⌃⌥⌘V 取下一条" : actionTitle)
-                }
-                Button("关闭队列", action: model.stopSequence).fixedSize()
-                    .help("关闭队列，保留历史记录")
-            }
-            if let next = model.sequenceIDs.first {
-                nextSummary(preview(model.history.clips.first { $0.id == next }))
-                queue
             } else {
-                Text(instruction).foregroundStyle(.secondary)
+                queue
+                Text("\(model.sequenceIDs.count) 条")
+                    .foregroundStyle(.secondary).monospacedDigit().fixedSize()
+                    .accessibilityLabel("剩余 \(model.sequenceIDs.count) 条")
+                Button(action: model.skipSequence) {
+                    Image(systemName: "forward.end").frame(minWidth: 24, minHeight: 24)
+                }
+                .buttonStyle(.borderless).disabled(paused)
+                .accessibilityLabel("跳过").help("跳过下一条")
+                Button(actionTitle) { model.advanceSequence() }
+                    .buttonStyle(.borderedProminent).disabled(paused).fixedSize()
+                    .help(direct ? (model.sequenceShortcut ? "⌃⌥⌘V 粘贴下一条" : actionTitle) : "复制后，用 ⌘V 粘贴")
+                    .contextMenu {
+                        if direct {
+                            Button("仅复制") { model.advanceSequence(manual: true) }.disabled(paused)
+                        }
+                    }
             }
+            Button(action: model.stopSequence) {
+                Image(systemName: "xmark").frame(minWidth: 24, minHeight: 24)
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("结束顺序粘贴").help("结束顺序粘贴")
         }
         .font(.callout)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 7)
-        .frame(minHeight: 94)
-        .background(.primary.opacity(0.045))
-    }
-
-    private func nextSummary(_ content: String) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text("下一条").foregroundStyle(.secondary).fixedSize()
-            Text(content).fontWeight(.medium).lineLimit(2)
-                .fixedSize(horizontal: false, vertical: true)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .help(content)
-            Text("剩余 \(model.sequenceIDs.count) 条")
-                .foregroundStyle(.secondary).monospacedDigit().fixedSize()
-        }
+        .padding(.horizontal, 14)
+        .frame(height: 42)
+        .background(.primary.opacity(0.035))
+        .overlay(alignment: .top) { Divider().opacity(0.55) }
     }
 
     private var queue: some View {
@@ -221,7 +205,7 @@ struct SequenceControls: View {
                     }
                 }.padding(.horizontal, 1)
             }
-            .frame(height: 31)
+            .frame(height: 34)
             .scrollIndicators(.hidden)
             .onChange(of: model.sequenceIDs.first) { id in
                 if let id { reader.scrollTo(id, anchor: .leading) }
@@ -233,29 +217,29 @@ struct SequenceControls: View {
         let title = preview(clip)
         let moving = dragged == id
         return HStack(spacing: 5) {
-            Text(String(index + 1)).monospacedDigit()
-                .foregroundStyle(index == 0 ? Color.accentColor : .secondary)
-            Image(systemName: clip?.kind.icon ?? "exclamationmark.triangle")
-            Text(title).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading)
+            Text(String(index + 1)).monospacedDigit().foregroundStyle(.secondary)
+            Text(title).fontWeight(index == 0 ? .semibold : .regular)
+                .lineLimit(index == 0 ? 2 : 1).frame(maxWidth: .infinity, alignment: .leading)
             Image(systemName: "line.3.horizontal").foregroundStyle(.secondary)
                 .accessibilityHidden(true)
         }
-        .padding(.horizontal, 8).frame(width: itemWidth, height: 28)
-        .background(moving ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(.primary.opacity(0.06)),
-                    in: RoundedRectangle(cornerRadius: 7))
+        .padding(.horizontal, 8).frame(width: itemWidth, height: 34)
+        .background(moving || index == 0 ? Color.accentColor.opacity(0.12) : Color.primary.opacity(0.055),
+                    in: RoundedRectangle(cornerRadius: 6))
         .contentShape(Rectangle())
         .highPriorityGesture(reorderGesture(id), including: model.canEditSequenceOrder ? .gesture : .none)
         .offset(x: moving ? displacement : 0)
         .zIndex(moving ? 1 : 0)
         .help(title + " · 拖动调整顺序")
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(index == 0 ? "下一条，" + title : "\(index + 1)，" + title)
         .contextMenu {
             if index > 0 {
-                    Button("前移") { model.moveSequenceItem(id, offset: -1) }
+                Button("前移") { model.moveSequenceItem(id, offset: -1) }
                     .disabled(!model.canEditSequenceOrder)
             }
             if index + 1 < model.sequenceIDs.count {
-                    Button("后移") { model.moveSequenceItem(id, offset: 1) }
+                Button("后移") { model.moveSequenceItem(id, offset: 1) }
                     .disabled(!model.canEditSequenceOrder)
             }
         }

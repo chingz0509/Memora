@@ -32,8 +32,7 @@ enum PanelPosition: String, CaseIterable {
 }
 
 extension Preferences {
-    var width: CGFloat { CGFloat(min(1680, max(620, panelWidth ?? 1190))) }
-    var height: CGFloat { CGFloat(min(484, max(284, panelHeight ?? 324))) }
+    var height: CGFloat { CGFloat(min(484, max(260, panelHeight ?? 264))) }
     var placement: PanelPosition { panelPosition.flatMap(PanelPosition.init(rawValue:)) ?? .bottom }
 }
 
@@ -89,7 +88,9 @@ extension Preferences {
 
     static func panelFrame(in rect: NSRect, prefs: Preferences = Preferences(),
                            pointer: NSPoint? = nil) -> NSRect {
-        let width = min(prefs.width, max(1, rect.width - 32))
+        let availableWidth = max(1, rect.width - 32)
+        let customWidth = prefs.panelWidth.map { CGFloat(min(1680, max(620, $0))) }
+        let width = min(customWidth ?? (prefs.placement == .bottom ? availableWidth : 1190), availableWidth)
         let height = min(prefs.height, max(1, rect.height - 32))
         let cursor = prefs.placement == .pointer ? pointer : nil
         let x = (cursor?.x ?? rect.midX) - width / 2
@@ -153,10 +154,16 @@ struct PanelControls: View {
     @ObservedObject var model: Controller
     var body: some View {
         SettingsGroup("面板大小与位置") {
-            Stepper("宽度  \(Int(model.prefs.width)) pt", value: Binding(
-                get: { Int(model.prefs.width) }, set: { model.prefs.panelWidth = $0 }), in: 620...1680, step: 10)
+            let widthLabel = model.prefs.panelWidth.map { "\($0) pt" } ?? "自动"
+            Stepper("宽度  \(widthLabel)", value: Binding(
+                get: {
+                    if let width = model.prefs.panelWidth { return width }
+                    let screen = model.settingsWindow?.screen ?? NSScreen.main
+                    let available = Int((screen?.visibleFrame.width ?? 1222) - 32)
+                    return min(1680, max(620, model.prefs.placement == .bottom ? available : 1190))
+                }, set: { model.prefs.panelWidth = $0 }), in: 620...1680, step: 10)
             Stepper("高度  \(Int(model.prefs.height)) pt", value: Binding(
-                get: { Int(model.prefs.height) }, set: { model.prefs.panelHeight = $0 }), in: 284...484, step: 10)
+                get: { Int(model.prefs.height) }, set: { model.prefs.panelHeight = $0 }), in: 260...484, step: 10)
             Picker("呼出位置", selection: Binding(get: { model.prefs.placement }, set: { model.prefs.panelPosition = $0.rawValue })) {
                 ForEach(PanelPosition.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }

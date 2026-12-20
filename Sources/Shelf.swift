@@ -178,52 +178,71 @@ struct Shelf: View {
             .padding(.horizontal, 14).padding(.bottom, 6)
     }
 
+    private var sequenceButton: some View {
+        Button("顺序粘贴", action: model.openSequence)
+            .buttonStyle(.bordered).fixedSize().disabled(model.locked)
+            .help("把多条记录按顺序复制或粘贴")
+    }
+
+    private var panelTools: some View {
+        HStack(spacing: 4) {
+            Button { model.keepOpen.toggle() } label: {
+                Image(systemName: model.keepOpen ? "pin.fill" : "pin")
+            }
+            .buttonStyle(PanelToolStyle(active: model.keepOpen))
+            .accessibilityLabel("保持面板打开").help("保持面板打开")
+            .accessibilityValue(model.keepOpen ? "已开启" : "已关闭")
+            if !model.demo, model.selected != nil {
+                Button(action: model.togglePreview) {
+                    CardLens().stroke(lineWidth: 1.18).frame(width: 17, height: 17)
+                }.accessibilityLabel("预览选中卡片").help("预览选中卡片  ⌘Y")
+            }
+            if !model.visible.isEmpty, model.sequenceSession == nil {
+                Button("多选", action: model.beginSelection).help("⌘ 点选或 ⇧ 连选")
+            }
+            Button(action: model.captureRegion) {
+                Image(systemName: "camera.viewfinder")
+            }.disabled(model.demo).accessibilityLabel("区域截图").help(model.captureHint)
+            Button(action: model.openSettings) {
+                Image(systemName: "gearshape")
+            }.accessibilityLabel("设置").help("设置  ⌘,")
+        }
+        .buttonStyle(PanelToolStyle()).fixedSize()
+    }
+
     private func toolbar(width: CGFloat) -> some View {
         let compact = width < 760
-        return VStack(spacing: 5) {
-            HStack(spacing: 10) {
-                MemoraWordmark(compact: width < 480, markSize: 22).fixedSize()
-                Spacer(minLength: 0)
-                if model.sequenceSession == nil {
-                    Button("顺序粘贴", action: model.openSequence)
-                        .buttonStyle(.bordered).fixedSize().disabled(model.locked)
-                        .help("把多条记录按顺序复制或粘贴")
+        let oneRow = width >= 1040
+        return Group {
+            if oneRow {
+                HStack(spacing: 12) {
+                    MemoraWordmark(compact: true, markSize: 22).fixedSize()
+                    GroupTabs(model: model, compact: true, mini: false)
+                    searchField
+                    if model.sequenceSession == nil { sequenceButton }
+                    panelTools
+                    recordingButton
+                    options.buttonStyle(PanelToolStyle()).fixedSize()
                 }
-                recordingButton
-                options.buttonStyle(PanelToolStyle()).fixedSize()
-            }
-            HStack(spacing: 10) {
-                GroupTabs(model: model, compact: true, mini: compact)
-                searchField
-                if !compact {
-                    HStack(spacing: 4) {
-                        Button { model.keepOpen.toggle() } label: {
-                            Image(systemName: model.keepOpen ? "pin.fill" : "pin")
-                        }
-                        .buttonStyle(PanelToolStyle(active: model.keepOpen))
-                        .accessibilityLabel("保持面板打开").help("保持面板打开")
-                        .accessibilityValue(model.keepOpen ? "已开启" : "已关闭")
-                        if !model.demo, model.selected != nil {
-                            Button(action: model.togglePreview) {
-                                CardLens().stroke(lineWidth: 1.18).frame(width: 17, height: 17)
-                            }.accessibilityLabel("预览选中卡片").help("预览选中卡片  ⌘Y")
-                        }
-                        if !model.visible.isEmpty, model.sequenceSession == nil {
-                            Button("多选", action: model.beginSelection).help("⌘ 点选或 ⇧ 连选")
-                        }
-                        Button(action: model.captureRegion) {
-                            Image(systemName: "camera.viewfinder")
-                        }.disabled(model.demo).accessibilityLabel("区域截图").help(model.captureHint)
-                        Button(action: model.openSettings) {
-                            Image(systemName: "gearshape")
-                        }.accessibilityLabel("设置").help("设置  ⌘,")
+            } else {
+                VStack(spacing: 5) {
+                    HStack(spacing: 10) {
+                        MemoraWordmark(compact: width < 480, markSize: 22).fixedSize()
+                        Spacer(minLength: 0)
+                        if model.sequenceSession == nil { sequenceButton }
+                        recordingButton
+                        options.buttonStyle(PanelToolStyle()).fixedSize()
                     }
-                    .buttonStyle(PanelToolStyle()).fixedSize()
+                    HStack(spacing: 10) {
+                        GroupTabs(model: model, compact: true, mini: compact)
+                        searchField
+                        if !compact { panelTools }
+                    }
                 }
             }
         }
         .padding(.horizontal, compact ? 14 : 20)
-        .frame(height: 84)
+        .frame(height: oneRow ? 49 : 80)
     }
 
     private var searchField: some View {
@@ -446,9 +465,6 @@ struct Shelf: View {
                     }
                     Divider().padding(.horizontal, 14).opacity(0.55)
                     warnings
-                    if model.sequenceSession != nil {
-                        SequenceControls(model: model)
-                    }
                     HStack(spacing: 0) {
                         let pins = model.history.clips.filter { $0.pinnedAt != nil }.count
                         let showing = model.tab == .pinned
@@ -467,6 +483,9 @@ struct Shelf: View {
                             cards(height: max(1, gallery.size.height - 20))
                                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                         }
+                    }
+                    if model.sequenceSession != nil {
+                        SequenceControls(model: model)
                     }
                 }
             }
