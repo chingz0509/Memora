@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 struct PrivacyControls: View {
@@ -8,24 +7,19 @@ struct PrivacyControls: View {
     var body: some View {
         Group {
             SettingsGroup("直接粘贴") {
-                LabeledContent("系统授权", value: model.hasPasteAccess ? "已授权" : "未授权")
-                if !model.hasPasteAccess {
-                    HStack {
-                        Button("前往授权…", action: model.requestPasteAccess)
-                        if model.prefs.pasteAccessRequested == true {
-                            Button("在访达中显示 Memora") {
-                                NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
-                            }
-                        }
+                switch model.pasteAccess {
+                case .unavailable:
+                    Button("开启直接粘贴…", action: model.requestPasteAccess)
+                    Text("也可以先复制，再按 ⌘V 粘贴。")
+                        .font(.callout).foregroundStyle(.secondary)
+                case .awaitingSystem:
+                    if model.prefs.storage == .session && (!model.history.clips.isEmpty || !model.groups.isEmpty) {
+                        Text("先保存历史，再重开 Memora。")
+                    } else {
+                        Text("授权已开启。请退出并重开 Memora。")
                     }
-                    if model.prefs.pasteAccessRequested == true {
-                        Text("若已在系统设置中授权，请重新打开 Memora 后再检查。")
-                            .font(.callout).foregroundStyle(.secondary)
-                        if model.prefs.storage == .session && (!model.history.clips.isEmpty || !model.groups.isEmpty) {
-                            Text("当前历史只在本次运行中保留。重开前请先在「历史记录」选择保存到这台 Mac。")
-                                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                        }
-                    }
+                case .ready:
+                    Text("已开启").foregroundStyle(.secondary)
                 }
             }
             SettingsGroup("谁可以查看历史") {

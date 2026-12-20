@@ -20,6 +20,6 @@ done
 cp Resources/Fuji.png Resources/Enoden.png Resources/Memora.icns "$dest/Resources/"
 cp Resources/Info.plist "$dest/"
 mv "$parts/Memora" "$dest/MacOS/Memora"
-codesign --force --sign - "$dest/.."
+codesign --force --sign "${MEMORA_SIGNING_IDENTITY:--}" "$dest/.."
 codesign --verify --strict --all-architectures "$dest/.."
 echo "${dest:h} · Universal · macOS $minimum+"

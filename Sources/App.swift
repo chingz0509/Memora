@@ -139,7 +139,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     let screenshot = RegionCapture()
     let feedback = ActionFeedback()
     @Published var pendingPaste: Int?
-    @Published var hasPasteAccess = false
+    @Published var pasteAccess = PasteAccess.unavailable
     @Published var needsPasteAccess = false
     var systemShots: SystemShotMonitor?
     @Published var screenshotFolder: URL?

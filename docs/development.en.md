@@ -9,7 +9,7 @@ zsh build.command build/v069
 zsh test.command --panel
 ```
 
-The ad hoc signed app is built at `build/v069/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The command above checks panel layout and filtered shortcut selection offscreen and saves previews under `build/` without taking keyboard focus.
+The app is built at `build/v069/Memora.app`. For repeated local builds, use the same trusted signing identity via `MEMORA_SIGNING_IDENTITY` if available. By default, the build is ad hoc signed and macOS may ask for access again after rebuilding. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The command above checks panel layout and filtered shortcut selection offscreen and saves previews under `build/` without taking keyboard focus.
 
 Run `zsh test.command --panel --interactive` only when the desktop is available. It also opens a compact panel, previews and settings to test keyboard focus, clicks and sheets.
 

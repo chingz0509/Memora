@@ -56,7 +56,9 @@ import CryptoKit
         model.choose(Clip(kind: .files, content: "missing", files: [missing]))
         precondition(model.panel.isVisible && board.changeCount == before && model.note.contains("失败"))
         precondition(Clipboard.write(Clip.plain("pending", from: "test"), to: board))
+        let requestedAccess = model.prefs.pasteAccessRequested
         model.choose(model.selected!, copyOnly: true)
+        precondition(model.prefs.pasteAccessRequested == requestedAccess && model.pendingPaste == nil)
         model.poll()
         precondition(model.history.clips.first?.content == "pending" && board.string(forType: .string) == second.content)
         precondition(model.feedback.message == "已复制")

@@ -2,6 +2,10 @@ import AppKit
 import Carbon.HIToolbox
 import IOKit.hidsystem
 
+enum PasteAccess {
+    case unavailable, awaitingSystem, ready
+}
+
 @MainActor extension Controller {
     func writeClipToClipboard(_ clip: Clip, plainOnly: Bool) -> Bool {
         guard Clipboard.write(clip, to: pasteboard, plainOnly: plainOnly) else { return false }
@@ -19,19 +23,22 @@ import IOKit.hidsystem
         return true
     }
 
+    var hasPasteAccess: Bool { pasteAccess == .ready }
+
     @discardableResult
     func refreshPasteAccess() -> Bool {
         let allowed = CGPreflightPostEventAccess()
-        updatePasteAccess(allowed)
+        updatePasteAccess(allowed, systemTrusted: !allowed && AXIsProcessTrusted())
         return allowed
     }
 
-    func updatePasteAccess(_ allowed: Bool) {
-        if hasPasteAccess != allowed { hasPasteAccess = allowed }
+    func updatePasteAccess(_ allowed: Bool, systemTrusted: Bool = false) {
+        let status: PasteAccess = allowed ? .ready : systemTrusted ? .awaitingSystem : .unavailable
+        if pasteAccess != status { pasteAccess = status }
         guard allowed, needsPasteAccess || prefs.pasteAccessConfirmationPending == true else { return }
         needsPasteAccess = false
         prefs.pasteAccessConfirmationPending = nil
-        feedback.display("已授权，可以直接粘贴")
+        feedback.display("可以直接粘贴了")
     }
 
     func requestPasteAccess() {
@@ -41,8 +48,8 @@ import IOKit.hidsystem
         prefs.pasteAccessRequested = true
         prefs.pasteAccessConfirmationPending = true
         needsPasteAccess = true
-        updatePasteAccess(CGRequestPostEventAccess())
-        if !hasPasteAccess, previouslyRequested,
+        _ = CGRequestPostEventAccess()
+        if !refreshPasteAccess(), previouslyRequested,
            let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
             NSWorkspace.shared.open(url)
         }
@@ -52,7 +59,7 @@ import IOKit.hidsystem
     private func handleMissingPasteAccess(forSequence: Bool) {
         needsPasteAccess = true
         if prefs.pasteAccessConfirmationPending != true { prefs.pasteAccessConfirmationPending = true }
-        feedback.display(forSequence ? "已复制，请按 ⌘V，再跳过本条" : "直贴未获系统授权，已复制。按 ⌘V 粘贴")
+        feedback.display(forSequence ? "已复制，请按 ⌘V，再跳过本条" : "已复制，按 ⌘V 粘贴")
         if prefs.pasteAccessRequested != true { requestPasteAccess() }
     }
 
@@ -76,18 +83,21 @@ import IOKit.hidsystem
                 self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
                 return
             }
+            guard self.presentationID == presentation,
+                  (!self.panel.isVisible || (self.keepOpen && !self.panel.isKeyWindow)),
+                  !target.isTerminated, !self.screenshot.active,
+                  self.targetApp?.processIdentifier == target.processIdentifier else {
+                self.feedback.display(sequenceID == nil ? "已复制，在目标应用按 ⌘V" : "目标已变化，顺序已暂停", success: false)
+                return
+            }
             guard self.refreshPasteAccess() else {
                 self.handleMissingPasteAccess(forSequence: sequenceID != nil)
                 return
             }
-            guard self.presentationID == presentation,
-                  (!self.panel.isVisible || (self.keepOpen && !self.panel.isKeyWindow)),
-                  !target.isTerminated, !self.screenshot.active,
-                  self.targetApp?.processIdentifier == target.processIdentifier,
-                  let source = CGEventSource(stateID: .combinedSessionState),
+            guard let source = CGEventSource(stateID: .combinedSessionState),
                   let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
                   let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
-                self.feedback.display(sequenceID == nil ? "已复制，未发送粘贴指令。请按 ⌘V" : "目标已变化，顺序暂停。本条尚未发送。", success: false)
+                self.feedback.display(sequenceID == nil ? "已复制，按 ⌘V 粘贴" : "已复制，请按 ⌘V，再跳过本条", success: false)
                 return
             }
             let command = CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | UInt64(NX_DEVICELCMDKEYMASK))
