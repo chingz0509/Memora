@@ -23,9 +23,6 @@ struct Preferences: Codable {
     var persist = false
     var days = 7
     var limit = 100
-    var resume = true
-    var manuallyPaused: Bool?
-    var recordsAtLaunch: Bool { resume && manuallyPaused != true }
     var pasteAccessRequested: Bool?
     var pasteAccessConfirmationPending: Bool?
     var shortcut = 0

@@ -71,15 +71,6 @@ struct SettingsView: View {
                     Text(loginNote).font(.callout).foregroundStyle(.orange)
                     Button("查看登录项") { SMAppService.openSystemSettingsLoginItems() }
                 }
-                LabeledContent("打开 Memora 时自动记录") {
-                    Toggle("", isOn: Binding(get: { model.prefs.recordsAtLaunch }, set: { enabled in
-                        model.prefs.resume = enabled
-                        if enabled { model.prefs.manuallyPaused = nil }
-                    })).labelsHidden()
-                }
-                    .disabled(!model.recording)
-                Text("先开启记录才能启用。手动暂停会关闭自动记录，定时暂停会保留此设置。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 LabeledContent("静默启动") {
                     Toggle("", isOn: Binding(get: { model.prefs.silentLaunch == true },
                                              set: { model.prefs.silentLaunch = $0 })).labelsHidden()

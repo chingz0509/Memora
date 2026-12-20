@@ -11,10 +11,6 @@ import SwiftUI
 
     func restoreRecording() {
         guard !demo, !locked else { return }
-        guard prefs.recordsAtLaunch else {
-            cancelResume()
-            return
-        }
         if let deadline = prefs.pauseUntil, deadline > Date() {
             scheduleResume(at: deadline)
             refreshStatus()
@@ -57,8 +53,7 @@ import SwiftUI
     func remainPaused() {
         guard prefs.pauseUntil != nil else { return }
         cancelResume()
-        prefs.manuallyPaused = true
-        note = "已暂停记录，直到你手动继续"
+        note = "已暂停记录。退出后再次启动会继续记录。"
         refreshStatus()
     }
 }
@@ -79,7 +74,7 @@ struct PauseOptions: View {
             }
         } else if let hint = model.pauseHint {
             Text(hint)
-            Button("取消定时恢复，保持暂停", action: model.remainPaused)
+            Button("取消定时恢复，本次保持暂停", action: model.remainPaused)
         }
     }
 }

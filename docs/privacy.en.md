@@ -22,7 +22,7 @@ On first launch, the panel shows built-in samples. Recording starts only when yo
 
 Memora skips some password managers and entries marked confidential or temporary. Passwords and verification codes copied from websites, chats or documents can still be captured. **Click the green dot to pause before copying sensitive information.**
 
-Timed pauses store a local deadline and resume automatically. To stay paused, cancel automatic resumption before the deadline. Silent launch only affects panel visibility.
+Manual pauses last for the current run. Timed pauses store a local deadline and resume automatically, including after a restart. Silent launch only affects panel visibility.
 
 Hidden drafts stay in memory. Saving a separate clip follows the storage scope. Dragging shares content with the drop target. Opening a link sends it to the default browser. The Copy button sends the edited result to the system clipboard. Saving a PNG creates a separate, unencrypted image at the chosen location. Clearing history leaves that file intact.
 

@@ -162,7 +162,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             #if !PREVIEW
             prefs.save()
             #endif
-            if oldValue.recordsAtLaunch != prefs.recordsAtLaunch { refreshStatus() }
         }
     }
 
@@ -373,9 +372,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         guard status != nil else { return }
         status.button?.image = Brand.statusImage(side: 19, filled: recording)
         let state = skipNext ? "将跳过下一次复制" : recording ? "正在记录" : pauseHint ?? "未记录"
-        let next = demo || locked ? "" : prefs.recordsAtLaunch ? " · 下次启动自动记录" : " · 下次启动不自动记录"
         let label = shortcut ? "打开 Memora  " + prefs.hotkey.0 : "打开 Memora"
-        status.button?.toolTip = shortcutWarning.isEmpty ? label + " · " + state + next : shortcutWarning + "，点此打开面板"
+        status.button?.toolTip = shortcutWarning.isEmpty ? label + " · " + state : shortcutWarning + "，点此打开面板"
         status.button?.setAccessibilityLabel("打开 Memora")
     }
     func installKey() {
@@ -432,11 +430,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         }
         let enabling = !recording
         cancelResume()
-        prefs.manuallyPaused = enabling ? nil : true
         setRecording(enabling)
-        let message = enabling
-            ? (prefs.recordsAtLaunch ? "已继续记录" : "已继续记录，下次打开时不会自动记录")
-            : "已暂停记录，直到你手动继续"
+        let message = enabling ? "已继续记录" : "已暂停记录。退出后再次启动会继续记录。"
         if panel?.isVisible == true { note = message }
         else { feedback.display(message) }
     }

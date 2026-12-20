@@ -13,7 +13,7 @@ import CryptoKit
         let model = Controller(archive: archive)
         model.pasteboard = board
         model.panel = Tray(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
-        let old = Data(#"{"started":true,"persist":false,"days":7,"limit":100,"resume":false,"paste":false,"shortcut":0,"excluded":{}}"#.utf8)
+        let old = Data(#"{"started":true,"persist":false,"days":7,"limit":100,"resume":false,"manuallyPaused":true,"paste":false,"shortcut":0,"excluded":{}}"#.utf8)
         let prefs = try JSONDecoder().decode(Preferences.self, from: old)
         precondition(prefs.silentLaunch == nil && prefs.pauseUntil == nil)
         let initial = board.changeCount
@@ -106,12 +106,10 @@ import CryptoKit
         model.feedback.hideMessage()
         print("Demo isolation, draft copy, path copy, missing originals, OCR and TIFF to PNG passed")
 
-        precondition(!model.prefs.recordsAtLaunch && Preferences().recordsAtLaunch)
-        model.prefs.resume = true
         model.restoreRecording()
         precondition(model.recording)
         model.pause(until: Date().addingTimeInterval(0.35))
-        precondition(!model.recording && model.timer == nil && model.resumeTimer != nil && model.prefs.resume)
+        precondition(!model.recording && model.timer == nil && model.resumeTimer != nil)
         precondition(!model.canRecordScreenshot(from: "example"))
         precondition(Clipboard.write(Clip.plain("paused", from: "test"), to: board))
         for _ in 0..<100 where !model.recording { try await Task.sleep(for: .milliseconds(20)) }
@@ -122,22 +120,23 @@ import CryptoKit
         model.pause(until: Date().addingTimeInterval(300))
         let saved = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(model.prefs))
         model.record()
-        precondition(model.recording && model.resumeTimer == nil && model.prefs.resume)
+        precondition(model.recording && model.resumeTimer == nil)
         model.record()
-        precondition(!model.recording && model.prefs.resume && !model.prefs.recordsAtLaunch)
-        precondition(model.feedback.message?.contains("直到你手动继续") == true)
+        precondition(!model.recording)
+        precondition(model.feedback.message?.contains("退出后再次启动会继续记录") == true)
         let next = Controller(archive: archive)
         next.pasteboard = board
         next.restore(saved)
         next.restoreRecording()
         precondition(!next.shouldRevealAtLaunch && next.resumeTimer != nil && !next.recording)
         next.remainPaused()
-        precondition(!next.recording && next.prefs.resume && !next.prefs.recordsAtLaunch && next.resumeTimer == nil)
-        var noResume = saved
-        noResume.resume = false
-        next.restore(noResume)
+        precondition(!next.recording && next.resumeTimer == nil)
+        var expired = saved
+        expired.pauseUntil = Date().addingTimeInterval(-1)
+        next.restore(expired)
         next.restoreRecording()
-        precondition(!next.recording && next.resumeTimer == nil && next.prefs.pauseUntil == nil)
+        precondition(next.recording && next.resumeTimer == nil && next.prefs.pauseUntil == nil)
+        next.setRecording(false)
         model.clearHistory()
         precondition(model.prefs.appLock == nil && model.prefs.filterSensitive == nil && model.clearTimer == nil)
         for input in ["验证码：384215", "987654", "Password: example", "api_key=dummy", "-----BEGIN PRIVATE KEY-----", "OTP 1234"] {
@@ -145,7 +144,7 @@ import CryptoKit
         }
         precondition(!SensitiveText.matches("2026 年度报告"))
         model.quickPause()
-        precondition(model.recording && model.prefs.recordsAtLaunch && model.feedback.message == "已继续记录")
+        precondition(model.recording && model.feedback.message == "已继续记录")
         precondition((model.timer?.timeInterval ?? 1) < 0.04)
         // Exercise the actual timer, without manually calling poll().
         for i in 0..<6 {

@@ -309,7 +309,7 @@ struct Shelf: View {
         case .history:
             if model.demo { return "点「开启记录」开始使用 Memora" }
             if model.locked { return "存档未解锁，记录已暂停" }
-            return model.recording ? "去其他应用复制一段文字，再回来看看" : "记录已暂停"
+            return model.recording ? "去其他应用复制一段文字，再回来看看" : (model.pauseHint ?? "记录已暂停")
         }
     }
 
@@ -327,9 +327,6 @@ struct Shelf: View {
                     .accessibilityHidden(true)
                 Text(emptyHint).font(.headline)
                 if pausedHistory {
-                    Text("继续记录后，新复制的内容会出现在这里。")
-                        .font(.callout).foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
                     Button(recordLabel, action: model.record).buttonStyle(.borderedProminent)
                 } else if model.hasFilters {
                     Button("清除筛选", action: model.resetFilters).buttonStyle(.link)

@@ -685,7 +685,7 @@ import CryptoKit
             model.openSettings()
             await settle()
             precondition(!panel.isVisible && model.settingsWindow?.isVisible == true)
-            precondition(!model.prefs.persist && model.prefs.recordsAtLaunch)
+            precondition(!model.prefs.persist)
             model.showUpdates()
             await settle()
             precondition(model.settingsPage == 3 && model.settingsWindow?.isVisible == true)

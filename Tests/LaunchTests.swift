@@ -26,14 +26,14 @@ import CryptoKit
             precondition(defaults.data(forKey: Preferences.name) == nil)
         case "restart":
             let saved = Preferences.read()
-            precondition(saved.started && saved.customPanelKey?.code == kVK_ANSI_K && !saved.recordsAtLaunch)
+            precondition(saved.started && saved.customPanelKey?.code == kVK_ANSI_K)
         case "resume":
             var saved = Preferences(started: true)
             saved.captureShortcut = 3
             saved.customPanelKey = RecordedKey.make(code: kVK_ANSI_K, flags: [.command,.option,.control,.shift])
             saved.save()
         case "upgrade":
-            let raw = Data(#"{"started":true,"persist":true,"days":7,"limit":100,"resume":false,"paste":false,"shortcut":1,"excluded":{},"captureShortcut":3}"#.utf8)
+            let raw = Data(#"{"started":true,"persist":true,"days":7,"limit":100,"resume":false,"manuallyPaused":true,"paste":false,"shortcut":1,"excluded":{},"captureShortcut":3}"#.utf8)
             defaults.set(raw, forKey: Preferences.name)
             var item = Clip.plain("upgrade sample", from: "Test")
             item.star = true
@@ -42,7 +42,6 @@ import CryptoKit
             var saved = Preferences(started: mode == "silent")
             saved.captureShortcut = 3
             saved.silentLaunch = true
-            saved.resume = false
             saved.customPanelKey = RecordedKey.make(code: kVK_ANSI_J, flags: [.command,.option,.control,.shift])
             saved.save()
             let key = saved.hotkey
@@ -72,7 +71,9 @@ import CryptoKit
                 await wait()
             }
             check("initial panel")
-            precondition(model.recording == (mode == "resume") && board.changeCount == initial)
+            let records = ["resume", "restart", "upgrade", "silent"].contains(mode)
+            precondition(model.recording == records && board.changeCount == initial)
+            if records { precondition(model.timer != nil) }
             if mode == "resume" {
                 precondition(model.timer != nil && model.history.clips.isEmpty)
                 print("Recording starts automatically after setup")
@@ -106,7 +107,6 @@ import CryptoKit
                 precondition(!model.demo && !model.locked && model.prefs.hotkey.0 == "⌥⌘V")
                 precondition(model.history.clips.count == 1 && model.history.clips.first?.star == true)
             }
-            if mode == "restart" { precondition(!model.demo && !model.recording) }
             if mode == "fresh" {
                 precondition(model.shortcut && model.hotKey != nil && model.installedHandler)
                 model.dismiss()
@@ -175,7 +175,6 @@ import CryptoKit
                 precondition(!model.demo && model.recording && model.shortcut && model.history.clips.isEmpty)
                 model.record()
                 precondition(model.shortcut && model.timer == nil && board.changeCount == initial)
-                precondition(model.prefs.resume && !model.prefs.recordsAtLaunch)
                 model.dismiss()
                 await wait()
                 let configuration = NSWorkspace.OpenConfiguration()
@@ -184,6 +183,7 @@ import CryptoKit
                 precondition(reopened?.processIdentifier == ProcessInfo.processInfo.processIdentifier)
                 await wait()
                 check("Launch Services reopen")
+                precondition(!model.recording, "Reopening the panel must preserve a manual pause")
                 panel.resignKey()
                 await wait()
                 precondition(!panel.isVisible, "Ordinary focus loss should dismiss")

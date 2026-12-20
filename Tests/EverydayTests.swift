@@ -73,12 +73,13 @@ import CryptoKit
             reopened.restoreRecording()
             precondition(reopened.recording && reopened.lastChange == board.changeCount)
             reopened.record()
-            precondition(!reopened.recording && !reopened.prefs.recordsAtLaunch)
+            precondition(!reopened.recording && reopened.timer == nil)
             let afterPause = Controller(archive: archive)
             afterPause.pasteboard = board
             afterPause.restore(reopened.prefs)
             afterPause.restoreRecording()
-            precondition(!afterPause.recording)
+            precondition(afterPause.recording && afterPause.timer != nil)
+            afterPause.setRecording(false)
         }
         print("First recording consent, key failure, clipboard boundary and all three storage scopes passed")
     }

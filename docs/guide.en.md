@@ -42,7 +42,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 **App Lock.** Enable in Settings → Privacy and authenticate with macOS. Hide the panel and close settings to lock. Sleep, display sleep and user switching also trigger locking. Use 立即锁定 in the panel menu or settings before leaving a pinned panel visible. Recording follows existing preferences. Advancing a locked sequence requires authentication. Locking manually ends the sequence.
 
-**Skip once.** Choose 跳过下一次复制 in the panel menu or Privacy. Choose it again to cancel. Optional shortcuts toggle recording with ⌃⌥⌘P or skip once with ⌃⌥⌘S. Manual pause disables automatic recording at launch. Skipping applies to the next eligible clipboard change or region capture, excluding separately saved system screenshots.
+**Skip once.** Choose 跳过下一次复制 in the panel menu or Privacy. Choose it again to cancel. Optional shortcuts toggle recording with ⌃⌥⌘P or skip once with ⌃⌥⌘S. A manual pause lasts until you resume or quit Memora. Skipping applies to the next eligible clipboard change or region capture, excluding separately saved system screenshots.
 
 **Sensitive text.** Opt in to skip likely codes, four to eight digits, labeled passwords and some keys. Local rules may miss sensitive data or skip ordinary text. Images, files and manually saved drafts are outside this filter. Pause before copying sensitive information.
 
@@ -185,9 +185,9 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 
 ## Recording and startup
 
-After you first enable recording, Memora normally resumes recording when you open it again. Click the green dot to pause and **继续记录** to resume. A manual pause survives quitting. You can turn off recording on launch in General. Launch at login is off by default.
+After you first enable recording, Memora starts recording on each launch. Click the green dot to pause or **继续记录** to resume. Hiding and reopening the panel preserves a manual pause. Launch at login is off by default.
 
-Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60 minutes. Recording and screenshot collection stop until the deadline. Click the orange dot to resume early or right-click to stay paused. Timed pauses keep the automatic recording preference. After quitting, the schedule continues on relaunch only when automatic recording is enabled.
+Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60 minutes. Recording and screenshot collection stop until the deadline. Click **继续记录** to resume early, or cancel the timer to stay paused until you quit. A timed pause keeps its deadline when Memora restarts.
 
 Silent launch (**设置 → 通用 → 静默启动**) is off by default. It starts with just the menu bar icon except on first use or when the archive cannot be unlocked. Login and recording preferences are independent.
 
