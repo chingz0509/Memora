@@ -88,7 +88,7 @@ The AES-GCM encrypted archive lives at `~/Library/Application Support/Memora/his
 
 Version 0.6.0 reads 0.5.3 archives and keeps your previous storage setting. Older versions cannot read archives containing custom groups. Save important content separately before downgrading and avoid clearing or overwriting the archive in the older app.
 
-If the archive cannot be unlocked, recording pauses. Check your keychain and click **重试解锁** (Retry unlock) in History settings, then resume manually. If a write fails, check disk space and your keychain and choose **重新保存** (Retry save) before quitting. Turning off storage or clearing history deletes the original archive.
+Memora reads the keychain when opening or unlocking encrypted history and reuses the approved key during that run. If unlocking fails, recording pauses. Choose **解锁加密历史** (Unlock encrypted history) in History settings to retry and resume. If a write fails, check disk space and choose **重新保存** (Retry save) before quitting.
 
 - **Switch to session only** and confirm to remove the archive. Current clips remain available in memory until you quit.
 - **Clear all records** to remove history, favorites, Work clips, custom groups and the archive. Changes during confirmation cancel the operation. Recording continues if it was enabled.

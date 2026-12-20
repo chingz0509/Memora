@@ -117,8 +117,8 @@ struct Preferences: Codable {
     }
     func startFirstRecording(_ scope: StorageScope = .all) throws {
         guard demo, !interfaceLocked, StorageScope.savedScopes.contains(scope) else { return }
+        try archive.prepare()
         let library = try archive.loadLibrary()
-        _ = try archive.key(true)
         let restored = try restoredHistory(from: library, scope: scope)
         var settings = prefs
         settings.storage = scope
@@ -155,6 +155,7 @@ struct Preferences: Codable {
     func loadArchive() {
         guard prefs.storage != .session, !demo, !recording, history.clips.isEmpty else { return }
         do {
+            try archive.prepare()
             let library = try archive.loadLibrary()
             let restored = try restoredHistory(from: library, scope: prefs.storage)
             groups = library.groups
@@ -168,6 +169,12 @@ struct Preferences: Codable {
             storageMessage = "存档未解锁，记录已暂停。原文件已保留，请检查钥匙串后重试。"
         }
     }
+    func retryArchiveAccess() {
+        guard locked else { return }
+        loadArchive()
+        if !locked { restoreRecording() }
+    }
+
     func persistHistory() {
         guard !demo, prefs.storage != .session, !locked else { return }
         let snapshot = snapshot(for: prefs.storage)
@@ -231,8 +238,10 @@ struct Preferences: Codable {
         }
         if !demo {
             let next = scope == .all ? LibrarySnapshot(clips: updated.clips, groups: groups) : snapshot(for: scope)
-            do { try writer.replace(with: next) }
-            catch {
+            do {
+                if scope != .session { try archive.prepare() }
+                try writer.replace(with: next)
+            } catch {
                 storageMessage = "未能切换保存范围，仍使用原设置。请检查钥匙串或磁盘后重试。"
                 return
             }

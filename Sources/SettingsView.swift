@@ -99,7 +99,7 @@ struct SettingsView: View {
                 SettingsGroup {
                     Text(model.storageMessage).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                     if model.locked {
-                        Button("重试解锁") { model.loadArchive() }
+                        Button("解锁加密历史", action: model.retryArchiveAccess)
                     } else if model.saveFailed {
                         Button("重新保存") { model.persistHistory() }
                     }
