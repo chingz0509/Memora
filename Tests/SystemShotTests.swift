@@ -19,7 +19,8 @@ import AppKit
         let board = NSPasteboard.withUniqueName()
         defer { board.releaseGlobally() }
         precondition(board.setString("untouched", forType: .string))
-        let model = Controller()
+        let archive = Archive(url: directory.appendingPathComponent("history.enc")) { _ in throw VaultError.unavailable }
+        let model = Controller(archive: archive)
         model.pasteboard = board
         model.history = History()
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 900, pixelsHigh: 200, bitsPerSample: 8,
@@ -112,5 +113,33 @@ import AppKit
         let stillPresent = try Data(contentsOf: unmarked)
         precondition(stillPresent == data)
         print("Pause, clear, folder changes, JPEG normalization, original files and clipboard passed")
+
+        model.setRecording(false)
+        model.clearHistory()
+        let recoverable = directory.appendingPathComponent("recoverable", isDirectory: true)
+        model.prefs.screenshotDirectory = recoverable.path
+        model.prefs.collectScreenshots = true
+        model.setRecording(true)
+        defer { model.setRecording(false) }
+        precondition(model.systemShots == nil && !model.screenshotWarning.isEmpty)
+        try manager.createDirectory(at: recoverable, withIntermediateDirectories: false)
+        _ = try create("recoverable/during-outage.png")
+        for _ in 0..<60 where model.systemShots == nil { try await Task.sleep(for: .milliseconds(100)) }
+        precondition(model.systemShots != nil && model.screenshotWarning.isEmpty, "An available custom folder should recover without a click")
+
+        try manager.moveItem(at: recoverable, to: directory.appendingPathComponent("moved"))
+        for _ in 0..<50 where model.screenshotWarning.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        precondition(model.systemShots == nil && !model.screenshotWarning.isEmpty, "A moved root should invalidate its monitor")
+        try manager.createDirectory(at: recoverable, withIntermediateDirectories: false)
+        _ = try create("recoverable/before-restart.png")
+        for _ in 0..<60 where model.systemShots == nil { try await Task.sleep(for: .milliseconds(100)) }
+        precondition(model.systemShots != nil && model.screenshotWarning.isEmpty, "A replacement at the same path should get a new monitor")
+        try await Task.sleep(for: .milliseconds(500))
+        precondition(model.history.clips.isEmpty, "Recovery should not backfill files from the outage")
+        _ = try create("recoverable/after-restart.png")
+        for _ in 0..<50 where model.history.clips.isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+        precondition(model.history.clips.count == 1 && model.history.clips.first?.image == data)
+        precondition(board.string(forType: .string) == "untouched")
+        print("An unavailable or replaced screenshot folder recovers without a click or backfill")
     }
 }

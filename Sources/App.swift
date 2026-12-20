@@ -465,9 +465,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     }
     func poll() {
         guard recording, !demo, !locked, !screenshot.active else {return}
-        if prefs.collectScreenshots == true && prefs.screenshotDirectory == nil && Date() >= nextFolderCheck {
-            refreshSystemShots()
-        }
+        refreshSystemShotsIfNeeded()
         let pb = pasteboard
         let count = pb.changeCount
         if timer != nil {

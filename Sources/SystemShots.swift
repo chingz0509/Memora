@@ -61,8 +61,8 @@ import UniformTypeIdentifiers
     private func event(_ path: String, _ flags: UInt32) {
         guard let owner, owner.systemShots === self else { return }
         if flags & UInt32(kFSEventStreamEventFlagRootChanged | kFSEventStreamEventFlagMustScanSubDirs) != 0 {
-            owner.screenshotWarning = "截图目录已更改或文件事件中断，请检查目录并重试。"
             owner.systemShots = nil
+            owner.screenshotWarning = "截图收录暂时中断，将自动重试。"
             return
         }
         guard flags & UInt32(kFSEventStreamEventFlagItemIsFile) != 0,
@@ -171,20 +171,26 @@ struct SystemShot {
         return FileManager.default.urls(for: .desktopDirectory, in: .userDomainMask)[0]
     }
 
+    func refreshSystemShotsIfNeeded() {
+        guard prefs.collectScreenshots == true, Date() >= nextFolderCheck,
+              systemShots == nil || prefs.screenshotDirectory == nil else { return }
+        refreshSystemShots()
+    }
+
     func refreshSystemShots(restart: Bool = false) {
         nextFolderCheck = Date().addingTimeInterval(3)
-        guard !demo, recording, prefs.collectScreenshots == true else {
+        guard !demo, recording, !locked, prefs.collectScreenshots == true else {
             systemShots = nil
             screenshotFolder = nil
             screenshotWarning = ""
             return
         }
         let folder = systemShotDirectory
-        if !restart && screenshotFolder == folder { return }
+        if !restart && screenshotFolder == folder && systemShots != nil { return }
         systemShots = nil
         screenshotFolder = folder
         systemShots = SystemShotMonitor(folder: folder, owner: self)
-        screenshotWarning = systemShots == nil ? "无法访问截图目录。请检查文件夹权限或重新选择。" : ""
+        screenshotWarning = systemShots == nil ? "暂时无法访问截图文件夹，将自动重试。请检查权限或重新选择。" : ""
     }
 
     func pickScreenshotDirectory() {
