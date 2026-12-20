@@ -148,7 +148,6 @@ import Carbon.HIToolbox
 
 struct SequenceControls: View {
     @ObservedObject var model: Controller
-    static let height: CGFloat = 94
     private let itemWidth: CGFloat = 150
     private let itemSpacing: CGFloat = 6
     @GestureState private var dragged: UUID?
@@ -166,43 +165,50 @@ struct SequenceControls: View {
             }
             return model.demo ? "点两张示例卡片，再试用下一条。" : "点下面的卡片添加。再点一次可移出。"
         }
-        if model.demo { return "拖动条目可调整顺序。示例不会改动剪贴板。" }
-        if direct { return "拖动条目可调整顺序。" }
-        return "复制后，回到刚才的应用按 ⌘V。"
+        return model.demo ? "示例不会改动剪贴板。" : "复制后，回到刚才的应用按 ⌘V。"
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 5) {
-            HStack(spacing: 10) {
+            HStack(spacing: 8) {
                 Text("顺序粘贴").fontWeight(.semibold).fixedSize()
-                if let next = model.sequenceIDs.first {
-                    Text("下一条：" + preview(model.history.clips.first { $0.id == next }))
-                        .lineLimit(1)
-                        .foregroundStyle(.secondary)
-                        .layoutPriority(1)
-                        .help(preview(model.history.clips.first { $0.id == next }))
-                }
-
                 Spacer(minLength: 0)
                 if direct && !empty {
-                    Button("仅复制") { model.advanceSequence(manual: true) }.disabled(empty || paused)
+                    Button("仅复制") { model.advanceSequence(manual: true) }.disabled(paused).fixedSize()
                 }
                 if !empty {
                     Button("跳过", action: model.skipSequence).disabled(paused).fixedSize()
                     Button(actionTitle) { model.advanceSequence() }
                         .buttonStyle(.borderedProminent).disabled(paused).fixedSize()
-                        .help(model.sequenceShortcut ? "⌃⌥⌘V 取下一条" : actionTitle)
+                        .help(!direct ? instruction : model.sequenceShortcut ? "⌃⌥⌘V 取下一条" : actionTitle)
                 }
                 Button("关闭队列", action: model.stopSequence).fixedSize()
                     .help("关闭队列，保留历史记录")
             }
-            Text(instruction).foregroundStyle(.secondary).lineLimit(1)
-            if !empty { queue }
+            if let next = model.sequenceIDs.first {
+                nextSummary(preview(model.history.clips.first { $0.id == next }))
+                queue
+            } else {
+                Text(instruction).foregroundStyle(.secondary)
+            }
         }
         .font(.callout)
         .padding(.horizontal, 16)
-        .frame(height: Self.height)
+        .padding(.vertical, 7)
+        .frame(minHeight: 94)
         .background(.primary.opacity(0.045))
+    }
+
+    private func nextSummary(_ content: String) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text("下一条").foregroundStyle(.secondary).fixedSize()
+            Text(content).fontWeight(.medium).lineLimit(2)
+                .fixedSize(horizontal: false, vertical: true)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .help(content)
+            Text("剩余 \(model.sequenceIDs.count) 条")
+                .foregroundStyle(.secondary).monospacedDigit().fixedSize()
+        }
     }
 
     private var queue: some View {
@@ -238,7 +244,7 @@ struct SequenceControls: View {
         .background(moving ? AnyShapeStyle(.regularMaterial) : AnyShapeStyle(.primary.opacity(0.06)),
                     in: RoundedRectangle(cornerRadius: 7))
         .contentShape(Rectangle())
-        .gesture(reorderGesture(id), including: model.canEditSequenceOrder ? .gesture : .none)
+        .highPriorityGesture(reorderGesture(id), including: model.canEditSequenceOrder ? .gesture : .none)
         .offset(x: moving ? displacement : 0)
         .zIndex(moving ? 1 : 0)
         .help(title + " · 拖动调整顺序")
