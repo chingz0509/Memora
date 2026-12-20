@@ -62,8 +62,8 @@ struct CardDrop: ViewModifier {
             if !clip.star { favorite(clip) } else { note = "已在收藏中" }
         case .group:
             if groups.isEmpty {
-                if !clip.work { toggleWork(clip) }
-                note = "已加入工作"
+                if clip.work { note = "已在工作分组中" }
+                else { toggleWork(clip) }
             } else { groupDrop = clip }
         case .favoritePosition(let target):
             moveFavorite(clip, to: target)

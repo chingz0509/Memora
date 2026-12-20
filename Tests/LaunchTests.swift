@@ -26,7 +26,12 @@ import CryptoKit
             precondition(defaults.data(forKey: Preferences.name) == nil)
         case "restart":
             let saved = Preferences.read()
-            precondition(saved.started && saved.customPanelKey?.code == kVK_ANSI_K && !saved.resume)
+            precondition(saved.started && saved.customPanelKey?.code == kVK_ANSI_K && !saved.recordsAtLaunch)
+        case "resume":
+            var saved = Preferences(started: true)
+            saved.captureShortcut = 3
+            saved.customPanelKey = RecordedKey.make(code: kVK_ANSI_K, flags: [.command,.option,.control,.shift])
+            saved.save()
         case "upgrade":
             let raw = Data(#"{"started":true,"persist":true,"days":7,"limit":100,"resume":false,"paste":false,"shortcut":1,"excluded":{},"captureShortcut":3}"#.utf8)
             defaults.set(raw, forKey: Preferences.name)
@@ -37,6 +42,7 @@ import CryptoKit
             var saved = Preferences(started: mode == "silent")
             saved.captureShortcut = 3
             saved.silentLaunch = true
+            saved.resume = false
             saved.customPanelKey = RecordedKey.make(code: kVK_ANSI_J, flags: [.command,.option,.control,.shift])
             saved.save()
             let key = saved.hotkey
@@ -66,7 +72,11 @@ import CryptoKit
                 await wait()
             }
             check("initial panel")
-            precondition(!model.recording && board.changeCount == initial)
+            precondition(model.recording == (mode == "resume") && board.changeCount == initial)
+            if mode == "resume" {
+                precondition(model.timer != nil && model.history.clips.isEmpty)
+                print("Recording starts automatically after setup")
+            }
             if let blocker {
                 precondition(!model.shortcut && model.hotKey == nil && !model.shortcutWarning.isEmpty)
                 precondition(button.toolTip?.contains("不可用") == true)
@@ -167,8 +177,9 @@ import CryptoKit
                 model.record()
                 try! model.startFirstRecording(.session)
                 precondition(!model.demo && model.recording && model.shortcut && model.history.clips.isEmpty)
-                model.setRecording(false)
+                model.record()
                 precondition(model.shortcut && model.timer == nil && board.changeCount == initial)
+                precondition(model.prefs.resume && !model.prefs.recordsAtLaunch)
             }
             if mode == "restart" {
                 app.hide(nil)

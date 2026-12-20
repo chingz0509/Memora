@@ -41,9 +41,13 @@ struct ClipDetails: View {
         case .text, .link, .color:
             let lines = clip.content.reduce(into: 1) { if $1.isNewline { $0 += 1 } }
             row("文本统计", "\(clip.content.count) 个字符 · \(lines) 行")
-            let formats = ["纯文本", clip.rtf == nil ? nil : "RTF", clip.html == nil ? nil : "HTML"].compactMap { $0 }
-            row("可用格式", formats.joined(separator: " · "))
-            if let data = clip.companionImage { row("附带图片", (Self.dimensions(data) ?? "未知") + " · " + Self.bytes(data.count)) }
+            if clip.canPasteRichText {
+                let formats = ["纯文本", clip.rtf == nil ? nil : "RTF", clip.html == nil ? nil : "HTML"].compactMap { $0 }
+                row("可用格式", formats.joined(separator: " · "))
+            } else if clip.hasFormatting {
+                row("复制方式", "这条旧记录会按纯文本复制。")
+            }
+            if clip.canPasteRichText, let data = clip.companionImage { row("附带图片", (Self.dimensions(data) ?? "未知") + " · " + Self.bytes(data.count)) }
             if let title = clip.title { row("标题", title) }
             if clip.kind == .link || clip.kind == .color { row("内容", clip.content) }
         case .picture:

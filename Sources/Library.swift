@@ -135,6 +135,9 @@ enum MergeOrder: String, CaseIterable {
               updateMembership(ids, group: group, included: included) else { return }
         refreshResults(keeping: previous)
         note = (included ? "已加入「" : "已移出「") + target.name + "」"
+        if included && !ids.isEmpty {
+            note += storageOutcome(for: history.clips.filter { ids.contains($0.id) })
+        }
         persistHistory()
     }
 

@@ -185,7 +185,7 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 
 ## Recording and startup
 
-Launch at login and automatic recording are separate options in General. Both are off by default. Click the green dot to pause and **继续记录** to resume. An indefinite pause also turns off automatic recording on the next launch.
+After you first enable recording, Memora normally resumes recording when you open it again. Click the green dot to pause and **继续记录** to resume. A manual pause survives quitting. You can turn off recording on launch in General. Launch at login is off by default.
 
 Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60 minutes. Recording and screenshot collection stop until the deadline. Click the orange dot to resume early or right-click to stay paused. Timed pauses keep the automatic recording preference. After quitting, the schedule continues on relaunch only when automatic recording is enabled.
 

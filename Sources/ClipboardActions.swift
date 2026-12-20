@@ -19,10 +19,16 @@ import Carbon.HIToolbox
     }
 
     func pasteIfSafe(to target: NSRunningApplication?, change: Int, sequenceID: UUID? = nil) {
-        guard let target, !target.isTerminated, AXIsProcessTrusted() else {
-            feedback.display("已复制，无法直接粘贴。请按 ⌘V", success: false)
+        guard let target, !target.isTerminated else {
+            feedback.display("已复制，请在目标应用按 ⌘V")
             return
         }
+        guard AXIsProcessTrusted() else {
+            needsPasteAccess = true
+            feedback.display("已复制，请按 ⌘V。想直接粘贴，可在 Memora 设置中授权。")
+            return
+        }
+        needsPasteAccess = false
         let queueSession = sequenceSession
         pendingPaste = change
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in

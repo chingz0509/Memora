@@ -43,7 +43,7 @@ struct ClipPreview: View {
             if clip.kind == .link && !model.demo {
                 Menu("链接") { LinkCommands(model: model, clip: clip) }.fixedSize()
             }
-            if clip.hasFormatting {
+            if clip.canPasteRichText {
                 Menu("格式") {
                     Button("原格式  ⌥↩") { model.choose(clip, plainOnly: false) }
                     Button("纯文本  ⇧↩") { model.choose(clip, plainOnly: true) }

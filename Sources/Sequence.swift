@@ -108,7 +108,7 @@ import Carbon.HIToolbox
             note = sequenceIDs.isEmpty ? "示例已完成。开启记录后，就能用自己的内容。" : "已试用「" + item.sequenceTitle + "」。"
             return
         }
-        let copyOnly = manual || sequenceTarget == nil || !prefs.paste
+        let copyOnly = manual || !sequenceUsesDirectPaste
         if !copyOnly, let target = sequenceTarget,
            target.isTerminated || targetApp?.processIdentifier != target.processIdentifier {
             sequenceFeedback("目标应用已变化，请返回原应用或在面板中手动复制")
@@ -125,6 +125,10 @@ import Carbon.HIToolbox
         let remaining = sequenceIDs.count
         let hint = remaining == 0 ? "已复制最后一条" : "已复制，还有 \(remaining) 条"
         feedback.display(hint + " · 按 ⌘V 粘贴" + (remaining > 0 && sequenceShortcut ? " · ⌃⌥⌘V 取下一条" : ""))
+    }
+
+    var sequenceUsesDirectPaste: Bool {
+        !demo && prefs.paste && sequenceTarget != nil && !needsPasteAccess
     }
 
     private var sequenceBlocker: String? {
@@ -152,7 +156,7 @@ struct SequenceControls: View {
 
     private var paused: Bool { model.selecting || model.pendingPaste != nil }
     private var empty: Bool { model.sequenceIDs.isEmpty }
-    private var direct: Bool { !model.demo && model.prefs.paste && model.sequenceTarget != nil }
+    private var direct: Bool { model.sequenceUsesDirectPaste }
     private var actionTitle: String { model.demo ? "试用下一条" : direct ? "粘贴下一条" : "复制下一条" }
 
     private var instruction: String {

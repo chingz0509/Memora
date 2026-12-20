@@ -99,6 +99,7 @@ import CryptoKit
         var rich = Clip.plain("Style", from: "test")
         rich.rtf = rtf
         rich.html = html
+        rich.pasteFormatsCapturedTogether = true
         precondition(Clipboard.write(rich, to: board))
         let captured = Clipboard.read(board, app: "test", name: "Example")!
         precondition(captured.rtf == rtf && captured.html == html && captured.content == "Style")
@@ -118,6 +119,7 @@ import CryptoKit
         precondition(Clipboard.read(board, app: "test", name: "test")?.content == "Style")
         var large = Clip.plain("fallback", from: "test")
         large.html = Data(repeating: 0, count: 2 * 1024 * 1024 + 1)
+        large.pasteFormatsCapturedTogether = true
         precondition(Clipboard.write(large, to: board))
         let fallback = Clipboard.read(board, app: "test", name: "test")!
         precondition(!fallback.hasFormatting && fallback.content == "fallback")
@@ -189,6 +191,7 @@ import CryptoKit
         let first = Clip(kind: .text, content: "one", star: true)
         var rich = Clip.plain("two", from: "Pages")
         rich.html = Data("<b>two</b>".utf8)
+        rich.pasteFormatsCapturedTogether = true
         for clip in [file,first,rich] { model.insertClip(clip) }
         let group = model.createGroup("旅行计划", members: [rich.id, file.id])!
         model.query = "计划 项目资料 文件"

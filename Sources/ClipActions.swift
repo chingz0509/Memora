@@ -227,11 +227,14 @@ extension Clip {
     func favoriteMessage(starred: Bool, count: Int) -> String {
         let action = starred ? "已收藏" : "已取消收藏"
         let summary = count == 1 ? action : "\(action) \(count) 条"
-        switch prefs.storage {
-        case .session: return summary + "，仅本次有效，退出后清空"
-        case .favorites: return summary + (starred ? "，退出后保留" : "，退出后清空")
-        case .all: return summary
-        }
+        return summary + (prefs.storage.keepsAfterQuit(starred: starred) ? " · 下次打开仍可用" : " · 退出 Memora 时清空")
+    }
+
+    func storageOutcome(for clips: [Clip]) -> String {
+        let kept = clips.filter { prefs.storage.keepsAfterQuit(starred: $0.star) }.count
+        if kept == 0 { return " · 退出 Memora 时清空" }
+        if kept == clips.count { return " · 下次打开仍可用" }
+        return " · 下次打开保留 \(kept) 条"
     }
 
     func startEditing(_ item: Clip) {

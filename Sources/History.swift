@@ -26,7 +26,7 @@ struct ClipGroup: Identifiable, Codable, Equatable {
 struct Clip: Identifiable, Codable {
     // Derived text and transient UI images never belong to the archive.
     enum CodingKeys: String, CodingKey {
-        case companionImage, imageFirst, expiresAt, usedAt, pinnedAt, favoriteAt, favoriteRank, memo, siteIcon
+        case companionImage, imageFirst, pasteFormatsCapturedTogether, expiresAt, usedAt, pinnedAt, favoriteAt, favoriteRank, memo, siteIcon
         case id, kind, content, image, files, source, time, star, work, title, unprotectedAt, groupIDs, rtf, html
     }
     fileprivate(set) var id = UUID()
@@ -52,7 +52,9 @@ struct Clip: Identifiable, Codable {
     var companionImage: Data?
     // nil means two representations of one pasteboard item.
     var imageFirst: Bool?
+    var pasteFormatsCapturedTogether: Bool?
     var hasFormatting: Bool { rtf != nil || html != nil || companionImage != nil }
+    var canPasteRichText: Bool { hasFormatting && pasteFormatsCapturedTogether == true }
     var protected: Bool { pinnedAt != nil || star || work || groupIDs?.isEmpty == false }
     var sourceIcon: NSImage?
     var linkPreview: NSImage?
@@ -328,7 +330,7 @@ struct History {
                 let term = terms[i]
                 if let ids = item.groupIDs, !ids.isDisjoint(with: groupMatches[i]) { return true }
                 if item.pinnedAt != nil && "置顶".contains(term) || item.star && "收藏".contains(term) || item.work && "工作".contains(term) ||
-                    item.hasFormatting && "富文本".contains(term) { return true }
+                    item.canPasteRichText && "富文本".contains(term) { return true }
                 if let indexed = index[item.id] {
                     if SearchIndex.contains(indexed, term: folded[i]) { return true }
                 } else if item.content.localizedCaseInsensitiveContains(term) { return true }

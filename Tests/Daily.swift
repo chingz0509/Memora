@@ -107,6 +107,7 @@ import CryptoKit
         model.feedback.hideMessage()
         print("Demo isolation, draft copy, path copy, missing originals, OCR and TIFF to PNG passed")
 
+        precondition(!model.prefs.recordsAtLaunch && Preferences().recordsAtLaunch)
         model.prefs.resume = true
         model.restoreRecording()
         precondition(model.recording)
@@ -124,15 +125,15 @@ import CryptoKit
         model.record()
         precondition(model.recording && model.resumeTimer == nil && model.prefs.resume)
         model.record()
-        precondition(!model.recording && !model.prefs.resume)
-        precondition(model.feedback.message?.contains("下次启动不会自动记录") == true)
+        precondition(!model.recording && model.prefs.resume && !model.prefs.recordsAtLaunch)
+        precondition(model.feedback.message?.contains("直到你手动继续") == true)
         let next = Controller(archive: archive)
         next.pasteboard = board
         next.restore(saved)
         next.restoreRecording()
         precondition(!next.shouldRevealAtLaunch && next.resumeTimer != nil && !next.recording)
         next.remainPaused()
-        precondition(!next.recording && !next.prefs.resume && next.resumeTimer == nil)
+        precondition(!next.recording && next.prefs.resume && !next.prefs.recordsAtLaunch && next.resumeTimer == nil)
         var noResume = saved
         noResume.resume = false
         next.restore(noResume)
@@ -146,7 +147,7 @@ import CryptoKit
         }
         precondition(!SensitiveText.matches("2026 年度报告"))
         model.quickPause()
-        precondition(model.recording && !model.prefs.resume && model.feedback.message?.contains("下次启动不会自动记录") == true)
+        precondition(model.recording && model.prefs.recordsAtLaunch && model.feedback.message == "已继续记录")
         precondition((model.timer?.timeInterval ?? 1) < 0.04)
         // Exercise the actual timer, without manually calling poll().
         for i in 0..<6 {

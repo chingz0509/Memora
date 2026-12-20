@@ -55,6 +55,7 @@ enum Clipboard {
                     partial("附带图片过大或无法读取，仅收录文字部分")
                 }
             }
+            if clip.hasFormatting { clip.pasteFormatsCapturedTogether = true }
             return clip
         }
 
@@ -123,12 +124,14 @@ enum Clipboard {
                     item.setString(clip.content.trimmingCharacters(in: .whitespacesAndNewlines), forType: .URL)
                     if let title = clip.title { item.setString(title, forType: .init("public.url-name")) }
                 }
-                if let rtf = clip.rtf, !item.setData(rtf, forType: .rtf) { return false }
-                if let html = clip.html, !item.setData(html, forType: .html) { return false }
-                if let image = clip.companionImage {
-                    let imageEntry = clip.imageFirst == nil ? item : NSPasteboardItem()
-                    guard putImage(image, in: imageEntry) else { return false }
-                    if let imageFirst = clip.imageFirst { entries.insert(imageEntry, at: imageFirst ? 0 : 1) }
+                if clip.canPasteRichText {
+                    if let rtf = clip.rtf, !item.setData(rtf, forType: .rtf) { return false }
+                    if let html = clip.html, !item.setData(html, forType: .html) { return false }
+                    if let image = clip.companionImage {
+                        let imageEntry = clip.imageFirst == nil ? item : NSPasteboardItem()
+                        guard putImage(image, in: imageEntry) else { return false }
+                        if let imageFirst = clip.imageFirst { entries.insert(imageEntry, at: imageFirst ? 0 : 1) }
+                    }
                 }
             }
         }

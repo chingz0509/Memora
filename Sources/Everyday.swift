@@ -51,7 +51,8 @@ extension Clip {
         history.clips = clips
         refreshResults(keeping: previous)
         persistHistory()
-        note = adding ? "已置顶所选记录" : "已取消所选记录的置顶"
+        note = adding ? "已置顶所选记录" + storageOutcome(for: clips.filter { markedIDs.contains($0.id) })
+                      : "已取消所选记录的置顶"
     }
 
     func offerAvailableFiles(_ item: Clip, reveal: Bool, queueSession: UUID? = nil) -> Bool {

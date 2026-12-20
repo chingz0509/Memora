@@ -173,7 +173,7 @@ struct Tile: View {
                 }
             }
             .frame(width: 30, height: 30).help(item.source)
-            SearchText.label(item.hasFormatting && item.kind == .text ? "富文本" : item.kind.rawValue, query: query)
+            SearchText.label(item.canPasteRichText && item.kind == .text ? "富文本" : item.kind.rawValue, query: query)
                 .font(.system(size: 16, weight: .semibold)).lineLimit(1)
             if let shortcut {
                 Text("⌘\(shortcut)").font(.system(size: 11, weight: .medium).monospacedDigit())
@@ -299,7 +299,7 @@ struct Tile: View {
                         .clipShape(RoundedRectangle(cornerRadius: 8))
                         .padding(7)
                         .overlay(alignment: .bottomTrailing) {
-                            if item.companionImage != nil {
+                            if item.canPasteRichText && item.companionImage != nil {
                                 Label("图文", systemImage: "photo").font(.caption).padding(5)
                                     .background(.regularMaterial, in: Capsule()).padding(6)
                             }

@@ -38,6 +38,7 @@ struct SettingsView: View {
         login = SMAppService.mainApp.status == .enabled
         if login { loginNote = "" }
         trusted = AXIsProcessTrusted()
+        if trusted { model.needsPasteAccess = false }
         if SMAppService.mainApp.status == .requiresApproval {
             loginNote = "请在系统设置的「登录项」中批准 Memora。"
         }
@@ -66,6 +67,7 @@ struct SettingsView: View {
                     Button("前往授权") {
                         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
                         trusted = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+                        if trusted { model.needsPasteAccess = false }
                     }
                 }
                 Divider()
@@ -85,7 +87,12 @@ struct SettingsView: View {
                     Text(loginNote).font(.callout).foregroundStyle(.orange)
                     Button("查看登录项") { SMAppService.openSystemSettingsLoginItems() }
                 }
-                LabeledContent("下次启动时自动记录") { Toggle("", isOn: $model.prefs.resume).labelsHidden() }
+                LabeledContent("打开 Memora 时自动记录") {
+                    Toggle("", isOn: Binding(get: { model.prefs.recordsAtLaunch }, set: { enabled in
+                        model.prefs.resume = enabled
+                        if enabled { model.prefs.manuallyPaused = nil }
+                    })).labelsHidden()
+                }
                     .disabled(!model.recording)
                 Text("先开启记录才能启用。手动暂停会关闭自动记录，定时暂停会保留此设置。")
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

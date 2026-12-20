@@ -6,6 +6,9 @@ import Carbon.HIToolbox
 enum StorageScope: String, CaseIterable, Identifiable {
     case all = "保存在这台 Mac", favorites = "只保留收藏", session = "退出 Memora 时清空"
     var id: String { rawValue }
+    func keepsAfterQuit(starred: Bool) -> Bool {
+        self == .all || (self == .favorites && starred)
+    }
     var hint: String {
         switch self {
         case .session: return "退出 Memora 后，历史、收藏和自定义分组都会清空。"
@@ -20,7 +23,9 @@ struct Preferences: Codable {
     var persist = false
     var days = 7
     var limit = 100
-    var resume = false
+    var resume = true
+    var manuallyPaused: Bool?
+    var recordsAtLaunch: Bool { resume && manuallyPaused != true }
     var paste = false
     var shortcut = 0
     var excluded: [String: String] = [:]

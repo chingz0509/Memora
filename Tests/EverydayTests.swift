@@ -21,6 +21,7 @@ import CryptoKit
         try firstRecording(in: folder, key: key, board: board)
         sequence(model, board: board)
         clipboardItemBoundaries(model, board: board)
+        try legacyRichText(in: folder, key: key, board: board)
         cleanupPlans(model)
         capacity()
         model.feedback.hideMessage()
@@ -68,6 +69,16 @@ import CryptoKit
             reopened.restore(fixture.prefs)
             let expected: Set<UUID> = scope == .session ? [] : scope == .favorites ? [favorite.id] : [favorite.id, regular.id]
             precondition(!reopened.demo && Set(reopened.history.clips.map(\.id)) == expected)
+            reopened.pasteboard = board
+            reopened.restoreRecording()
+            precondition(reopened.recording && reopened.lastChange == board.changeCount)
+            reopened.record()
+            precondition(!reopened.recording && !reopened.prefs.recordsAtLaunch)
+            let afterPause = Controller(archive: archive)
+            afterPause.pasteboard = board
+            afterPause.restore(reopened.prefs)
+            afterPause.restoreRecording()
+            precondition(!afterPause.recording)
         }
         print("First recording consent, key failure, clipboard boundary and all three storage scopes passed")
     }
@@ -117,7 +128,15 @@ import CryptoKit
         model.advanceSequence()
         precondition(model.sequenceSession == nil && model.sequenceIDs.isEmpty && board.changeCount == afterCopy &&
                      model.history.clips.count == 4)
-        print("Independent queue, append, both reorder directions, explicit start, skip and end passed")
+        model.appendToSequence([a.id, b.id, c.id, d.id])
+        model.moveSequenceItem(d.id, to: a.id)
+        for expected in [d, a, b, c] {
+            model.advanceSequence(manual: true)
+            let field = NSTextView(frame: .zero)
+            precondition(field.readSelection(from: board) && field.string == expected.content)
+        }
+        precondition(model.sequenceIDs.isEmpty && model.sequenceSession == nil)
+        print("Independent queue, append, reorder, four AppKit paste targets, skip and end passed")
     }
 
     @MainActor static func clipboardItemBoundaries(_ model: Controller, board: NSPasteboard) {
@@ -137,6 +156,26 @@ import CryptoKit
         let destination = NSTextView(frame: .zero)
         precondition(destination.readSelection(from: board) && destination.string == card.content)
         print("Clipboard item isolation verified through capture and AppKit paste")
+    }
+
+    @MainActor static func legacyRichText(in folder: URL, key: SymmetricKey, board: NSPasteboard) throws {
+        let archive = Archive(url: folder.appendingPathComponent("old-clipboard.enc")) { _ in key }
+        var legacy = Clip.plain("plain Alpha", from: "Fixture")
+        legacy.html = Data("<b>rich Beta</b>".utf8)
+        try archive.save([legacy])
+        let model = Controller(archive: archive)
+        model.pasteboard = board
+        model.panel = Tray(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+        var prefs = Preferences(started: true)
+        prefs.storage = .all
+        model.restore(prefs)
+        let restored = model.history.clips.first!
+        precondition(restored.id == legacy.id && restored.hasFormatting && !restored.canPasteRichText)
+        precondition(model.choose(restored, copyOnly: true, plainOnly: false))
+        let destination = NSTextView(frame: .zero)
+        precondition(board.data(forType: .html) == nil && destination.readSelection(from: board))
+        precondition(destination.string == restored.content)
+        print("Old mixed clipboard records paste their preview as plain text")
     }
 
     static func formats(_ board: NSPasteboard) throws -> Clip {
@@ -175,6 +214,11 @@ import CryptoKit
         model.performQuickPaste(.plain, revision: revision, target: nil)
         precondition(board.string(forType: .string) == mixed.content && board.data(forType: .html) == nil && board.data(forType: .png) == nil)
         let changed = board.changeCount
+        if !AXIsProcessTrusted() {
+            model.pasteIfSafe(to: .current, change: changed)
+            precondition(model.needsPasteAccess && model.pendingPaste == nil && board.changeCount == changed)
+            precondition(model.feedback.message?.contains("⌘V") == true)
+        }
         model.performQuickPaste(.previous, revision: revision, target: nil)
         precondition(board.changeCount == changed)
         precondition(Clipboard.write(mixed, to: board))

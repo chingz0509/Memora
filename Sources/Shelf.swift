@@ -96,6 +96,10 @@ struct Shelf: View {
                 Button(clip.star ? "取消收藏" : "收藏") { model.favorite(clip) }.keyboardShortcut("d")
                 Button(clip.work ? "移出工作" : "加入工作") { model.toggleWork(clip) }
                     .keyboardShortcut("d", modifiers: [.command, .shift])
+                if !model.demo {
+                    Button(clip.pinnedAt == nil ? "置顶" : "取消置顶") { model.togglePin(clip) }
+                    MembershipMenu(model: model, ids: [clip.id])
+                }
             }
             if let undo = model.undoBatch, undo.deadline > Date() {
                 Button("撤销删除 \(undo.clips.count) 条记录  ⌘Z", action: model.undoDeletion)
@@ -113,7 +117,7 @@ struct Shelf: View {
         .accessibilityLabel("更多操作").help("更多操作")
     }
 
-    private func typeFilter(showLabel: Bool) -> some View {
+    private var filterMenu: some View {
         Menu {
             Picker("类型", selection: $model.kind) {
                 Text("全部类型").tag(Kind?.none)
@@ -143,21 +147,35 @@ struct Shelf: View {
                 Button("清除筛选", action: model.resetFilters)
             }
         } label: {
-            HStack(spacing: 4) {
-                Image(systemName: !model.hasFilters ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
-                if showLabel {
-                    if let source = model.sourceFilter {
-                        let name = source.isEmpty ? "未知来源" : source
-                        Text(verbatim: name.count > 7 ? String(name.prefix(6)) + "…" : name).font(.callout)
-                    } else if model.dateFilter != .all { Text(model.dateFilter.title).font(.callout) }
-                    else if let kind = model.kind { Text(kind.rawValue).font(.callout) }
-                }
-            }
-            .padding(.horizontal, showLabel && model.hasFilters ? 8 : 0)
+            Image(systemName: model.hasFilters ? "line.3.horizontal.decrease.circle.fill" : "line.3.horizontal.decrease.circle")
         }
         .menuStyle(.button).menuIndicator(.hidden)
         .buttonStyle(PanelToolStyle(active: model.hasFilters, inSearch: true)).fixedSize()
         .accessibilityLabel("筛选类型、来源应用、日期和收藏排序").help((model.kind?.rawValue ?? "全部类型") + " · " + model.dateFilter.title + " · " + (model.sourceFilter ?? "全部应用"))
+    }
+
+    private func filterChip(_ label: String, remove: @escaping () -> Void) -> some View {
+        Button(action: remove) {
+            HStack(spacing: 5) {
+                Text(label).lineLimit(1)
+                Image(systemName: "xmark").font(.caption2.weight(.semibold))
+            }.padding(.horizontal, 8).padding(.vertical, 4)
+                .background(.primary.opacity(0.07), in: Capsule())
+        }.buttonStyle(.plain)
+            .accessibilityLabel("移除筛选：\(label)")
+            .help("移除「\(label)」筛选")
+    }
+
+    private var activeFilters: some View {
+        HStack(spacing: 6) {
+            if let kind = model.kind { filterChip(kind.rawValue) { model.kind = nil } }
+            if let source = model.sourceFilter {
+                filterChip(source.isEmpty ? "未知来源" : source) { model.sourceFilter = nil }
+            }
+            if model.dateFilter != .all { filterChip(model.dateFilter.title) { model.dateFilter = .all } }
+            Button("清除筛选", action: model.resetFilters).buttonStyle(.link).fixedSize()
+        }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, 14).padding(.bottom, 6)
     }
 
     private func toolbar(width: CGFloat) -> some View {
@@ -210,7 +228,7 @@ struct Shelf: View {
 
     private var searchField: some View {
         HStack(spacing: 4) {
-            typeFilter(showLabel: false)
+            filterMenu
             TextField("搜索复制过的内容", text: $model.query).textFieldStyle(.plain)
                 .focused($focused)
                 .frame(minWidth: 92)
@@ -357,8 +375,12 @@ struct Shelf: View {
         !model.storageMessage.isEmpty || model.accessDenied || !model.capacityWarning.isEmpty
     }
 
+    private var showPasteAccess: Bool {
+        model.needsPasteAccess && (model.prefs.paste || model.prefs.quickPaste == true)
+    }
+
     private var warningHeight: CGFloat {
-        (hasStorageWarning ? 28 : 0) + (model.demo || !model.shortcutWarning.isEmpty ? 32 : 0)
+        (hasStorageWarning ? 28 : 0) + (model.demo || !model.shortcutWarning.isEmpty ? 32 : 0) + (showPasteAccess ? 28 : 0)
     }
 
     private func warningText(_ message: String, short: String) -> some View {
@@ -374,6 +396,13 @@ struct Shelf: View {
     @ViewBuilder private var warnings: some View {
         if !model.shortcutWarning.isEmpty || model.demo {
             LaunchHint(model: model)
+        }
+        if showPasteAccess {
+            Button("直接粘贴需要授权 · 前往设置") {
+                model.settingsPage = 0
+                model.openSettings()
+            }.buttonStyle(.link).frame(maxWidth: .infinity, minHeight: 28, alignment: .leading)
+                .padding(.horizontal, 14)
         }
         if hasStorageWarning {
             HStack(spacing: 16) {
@@ -413,6 +442,7 @@ struct Shelf: View {
                         SelectionBar(model: model)
                     } else {
                         toolbar(width: geometry.size.width)
+                        if model.hasFilters && model.sequenceSession == nil { activeFilters }
                     }
                     Divider().padding(.horizontal, 14).opacity(0.55)
                     warnings

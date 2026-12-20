@@ -64,7 +64,7 @@ struct ClipMenu: View {
                     Button("收藏前移") { model.moveFavorite(clip, offset: -1) }
                     Button("收藏后移") { model.moveFavorite(clip, offset: 1) }
                 }
-                if clip.hasFormatting {
+                if clip.canPasteRichText {
                     Button(model.prefs.paste ? "按原格式粘贴  ⌥↩" : "按原格式复制  ⌥↩") {
                         model.choose(clip, plainOnly: false)
                     }

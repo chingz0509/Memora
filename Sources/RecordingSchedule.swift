@@ -11,7 +11,7 @@ import SwiftUI
 
     func restoreRecording() {
         guard !demo, !locked else { return }
-        guard prefs.resume else {
+        guard prefs.recordsAtLaunch else {
             cancelResume()
             return
         }
@@ -57,8 +57,8 @@ import SwiftUI
     func remainPaused() {
         guard prefs.pauseUntil != nil else { return }
         cancelResume()
-        prefs.resume = false
-        note = "已取消定时恢复，下次启动不会自动记录"
+        prefs.manuallyPaused = true
+        note = "已暂停记录，直到你手动继续"
         refreshStatus()
     }
 }

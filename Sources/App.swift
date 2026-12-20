@@ -137,6 +137,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     let screenshot = RegionCapture()
     let feedback = ActionFeedback()
     @Published var pendingPaste: Int?
+    @Published var needsPasteAccess = false
     var systemShots: SystemShotMonitor?
     @Published var screenshotFolder: URL?
     @Published var screenshotWarning = ""
@@ -159,7 +160,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             #if !PREVIEW
             prefs.save()
             #endif
-            if oldValue.resume != prefs.resume { refreshStatus() }
+            if oldValue.recordsAtLaunch != prefs.recordsAtLaunch { refreshStatus() }
         }
     }
 
@@ -365,7 +366,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         guard status != nil else { return }
         status.button?.image = Brand.statusImage(side: 19, filled: recording)
         let state = skipNext ? "将跳过下一次复制" : recording ? "正在记录" : pauseHint ?? "未记录"
-        let next = demo || locked ? "" : prefs.resume ? " · 下次启动自动记录" : " · 下次启动不自动记录"
+        let next = demo || locked ? "" : prefs.recordsAtLaunch ? " · 下次启动自动记录" : " · 下次启动不自动记录"
         let label = shortcut ? "打开 Memora  " + prefs.hotkey.0 : "打开 Memora"
         status.button?.toolTip = shortcutWarning.isEmpty ? label + " · " + state + next : shortcutWarning + "，点此打开面板"
         status.button?.setAccessibilityLabel("打开 Memora")
@@ -422,10 +423,13 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             firstRecordingPrompt = true
             return
         }
+        let enabling = !recording
         cancelResume()
-        setRecording(!recording)
-        let state = recording ? "已继续记录" : "已暂停记录"
-        let message = state + (prefs.resume ? "，下次启动将自动记录" : "，下次启动不会自动记录")
+        prefs.manuallyPaused = enabling ? nil : true
+        setRecording(enabling)
+        let message = enabling
+            ? (prefs.recordsAtLaunch ? "已继续记录" : "已继续记录，下次打开时不会自动记录")
+            : "已暂停记录，直到你手动继续"
         if panel?.isVisible == true { note = message }
         else { feedback.display(message) }
     }
@@ -435,7 +439,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         timer = nil
         recording = enabled
         note = ""
-        if !recording && prefs.resume && prefs.pauseUntil == nil { prefs.resume = false }
         refreshStatus()
         refreshSystemShots()
         if recording {
@@ -617,12 +620,15 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return
         }
         if tab == (work ? .work : .favorites) { closePreview() }
-        if !work && !demo, let updated = history.clips.first(where: { $0.id == item.id }) {
-            note = favoriteMessage(starred: updated.star, count: 1)
-        }
-        if let updated = history.clips.first(where: { $0.id == item.id }), !updated.protected {
-            capacityWarning = ""
-            if prefs.persist && prefs.days > 0 && updated.expiresAt == nil { note = "已移回普通记录，保留期从现在起算（\(prefs.days) 天）" }
+        if let updated = history.clips.first(where: { $0.id == item.id }) {
+            if !demo {
+                if work { note = updated.work ? "已加入工作" + storageOutcome(for: [updated]) : "已移出工作" }
+                else { note = favoriteMessage(starred: updated.star, count: 1) }
+            }
+            if !updated.protected {
+                capacityWarning = ""
+                if prefs.persist && prefs.days > 0 && updated.expiresAt == nil { note = "已移回普通记录，保留期从现在起算（\(prefs.days) 天）" }
+            }
         }
         pruneHistory()
         persistHistory()

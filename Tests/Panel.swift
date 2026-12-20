@@ -295,6 +295,7 @@ import CryptoKit
                 var rich = Clip.plain("first", from: "test")
                 let html = Data("<b>first</b>".utf8)
                 rich.html = html
+                rich.pasteFormatsCapturedTogether = true
                 model.insertClip(.plain("second", from: "test"))
                 model.insertClip(rich)
                 model.promptForGroup([rich.id])
@@ -685,7 +686,7 @@ import CryptoKit
             model.openSettings()
             await settle()
             precondition(!panel.isVisible && model.settingsWindow?.isVisible == true)
-            precondition(!model.prefs.persist && !model.prefs.resume && !model.prefs.paste)
+            precondition(!model.prefs.persist && model.prefs.recordsAtLaunch && !model.prefs.paste)
             model.showUpdates()
             await settle()
             precondition(model.settingsPage == 3 && model.settingsWindow?.isVisible == true)

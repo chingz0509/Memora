@@ -20,7 +20,7 @@ swiftc -D LAUNCH_TESTS -swift-version 5 -target "$(uname -m)-apple-macosx$minimu
     -module-cache-path "$PWD/build/cache" Sources/*.swift Tests/LaunchTests.swift -o "$contents/MacOS/MemoraLaunchTests"
 codesign --force --sign - "$app"
 codesign --verify --strict "$app"
-for mode in hidden fresh restart upgrade conflict silent; do
+for mode in hidden fresh restart resume upgrade conflict silent; do
     launchFlags=(-n -W)
     if [[ "$mode" == hidden ]]; then launchFlags+=(-g -j); fi
     open "${launchFlags[@]}" --stdout "$work/$mode.log" --stderr "$work/$mode.err" "$app" --args "$mode"
