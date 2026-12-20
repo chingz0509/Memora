@@ -194,22 +194,24 @@ struct Preferences: Codable {
         history.limit = prefs.limit
         history.budget = prefs.budget
         history.prune(days: prefs.storage == .all ? prefs.days : 0, promoteUsed: prefs.promoteUsed == true)
-        if count != history.clips.count {
-            if groupDrop?.expired == true { groupDrop = nil }
-            if linkRequest?.expired == true { linkRequest = nil }
-            if detailTarget?.expired == true { detailTarget = nil }
-            if memoTarget?.expired == true { memoTarget = nil }
-            if expiryTarget?.expired == true { expiryTarget = nil }
-            if partialFiles?.original.expired == true { partialFiles = nil }
-            reconcileSelection()
-            if let selection, let position = visible.firstIndex(where: { $0.id == selection }) {
-                index = position
-            } else {
-                closePreview()
-                index = min(index, max(0, visible.count - 1))
-            }
-            persistHistory()
+        if count != history.clips.count { finishHistoryRemoval(keeping: selection) }
+    }
+
+    func finishHistoryRemoval(keeping selection: UUID?) {
+        if groupDrop?.expired == true { groupDrop = nil }
+        if linkRequest?.expired == true { linkRequest = nil }
+        if detailTarget?.expired == true { detailTarget = nil }
+        if memoTarget?.expired == true { memoTarget = nil }
+        if expiryTarget?.expired == true { expiryTarget = nil }
+        if partialFiles?.original.expired == true { partialFiles = nil }
+        reconcileSelection()
+        if let selection, let position = visible.firstIndex(where: { $0.id == selection }) {
+            index = position
+        } else {
+            closePreview()
+            index = min(index, max(0, visible.count - 1))
         }
+        persistHistory()
     }
     func setPersistence(_ value: Bool) {
         setStorage(value ? .all : .session)

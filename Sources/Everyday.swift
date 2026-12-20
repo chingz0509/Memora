@@ -21,12 +21,6 @@ extension Clip {
 }
 
 @MainActor extension Controller {
-    func cleanConfirmed(_ captured: [UUID:Date]) {
-        let ids = Set(history.clips.filter { captured[$0.id] == $0.time && !$0.protected }.map(\.id))
-        cleanRegular(ids)
-        if ids.count < captured.count { capacityWarning = "已跳过期间发生变化或受保护的记录" }
-    }
-
     func recordUse(_ id: UUID) {
         guard prefs.promoteUsed == true, !demo, !locked,
               let i = history.clips.firstIndex(where: { $0.id == id }) else { return }

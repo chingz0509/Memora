@@ -117,33 +117,23 @@ struct StorageControls: View {
     }
 
     private func limits(count: Int? = nil, capacity: Int? = nil, days: Int? = nil) {
-        let n = count ?? prefs.limit, m = capacity ?? mb, d = days ?? prefs.days
-        var projected = history
-        projected.limit = n
-        projected.budget = m * 1_048_576
-        projected.prune(days: prefs.storage == .all ? d : 0, promoteUsed: prefs.promoteUsed == true)
-        let removed = history.clips.count - projected.clips.count
-        let before = Dictionary(uniqueKeysWithValues: history.clips.map { ($0.id, $0.time) })
-        let apply = {
-            guard before == Dictionary(uniqueKeysWithValues: model.history.clips.map({ ($0.id, $0.time) })) else {
-                model.capacityWarning = "历史已变化，请重新选择上限"
-                return
-            }
-            model.changeLimits(count: n, mb: m, days: d)
-        }
-        if removed > 0 && !model.demo {
+        let limits = HistoryLimits(count: count ?? prefs.limit, capacityMiB: capacity ?? mb, days: days ?? prefs.days)
+        guard let plan = model.planLimits(limits) else { return }
+        if plan.records.isEmpty {
+            model.applyCleanup(plan)
+        } else {
             pending = PendingChange(title: "调整上限并清理记录？",
-                detail: "按当前用量将清理 \(removed) 条普通记录。期间有新复制时会取消调整，收藏、置顶和分组不受影响，清理无法撤销。",
-                destructive: true, apply: apply)
-        } else { apply() }
+                detail: "将清理 \(plan.records.count) 条记录。若记录或设置发生变化，需要重新确认。此操作无法撤销。",
+                destructive: true) { model.applyCleanup(plan) }
+        }
     }
 
     private func clean(_ clips: [Clip]) {
-        let ids = Dictionary(uniqueKeysWithValues: clips.map { ($0.id, $0.time) })
-        let bytes = clips.reduce(0) { $0 + $1.size }
-        pending = PendingChange(title: "清理 \(ids.count) 条普通记录？",
-            detail: "可释放约 \(size(bytes))。收藏、置顶、分组和原文件不受影响。此操作无法撤销。", destructive: true) {
-            model.cleanConfirmed(ids)
+        let plan = model.planCleanup(clips)
+        guard !plan.records.isEmpty else { return }
+        pending = PendingChange(title: "清理 \(plan.records.count) 条普通记录？",
+            detail: "可释放约 \(size(plan.bytes))。收藏、置顶、分组和原文件不受影响。此操作无法撤销。", destructive: true) {
+            model.applyCleanup(plan)
         }
     }
 

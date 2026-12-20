@@ -21,6 +21,7 @@ import CryptoKit
         try firstRecording(in: folder, key: key, board: board)
         sequence(model, board: board)
         clipboardItemBoundaries(model, board: board)
+        cleanupPlans(model)
         capacity()
         model.feedback.hideMessage()
         print("Quick paste, drafting, link metadata, mixed formats, pause, cleanup, drops, storage review and restore totals passed")
@@ -133,7 +134,9 @@ import CryptoKit
         precondition(model.choose(card, copyOnly: true, plainOnly: false))
         precondition(board.string(forType: .string) == card.content && board.data(forType: .html) == nil)
         precondition(model.lastChange == board.changeCount)
-        print("Clipboard item isolation verified through capture and copy")
+        let destination = NSTextView(frame: .zero)
+        precondition(destination.readSelection(from: board) && destination.string == card.content)
+        print("Clipboard item isolation verified through capture and AppKit paste")
     }
 
     static func formats(_ board: NSPasteboard) throws -> Clip {
@@ -187,8 +190,9 @@ import CryptoKit
         let new = model.history.clips.first!
         let recent = model.recentRegular(minutes: 5)
         precondition(Set(recent.map(\.id)) == [mixed.id, new.id])
+        let cleanup = model.planCleanup(recent)
         model.placeCard(mixed.id, at: .favorite)
-        model.cleanConfirmed(Dictionary(uniqueKeysWithValues: recent.map { ($0.id, $0.time) }))
+        model.applyCleanup(cleanup)
         precondition(model.history.clips.map(\.id) == [mixed.id, first.id])
         model.placeCard(mixed.id, at: .group)
         precondition(model.saveMemo(mixed.id, input: "memo"))
@@ -219,6 +223,28 @@ import CryptoKit
         precondition(!model.recording && abs(model.prefs.pauseUntil!.timeIntervalSinceNow - 1020) < 3)
         model.cancelResume()
         model.clearHistory()
+    }
+
+    @MainActor static func cleanupPlans(_ model: Controller) {
+        model.clearHistory()
+        model.prefs.promoteUsed = true
+        let clips = (0..<51).map { Clip.plain("cleanup \($0)", from: "Test") }
+        for clip in clips { precondition(model.insertClip(clip)) }
+        let limits = HistoryLimits(count: 50, capacityMiB: 32, days: 7)
+        let original = model.planLimits(limits)!
+        precondition(original.records.map(\.id) == [clips[0].id])
+
+        model.recordUse(clips[0].id)
+        model.applyCleanup(original)
+        precondition(model.history.clips.count == 51 && model.prefs.limit == 100)
+        precondition(model.capacityWarning.contains("请重新选择"))
+
+        let revised = model.planLimits(limits)!
+        precondition(revised.records.map(\.id) == [clips[1].id])
+        model.applyCleanup(revised)
+        precondition(model.history.clips.map(\.id) == clips.reversed().filter { $0.id != clips[1].id }.map(\.id))
+        precondition(model.prefs.limit == 50 && model.history.limit == 50 && model.capacityWarning.isEmpty)
+        print("Stale capacity confirmation cancels; renewed confirmation applies exactly its planned removals")
     }
 
     @MainActor static func storage(_ model: Controller, _ archive: Archive) throws {

@@ -148,16 +148,19 @@ struct History {
         self.limit = limit
         self.budget = budget
     }
+    func pruningIDs(days: Int, now: Date = Date(), promoteUsed: Bool = false) -> Set<UUID> {
+        let cutoff = now.addingTimeInterval(-Double(days) * 86400)
+        let due = Set(clips.lazy.filter { clip in
+            if let expiry = clip.expiresAt { return expiry <= now }
+            return days > 0 && !clip.protected && (clip.unprotectedAt ?? clip.time) < cutoff
+        }.map(\.id))
+        let remaining = due.isEmpty ? clips : clips.filter { !due.contains($0.id) }
+        return due.union(capacityRemovals(from: remaining, promoteUsed: promoteUsed))
+    }
+
     mutating func prune(days: Int, now: Date = Date(), promoteUsed: Bool = false) {
-        let due = Set(clips.filter { ($0.expiresAt ?? .distantFuture) <= now }.map(\.id))
-        if !due.isEmpty { removeAll(in: due) }
-        if days > 0 {
-            let cutoff = now.addingTimeInterval(-Double(days) * 86400)
-            for clip in clips where !clip.protected && clip.expiresAt == nil && (clip.unprotectedAt ?? clip.time) < cutoff {
-                remove(clip.id)
-            }
-        }
-        trim(promoteUsed: promoteUsed)
+        let ids = pruningIDs(days: days, now: now, promoteUsed: promoteUsed)
+        if !ids.isEmpty { removeAll(in: ids) }
     }
 
     // Ties keep the original oldest-first order. Manual expiry is independent of use.
@@ -167,17 +170,23 @@ struct History {
         return candidates.sorted { ($0.usedAt ?? $0.time) < ($1.usedAt ?? $1.time) }
     }
 
-    private mutating func trim(promoteUsed: Bool, keeping incoming: UUID? = nil) {
-        var bytes = used
-        let count = regularCount
-        guard count > limit || bytes > budget else { return }
+    private func capacityRemovals(from items: [Clip], promoteUsed: Bool, keeping incoming: UUID? = nil) -> Set<UUID> {
+        let regular = items.lazy.filter { !$0.star }
+        let count = regular.count
+        var bytes = regular.reduce(0) { $0 + $1.size }
+        guard count > limit || bytes > budget else { return [] }
         var removals = Set<UUID>()
-        for item in Self.evictionOrder(clips, promoteUsed: promoteUsed) where item.id != incoming {
+        for item in Self.evictionOrder(items, promoteUsed: promoteUsed) where item.id != incoming {
             if count - removals.count <= limit && bytes <= budget { break }
             bytes -= item.size
             removals.insert(item.id)
         }
-        removeAll(in: removals)
+        return removals
+    }
+
+    private mutating func trim(promoteUsed: Bool, keeping incoming: UUID? = nil) {
+        let ids = capacityRemovals(from: clips, promoteUsed: promoteUsed, keeping: incoming)
+        if !ids.isEmpty { removeAll(in: ids) }
     }
     @discardableResult
     mutating func insert(_ clip: Clip, promoteUsed: Bool = false) -> Bool {

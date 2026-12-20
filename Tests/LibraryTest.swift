@@ -83,7 +83,7 @@ import CryptoKit
         precondition(model.tab == .history && model.history.clips.count == 3)
         precondition(model.history.clips.first!.unprotectedAt != nil)
         model.setStorage(.all)
-        model.cleanRegular(Set(model.history.clips.map(\.id)))
+        model.applyCleanup(model.planCleanup(model.history.clips))
         precondition(model.writer.flush())
         let kept = try archive.load()
         precondition(kept.map(\.id) == [a.id,b.id])
@@ -155,15 +155,15 @@ import CryptoKit
         model.feedback.hideMessage()
         model.clearHistory()
         for i in 0..<60 { model.insertClip(.plain("test \(i)", from: "test")) }
-        model.changeLimits(count: 50, mb: 32, days: 7)
+        model.applyCleanup(model.planLimits(HistoryLimits(count: 50, capacityMiB: 32, days: 7))!)
         precondition(model.history.clips.count == 50 && model.history.budget == 32 * 1024 * 1024)
-        model.changeLimits(count: 100, mb: 64, days: 7)
+        model.applyCleanup(model.planLimits(HistoryLimits(count: 100, capacityMiB: 64, days: 7))!)
         model.clearHistory()
         for n in 1...3 {
             model.insertClip(Clip(kind: .picture, content: "image", image: Data(repeating: UInt8(n), count: 12 * 1024 * 1024),
                                   star: true, recognition: .finished("")))
         }
-        model.changeLimits(count: 100, mb: 32, days: 7)
+        model.applyCleanup(model.planLimits(HistoryLimits(count: 100, capacityMiB: 32, days: 7))!)
         precondition(model.history.budget == 32 * 1024 * 1024 && model.capacityWarning.isEmpty && model.history.used == 0 && model.history.favoriteBytes >= 36 * 1024 * 1024)
         print("Merge order, separators, no silent omissions, count/byte limits and protected capacity passed")
         try testEverydayActions(model, archive: archive)

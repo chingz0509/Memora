@@ -45,7 +45,7 @@ import CryptoKit
         model.dateFilter = .all
         let range = DayFilter.week.interval()!
         precondition(range.contains(range.lowerBound) && !range.contains(range.upperBound))
-        model.cleanRegular([a.id])
+        model.applyCleanup(model.planCleanup(model.history.clips.filter { $0.id == a.id }))
         precondition(model.visible.count == 2)
         model.togglePin(a)
         model.favorite(a)
@@ -267,9 +267,9 @@ import CryptoKit
 
         let older = Clip.plain("repeat", from: "Test")
         model.insertClip(older)
-        let captured = [older.id: older.time]
+        let captured = model.planCleanup([older])
         model.insertClip(.plain("repeat", from: "New"))
-        model.cleanConfirmed(captured)
+        model.applyCleanup(captured)
         precondition(model.selected?.source == "New")
         model.startEditing(model.selected!)
         model.draft = "fresh"
