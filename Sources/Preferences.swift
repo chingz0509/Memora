@@ -4,13 +4,13 @@ import ServiceManagement
 import Carbon.HIToolbox
 
 enum StorageScope: String, CaseIterable, Identifiable {
-    case session = "仅本次", favorites = "仅加密保存收藏", all = "加密保存全部"
+    case all = "保存在这台 Mac", favorites = "只保留收藏", session = "退出 Memora 时清空"
     var id: String { rawValue }
     var hint: String {
         switch self {
-        case .session: return "退出后清空所有内容，包括收藏和自定义分组。"
-        case .favorites: return "仅加密保存加星的记录及分组名称和顺序。未加星的记录，包括分组中的内容，退出后清空。"
-        case .all: return "加密保存本次已有和新复制的内容。收藏、置顶和分组记录不按天清理，手动设置的到期时间仍有效。"
+        case .session: return "退出 Memora 后，历史、收藏和自定义分组都会清空。"
+        case .favorites: return "下次打开还能找到收藏。分组会保留，未收藏的记录会在退出时清空。"
+        case .all: return "下次打开还能找到历史和收藏。记录只保存在这台 Mac。"
         }
     }
 }
@@ -92,9 +92,7 @@ struct Preferences: Codable {
     var retentionHint: String {
         if locked { return "存档未解锁，记录已暂停" }
         if !storageMessage.isEmpty { return "本机保存异常，请检查历史记录设置" }
-        if prefs.storage == .favorites { return "仅加密保存收藏 · 其他记录退出即清空" }
-        if prefs.persist && prefs.days == 0 { return "本机加密保存 · 不按天清理" }
-        return prefs.persist ? "本机加密保存 " + String(prefs.days) + " 天 · 收藏、置顶与分组不按天清理" : "仅本次使用，退出即清空"
+        return prefs.storage.rawValue
     }
     func loadState() {
         #if !PREVIEW
@@ -144,7 +142,7 @@ struct Preferences: Codable {
         recognizeNextImage()
         firstRecordingPrompt = false
         focus += 1
-        note = "已开启记录 · " + retentionHint
+        note = "已开启记录"
     }
 
     private func restoredHistory(from library: LibrarySnapshot, scope: StorageScope) throws -> History {

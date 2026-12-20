@@ -247,7 +247,7 @@ struct Shelf: View {
         .fixedSize()
         .accessibilityLabel(recordLabel)
         .accessibilityValue(model.recording ? "记录中" : "")
-        .help([model.pauseHint, recordLabel, model.retentionHint].compactMap { $0 }.joined(separator: " · "))
+        .help([model.pauseHint, recordLabel].compactMap { $0 }.joined(separator: " · "))
         .contextMenu {
             Button(recordLabel, action: model.record)
             PauseOptions(model: model)
@@ -279,16 +279,24 @@ struct Shelf: View {
         let numbers = Dictionary(uniqueKeysWithValues: order.enumerated().map { ($1, $0 + 1) })
         let queuePositions = Dictionary(uniqueKeysWithValues: model.sequenceIDs.enumerated().map { ($1, $0 + 1) })
         if items.isEmpty {
-            VStack(spacing: 12) {
+            let pausedHistory = model.tab == .history && model.query.isEmpty && !model.hasFilters
+                && !model.demo && !model.locked && !model.recording
+            VStack(spacing: 8) {
                 Image(systemName: model.query.isEmpty ? "square.on.square.dashed" : "magnifyingglass")
-                    .font(.system(size: 30)).foregroundStyle(.secondary)
+                    .font(.system(size: 26)).foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
                 Text(emptyHint).font(.headline)
-                if model.hasFilters {
+                if pausedHistory {
+                    Text("继续记录后，新复制的内容会出现在这里。")
+                        .font(.callout).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
+                    Button(recordLabel, action: model.record).buttonStyle(.borderedProminent)
+                } else if model.hasFilters {
                     Button("清除筛选", action: model.resetFilters).buttonStyle(.link)
-                } else if model.query.isEmpty {
-                    Button(model.retentionHint + " · 设置…", action: model.showHistorySettings).buttonStyle(.link)
+                } else if model.locked && model.tab == .history && model.query.isEmpty {
+                    Button(recordLabel, action: model.record).buttonStyle(.borderedProminent)
                 }
-            }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            }.padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
             ScrollViewReader { reader in
                 ScrollView(.horizontal, showsIndicators: false) {
@@ -467,7 +475,7 @@ struct Shelf: View {
         }
         .onChange(of: model.previewing) { if $0 { focused = false } }
         .sheet(isPresented: $model.firstRecordingPrompt) {
-            FirstRecordingSheet(model: model, scope: model.prefs.storage)
+            FirstRecordingSheet(model: model)
         }
         .alert(model.deletion?.promptTitle ?? "", isPresented: Binding(
             get: { model.deletion != nil }, set: { if !$0 { model.deletion = nil } }

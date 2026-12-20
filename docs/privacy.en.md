@@ -44,7 +44,7 @@ Memora uses Apple Vision on the Mac to recognize text in recorded images. The re
 
 | Storage scope | Regular clips | Unstarred pinned, Work and custom group clips | Favorites |
 | --- | --- | --- | --- |
-| Session only (default) | Cleared on quit | Cleared on quit | Cleared on quit |
+| Clear when quitting Memora | Cleared on quit | Cleared on quit | Cleared on quit |
 | Encrypted favorites only | Cleared on quit | Cleared on quit | No time limit |
 | Encrypt all clips | Seven days by default, configurable from 1–3650 days or no age limit | No time limit | No time limit |
 

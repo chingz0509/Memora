@@ -102,7 +102,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 **Groups.** Open the Work dropdown to create or switch groups. Right-click a card or select several and use **分组** to add or remove memberships. Each clip can belong to several groups. Rename, reorder or delete groups in **设置 → 分组**. Deleting a group keeps its clips. Deleting a clip removes it from every group.
 
-**Save favorites only.** Choose **仅加密保存收藏** in **设置 → 历史记录 → 保存范围**. Use ⌘D to star a clip. Group names and order persist. All unstarred clips disappear on quit, including grouped ones. Read the [storage and downgrade notes](privacy.en.md) before switching.
+**Save favorites only.** Choose **只保留收藏** in **设置 → 历史记录 → 保存方式**. Use ⌘D to star a clip. Group names and order persist. All unstarred clips disappear on quit, including grouped ones. Read the [storage and downgrade notes](privacy.en.md) before switching.
 
 **Text formatting.** Set the default in **设置 → 通用 → 文字格式**. Override it with ⇧Return for plain text or ⌥Return for original formatting. Both follow the direct paste setting and copy only by default. Plain text is the fallback. The destination app decides how to display the result.
 
@@ -191,7 +191,7 @@ Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60
 
 Silent launch (**设置 → 通用 → 静默启动**) is off by default. It starts with just the menu bar icon except on first use or when the archive cannot be unlocked. Login and recording preferences are independent.
 
-Quitting clears all clips by default, including favorites. See [privacy and storage](privacy.en.md) to keep clips across sessions.
+When you first start recording, choose what to keep after quitting. If you choose to clear on quit, clips and favorites stay available only until you quit Memora. See [privacy and storage](privacy.en.md) for details.
 
 ## Supported formats
 
