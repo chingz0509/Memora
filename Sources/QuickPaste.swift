@@ -55,7 +55,7 @@ enum QuickPaste: UInt32, CaseIterable {
         }
         guard pasteboard.changeCount == revision else { fail("剪贴板已变化，请重试"); return }
         poll()
-        let current = Clip.read(pasteboard, app: target?.bundleIdentifier ?? "", name: "")
+        let current = Clipboard.read(pasteboard, app: target?.bundleIdentifier ?? "", name: "")
         let item: Clip
         switch action {
         case .plain:
@@ -73,12 +73,10 @@ enum QuickPaste: UInt32, CaseIterable {
             item = previous
         }
         guard pasteboard.changeCount == revision, !item.expired else { fail("内容已变化，请重试"); return }
-        guard item.write(pasteboard, plainOnly: action == .plain || prefs.plainByDefault == true) else {
+        guard writeClipToClipboard(item, plainOnly: action == .plain || prefs.plainByDefault == true) else {
             fail("无法复制，请检查文件是否存在")
             return
         }
-        lastChange = pasteboard.changeCount
-        scheduleAutoClear(lastChange)
         if action == .previous { recordUse(item.id) }
         pasteIfSafe(to: target, change: lastChange)
     }

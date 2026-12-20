@@ -45,7 +45,7 @@ import CryptoKit
         model.dateFilter = .all
         let range = DayFilter.week.interval()!
         precondition(range.contains(range.lowerBound) && !range.contains(range.upperBound))
-        model.cleanRegular([a.id])
+        model.applyCleanup(model.planCleanup(model.history.clips.filter { $0.id == a.id }))
         precondition(model.visible.count == 2)
         model.togglePin(a)
         model.favorite(a)
@@ -149,7 +149,10 @@ import CryptoKit
         model.beginSelection()
         model.mark(a)
         model.mark(b)
-        model.startSequence()
+        let beforeQueue = board.changeCount
+        model.enqueueSelection()
+        precondition(board.changeCount == beforeQueue && model.sequenceIDs == [a.id, b.id] && !model.selecting)
+        model.advanceSequence()
         precondition(board.string(forType: .string) == a.content && model.sequenceIDs == [b.id])
         model.startEditing(a)
         model.dismiss()
@@ -165,7 +168,8 @@ import CryptoKit
         model.mark(b)
         try FileManager.default.removeItem(at: file)
         let change = board.changeCount
-        model.startSequence()
+        model.enqueueSelection()
+        model.advanceSequence()
         precondition(board.changeCount == change && model.sequenceIDs.count == 2)
         model.skipSequence()
         model.clearHistory()
@@ -242,9 +246,9 @@ import CryptoKit
         precondition(String(highlighted.characters) == snippet && highlighted.runs.filter { $0.backgroundColor != nil }.count == 2)
         model.query = ""
         let prior = model.history.clips.map(\.id)
-        _ = a.write(board)
+        _ = Clipboard.write(a, to: board)
         let stale = board.changeCount
-        _ = b.write(board)
+        _ = Clipboard.write(b, to: board)
         model.clearClipboard(ifUnchanged: stale)
         precondition(board.string(forType: .string) == b.content)
         model.sequenceIDs = [a.id]
@@ -252,7 +256,7 @@ import CryptoKit
         model.clearClipboard(ifUnchanged: board.changeCount)
         precondition(board.string(forType: .string) == nil && model.lastChange == board.changeCount)
         precondition(model.sequenceIDs.isEmpty && model.pendingPaste == nil && model.history.clips.map(\.id) == prior)
-        _ = a.write(board)
+        _ = Clipboard.write(a, to: board)
         model.clearHistory()
         precondition(board.string(forType: .string) == a.content)
         model.demo = true
@@ -263,9 +267,9 @@ import CryptoKit
 
         let older = Clip.plain("repeat", from: "Test")
         model.insertClip(older)
-        let captured = [older.id: older.time]
+        let captured = model.planCleanup([older])
         model.insertClip(.plain("repeat", from: "New"))
-        model.cleanConfirmed(captured)
+        model.applyCleanup(captured)
         precondition(model.selected?.source == "New")
         model.startEditing(model.selected!)
         model.draft = "fresh"
@@ -298,12 +302,12 @@ import CryptoKit
         precondition(partial.available == [available])
         model.partialFiles = nil
         model.confirmPartial(partial)
-        precondition(Clip.read(board, app: "", name: "")?.files == [available])
+        precondition(Clipboard.read(board, app: "", name: "")?.files == [available])
         precondition(model.history.clips.first?.files.count == 2)
         board.clearContents()
         board.setString(String(repeating:"x", count:524289), forType:.string)
         var reason = ""
-        precondition(Clip.read(board, app:"", name:"", rejected: { reason = $0 }) == nil && reason.contains("512"))
+        precondition(Clipboard.read(board, app:"", name:"", rejected: { reason = $0 }) == nil && reason.contains("512"))
         model.clearHistory()
         model.feedback.hideMessage()
         print("Recopy-safe cleanup, draft persistence, use ordering, batch pin, URL validation, jump, partial files and size warning passed")
@@ -322,7 +326,7 @@ import CryptoKit
         let screen = NSRect(x: -1500,y: 47,width: 1400,height: 900)
         for position in PanelPosition.allCases {
             model.prefs.panelPosition = position.rawValue
-            let frame = Controller.panelFrame(in: screen, under: nil, prefs: model.prefs, pointer: screen.origin)
+            let frame = Controller.panelFrame(in: screen, prefs: model.prefs, pointer: screen.origin)
             precondition(screen.contains(frame) && frame.width == 800 && frame.height == 384)
         }
         print("Custom shortcut guard, preference round trip, screen positions and dimensions passed")
@@ -339,7 +343,7 @@ import CryptoKit
         model.markAll()
         model.requestDeletion()
         let request = model.deletion!
-        precondition(Clip.plain(a.content, from: "Mail").write(board))
+        precondition(Clipboard.write(Clip.plain(a.content, from: "Mail"), to: board))
         model.confirmDeletion(request)
         precondition(model.history.clips.map(\.id) == [a.id] && model.note.contains("跳过 1 条"))
         precondition(model.undoBatch?.clips.map(\.id) == [b.id])

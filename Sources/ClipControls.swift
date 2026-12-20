@@ -37,6 +37,7 @@ struct ClipMenu: View {
         if model.selecting {
             Button(model.markedIDs.contains(clip.id) ? "取消选中" : "选中") { model.mark(clip) }
             if !model.demo {
+                Button("加入顺序队列", action: model.enqueueSelection).disabled(model.markedIDs.isEmpty)
                 SelectionPinButton(model: model)
                 SelectionFavoriteButton(model: model)
                 MembershipMenu(model: model, ids: model.markedIDs)
@@ -54,6 +55,8 @@ struct ClipMenu: View {
             Button("内容详情…") { model.detailTarget = clip }
             Button("复制到剪贴板") { model.choose(clip, copyOnly: true) }.disabled(model.demo)
             if !model.demo {
+                Button("加入顺序队列") { model.appendToSequence([clip.id]) }
+                    .disabled(model.sequenceIDs.contains(clip.id))
                 Button(clip.pinnedAt == nil ? "置顶  ⌘P" : "取消置顶  ⌘P") { model.togglePin(clip) }
                 Button(clip.expiresAt == nil ? "设置到期时间…" : "修改到期时间…") { model.expiryTarget = clip }
                 Button(clip.memo == nil ? "添加备注…" : "编辑备注…") { model.memoTarget = clip }
@@ -119,8 +122,8 @@ struct SelectionBar: View {
             if !model.demo {
                 ViewThatFits(in: .horizontal) {
                     HStack {
-                        Button("顺序粘贴", action: model.startSequence).disabled(model.markedIDs.count < 2)
-                            .help("按卡片编号逐条使用，⌃⌥⌘V 继续。未启用直接粘贴时只复制。")
+                        Button("加入顺序队列", action: model.enqueueSelection).disabled(model.markedIDs.isEmpty)
+                            .help("按卡片编号追加到顺序粘贴队列")
                         SelectionPinButton(model: model)
                         SelectionFavoriteButton(model: model)
                         MembershipMenu(model: model, ids: model.markedIDs)
@@ -128,7 +131,7 @@ struct SelectionBar: View {
                     }.fixedSize()
                     Menu("操作") {
                         SelectionPinButton(model: model)
-                        Button("顺序粘贴", action: model.startSequence).disabled(model.markedIDs.count < 2)
+                        Button("加入顺序队列", action: model.enqueueSelection).disabled(model.markedIDs.isEmpty)
                         SelectionFavoriteButton(model: model)
                         MembershipMenu(model: model, ids: model.markedIDs)
                         MergeMenu(model: model)
@@ -156,16 +159,19 @@ struct ClipEditor: View {
                 Text(model.draftContext?.heading ?? "编辑文字").font(.headline)
                 Spacer()
                 Button("取消") { model.cancelDraft() }.help("取消编辑  Esc")
-                if model.draftContext?.editableID != nil {
-                    Button("更新原记录…") { confirmReplace = true }.disabled(!model.draftChanged)
-                }
-                Button(model.draftContext?.ids.isEmpty == true ? "保存" : "另存", action: model.saveDraft)
-                    .disabled(model.draft?.isEmpty != false)
-                Button("保存并复制") { model.commitDraft(copy: true) }
-                    .disabled(model.draft?.isEmpty != false).help("保存为新记录并复制")
-                Button("复制  ⌘↩", action: model.copyDraft)
+                Menu("保存选项") {
+                    Button("保存为新记录", action: model.saveDraft)
+                        .disabled(model.draft?.isEmpty != false)
+                    Button("保存为新记录并复制") { model.commitDraft(copy: true) }
+                        .disabled(model.draft?.isEmpty != false)
+                    if model.draftContext?.editableID != nil {
+                        Button("替换原记录…") { confirmReplace = true }.disabled(!model.draftChanged)
+                    }
+                }.fixedSize()
+                Button("复制文字", action: model.copyDraft)
                     .disabled(model.draft?.isEmpty != false)
                     .buttonStyle(.borderedProminent)
+                    .help("复制编辑后的文字  ⌘↩")
             }
             TextEditor(text: Binding(get: { model.draft ?? "" }, set: {
                 if model.draft != nil { model.draft = $0 }

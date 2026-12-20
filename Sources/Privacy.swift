@@ -96,9 +96,8 @@ enum SensitiveText {
     func runAutoClear() {
         let expected = clearRevision
         cancelAutoClear()
-        guard !demo, let expected, pasteboard.changeCount == expected else { return }
-        lastChange = pasteboard.clearContents()
-        pendingPaste = nil
+        guard !demo, let expected else { return }
+        _ = clearClipboardContents(ifUnchanged: expected)
     }
 
     func observePrivacy() {

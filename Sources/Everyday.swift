@@ -5,6 +5,7 @@ struct PartialFiles: Identifiable {
     let original: Clip
     let available: [URL]
     let reveal: Bool
+    let queueSession: UUID?
 }
 
 extension Clip {
@@ -20,12 +21,6 @@ extension Clip {
 }
 
 @MainActor extension Controller {
-    func cleanConfirmed(_ captured: [UUID:Date]) {
-        let ids = Set(history.clips.filter { captured[$0.id] == $0.time && !$0.protected }.map(\.id))
-        cleanRegular(ids)
-        if ids.count < captured.count { capacityWarning = "已跳过期间发生变化或受保护的记录" }
-    }
-
     func recordUse(_ id: UUID) {
         guard prefs.promoteUsed == true, !demo, !locked,
               let i = history.clips.firstIndex(where: { $0.id == id }) else { return }
@@ -59,12 +54,12 @@ extension Clip {
         note = adding ? "已置顶所选记录" : "已取消所选记录的置顶"
     }
 
-    func offerAvailableFiles(_ item: Clip, reveal: Bool) -> Bool {
+    func offerAvailableFiles(_ item: Clip, reveal: Bool, queueSession: UUID? = nil) -> Bool {
         let available = item.availableFiles
         guard available.count < item.files.count else { return false }
         if available.isEmpty { note = "操作失败，找不到原文件，请重新定位或复制路径" }
-        else if panel?.isVisible == true || sequenceIDs.isEmpty {
-            partialFiles = PartialFiles(original: item, available: available, reveal: reveal)
+        else if panel?.isVisible == true || queueSession == nil {
+            partialFiles = PartialFiles(original: item, available: available, reveal: reveal, queueSession: queueSession)
         }
         return true
     }
@@ -79,7 +74,10 @@ extension Clip {
         subset.files = request.available
         subset.content = subset.files.map(\.lastPathComponent).joined(separator: "\n")
         if request.reveal { accessFiles(subset, reveal: true) }
-        else if choose(subset, copyOnly: true), sequenceIDs.first == subset.id { skipSequence() }
+        else if let session = request.queueSession {
+            guard sequenceSession == session, sequenceIDs.first == subset.id else { return }
+            if choose(subset, copyOnly: true, sequenceID: subset.id) { skipSequence() }
+        } else { choose(subset, copyOnly: true) }
     }
 }
 

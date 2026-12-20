@@ -4,11 +4,13 @@ cd "${0:a:h}"
 mkdir -p build
 minimum=$(plutil -extract LSMinimumSystemVersion raw Resources/Info.plist)
 flags=(-swift-version 5 -target "$(uname -m)-apple-macosx$minimum" -module-cache-path "$PWD/build/cache")
+swiftc "${flags[@]}" Sources/InstanceLock.swift Tests/InstanceLockTest.swift -o build/test-instance-lock
+build/test-instance-lock
 swiftc "${flags[@]}" -D PREVIEW Sources/UpdateChecker.swift Tests/UpdateTests.swift -o build/test-updates
 build/test-updates
 swiftc "${flags[@]}" Sources/History.swift Sources/Vault.swift Tests/ArchiveTest.swift -o build/test-archive
 build/test-archive
-swiftc "${flags[@]}" Sources/History.swift Tests/Test.swift -o build/test-history
+swiftc "${flags[@]}" Sources/History.swift Sources/Clipboard.swift Tests/Test.swift -o build/test-history
 swiftc "${flags[@]}" -D PREVIEW Sources/*.swift Tools/Preview.swift -o build/preview
 build/test-history --private-board
 build/preview

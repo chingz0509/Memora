@@ -9,13 +9,13 @@ import CryptoKit
         model.dismiss()
         let first = Clip.plain("match A", from: "test")
         let second = Clip.plain("match B", from: "test")
-        precondition(first.write(board))
+        precondition(Clipboard.write(first, to: board))
         model.record()
         precondition(model.recording && model.timer != nil)
         model.poll()
         precondition(model.history.clips.isEmpty)
         for i in 0..<8 {
-            precondition(Clip.plain("burst-\(i)", from: "test").write(board))
+            precondition(Clipboard.write(Clip.plain("burst-\(i)", from: "test"), to: board))
             try? await Task.sleep(for: .milliseconds(150))
         }
         precondition(model.history.clips.map(\.content) == (0..<8).reversed().map { "burst-\($0)" })
@@ -31,12 +31,12 @@ import CryptoKit
         model.poll()
         precondition(model.history.clips.isEmpty)
         print("Delayed writer and cancellation of pending reads passed")
-        precondition(first.write(board))
+        precondition(Clipboard.write(first, to: board))
         let count = board.changeCount
         model.clearHistory()
         model.poll()
         precondition(model.history.clips.isEmpty && board.changeCount == count)
-        precondition(second.write(board))
+        precondition(Clipboard.write(second, to: board))
         model.show()
         precondition(model.selected?.content == second.content)
         model.insertClip(first)
@@ -55,7 +55,7 @@ import CryptoKit
         let before = board.changeCount
         model.choose(Clip(kind: .files, content: "missing", files: [missing]))
         precondition(model.panel.isVisible && board.changeCount == before && model.note.contains("失败"))
-        precondition(Clip.plain("pending", from: "test").write(board))
+        precondition(Clipboard.write(Clip.plain("pending", from: "test"), to: board))
         model.choose(model.selected!, copyOnly: true)
         model.poll()
         precondition(model.history.clips.first?.content == "pending" && board.string(forType: .string) == second.content)
@@ -143,7 +143,7 @@ import CryptoKit
         await waitForSelector()
         precondition(model.panel.isVisible && board.changeCount == before && model.history.clips.isEmpty)
         model.beginRegionCapture {
-            precondition(photo.write(board))
+            precondition(Clipboard.write(photo, to: board))
             model.poll()
             precondition(model.history.clips.isEmpty)
             return .copied
@@ -157,13 +157,13 @@ import CryptoKit
         precondition(model.history.search("截图 东京 MEMORA", tab: .history).count == 1)
         model.clearHistory()
         let excludedChange = board.changeCount
-        precondition(photo.write(board))
+        precondition(Clipboard.write(photo, to: board))
         _ = model.finishScreenshot(after: excludedChange, allowed: false)
         model.poll()
         precondition(model.history.clips.isEmpty && !model.recognizing)
         model.recording = false
         model.beginRegionCapture {
-            precondition(photo.write(board))
+            precondition(Clipboard.write(photo, to: board))
             return .copied
         }
         await waitForSelector()
@@ -216,7 +216,7 @@ import CryptoKit
     @MainActor static func testOffscreen(_ model: Controller, board: NSPasteboard) {
         // Leave the app delegate unset so launch cannot show the tray or claim focus.
         let frame = Controller.panelFrame(in: NSRect(x: 0, y: 0, width: 1280, height: 800),
-                                          under: nil, prefs: model.prefs)
+                                          prefs: model.prefs)
         let panel = Tray(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: false)
         model.panel = panel
@@ -646,7 +646,7 @@ import CryptoKit
             precondition(!model.previewing)
             model.dismiss()
             let photo = Clip(kind: .picture, content: "1080 × 200", image: testImage())
-            precondition(photo.write(board))
+            precondition(Clipboard.write(photo, to: board))
             model.recording = true
             model.poll()
             let imageID = model.selected!.id

@@ -24,27 +24,27 @@ import AppKit
         return false
     }
 
-    @objc func showFromMenuBar(_ sender: NSStatusBarButton) {
-        let point = NSEvent.mouseLocation
+    @objc func toggleFromMenuBar(_ sender: NSStatusBarButton) {
         // Finish tracking the menu bar button before requesting keyboard focus.
         cancelPanelPresentation()
         let id = presentationID
         DispatchQueue.main.async { [weak self] in
             guard let self, id == self.presentationID else { return }
-            self.show(under: point)
+            self.toggle()
         }
     }
 
     func toggle() {
-        if panel.isVisible && panel.isKeyWindow && panel.isOnActiveSpace && !NSApp.isHidden {
+        guard let panel else { return }
+        if panel.isVisible && panel.isOnActiveSpace && !NSApp.isHidden && panel.attachedSheet == nil {
             dismiss()
         } else { show() }
     }
 
-    func show(under point: NSPoint? = nil) {
+    func show() {
         guard let panel, !screenshot.active else { lockIfHidden(); return }
         if interfaceLocked {
-            requestAccess { [weak self] in self?.show(under: point) }
+            requestAccess { [weak self] in self?.show() }
             return
         }
         cancelPanelPresentation()
@@ -56,7 +56,7 @@ import AppKit
                 return
             }
         }
-        let pointer = point ?? NSEvent.mouseLocation
+        let pointer = NSEvent.mouseLocation
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
         let origin = targetApp
         if !panel.isVisible || origin != nil { destination = origin }
@@ -71,7 +71,7 @@ import AppKit
             note = ""
         }
         if panel.isMiniaturized { panel.deminiaturize(nil) }
-        panel.setFrame(Self.panelFrame(in: screen.visibleFrame, under: point, prefs: prefs, pointer: pointer), display: true)
+        panel.setFrame(Self.panelFrame(in: screen.visibleFrame, prefs: prefs, pointer: pointer), display: true)
         settlingPanel = true
         let id = presentationID
         panel.orderFrontRegardless()

@@ -1,0 +1,52 @@
+import AppKit
+import Carbon.HIToolbox
+
+@MainActor extension Controller {
+    func writeClipToClipboard(_ clip: Clip, plainOnly: Bool) -> Bool {
+        guard Clipboard.write(clip, to: pasteboard, plainOnly: plainOnly) else { return false }
+        pendingPaste = nil
+        lastChange = pasteboard.changeCount
+        scheduleAutoClear(lastChange)
+        return true
+    }
+
+    func clearClipboardContents(ifUnchanged expected: Int) -> Bool {
+        guard pasteboard.changeCount == expected else { return false }
+        cancelAutoClear()
+        lastChange = pasteboard.clearContents()
+        pendingPaste = nil
+        return true
+    }
+
+    func pasteIfSafe(to target: NSRunningApplication?, change: Int, sequenceID: UUID? = nil) {
+        guard let target, !target.isTerminated, AXIsProcessTrusted() else {
+            feedback.display("已复制，无法直接粘贴。请按 ⌘V", success: false)
+            return
+        }
+        let queueSession = sequenceSession
+        pendingPaste = change
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
+            guard let self, self.pendingPaste == change else { return }
+            self.pendingPaste = nil
+            if let sequenceID, self.sequenceSession != queueSession || self.sequenceIDs.first != sequenceID { return }
+            guard self.pasteboard.changeCount == change else {
+                self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
+                return
+            }
+            guard (!self.panel.isVisible || (self.keepOpen && !self.panel.isKeyWindow)), !target.isTerminated, !self.screenshot.active,
+                  self.targetApp?.processIdentifier == target.processIdentifier,
+                  AXIsProcessTrusted(),
+                  let down = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
+                  let up = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
+                self.feedback.display(sequenceID == nil ? "已复制，未发送粘贴指令。请按 ⌘V" : "目标已变化，顺序暂停。本条尚未发送。", success: false)
+                return
+            }
+            down.flags = .maskCommand
+            up.flags = .maskCommand
+            down.postToPid(target.processIdentifier)
+            up.postToPid(target.processIdentifier)
+            if sequenceID != nil { self.skipSequence() }
+            self.feedback.display("已发送粘贴指令" + (self.sequenceIDs.isEmpty ? "" : " · 还剩 \(self.sequenceIDs.count) 条" + (self.sequenceShortcut ? " · ⌃⌥⌘V 继续" : " · 打开面板继续")))
+        }
+    }
+}

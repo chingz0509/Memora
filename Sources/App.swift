@@ -55,6 +55,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @Published var dateFilter = DayFilter.all { didSet { resetResults() } }
     @Published var datePickerOpen = false
     @Published var sequenceIDs: [UUID] = []
+    @Published var sequenceSession: UUID?
     var sequenceTarget: NSRunningApplication?
     var sequenceKey: EventHotKeyRef?
     @Published var sequenceShortcut = false
@@ -98,6 +99,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     var navigating = false
     @Published var recognizing = false
     @Published var demo = true
+    @Published var firstRecordingPrompt = false
     var clearReview: LibraryReview?
     @Published var discardPrompt = false
     @Published var groupDrop: Clip?
@@ -172,7 +174,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     func applicationDidFinishLaunching(_ notification: Notification) {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         status.button?.target = self
-        status.button?.action = #selector(showFromMenuBar(_:))
+        status.button?.action = #selector(toggleFromMenuBar(_:))
         status.button?.sendAction(on: [.leftMouseUp,.rightMouseUp])
         refreshStatus()
         panel = Tray(contentRect: NSRect(x:0,y:0,width:960,height:324), styleMask:[.borderless,.nonactivatingPanel,.fullSizeContentView], backing:.buffered, defer:false)
@@ -301,7 +303,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                     if !event.isARepeat { self.togglePreview() }
                 case 36,76:
                     if let item = self.selected {
-                        self.choose(item, plainOnly: mods.contains(.shift) ? true : mods.contains(.option) ? false : nil)
+                        if self.sequenceSession != nil && !self.previewing {
+                            if !event.isARepeat { self.toggleSequenceItem(item) }
+                        } else {
+                            self.choose(item, plainOnly: mods.contains(.shift) ? true : mods.contains(.option) ? false : nil)
+                        }
                     }
                 case 123,124,125,126:
                     if !self.previewing && !self.query.isEmpty && (event.keyCode == 123 || event.keyCode == 124) {
@@ -412,32 +418,23 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             if panel != nil { showHistorySettings() }
             return
         }
-        let firstRun = demo
+        if demo {
+            firstRecordingPrompt = true
+            return
+        }
         cancelResume()
         setRecording(!recording)
-        guard !firstRun else { return }
         let state = recording ? "已继续记录" : "已暂停记录"
         let message = state + (prefs.resume ? "，下次启动将自动记录" : "，下次启动不会自动记录")
         if panel?.isVisible == true { note = message }
         else { feedback.display(message) }
     }
     func setRecording(_ enabled: Bool) {
-        guard enabled != recording, !locked else { return }
-        let firstRun = demo
-        if demo {
-            demo = false
-            prefs.started = true
-            history = prefs.emptyHistory
-            resetFilters()
-            query = ""
-            tab = .history
-            if shortcut { installRecordingKeys() } else { installKey() }
-        }
+        guard enabled != recording, !demo, !locked else { return }
         timer?.invalidate()
         timer = nil
         recording = enabled
         note = ""
-        if firstRun && prefs.storage == .session { note = "退出即清空。可在设置 → 历史记录中加密保存收藏或全部内容。" }
         if !recording && prefs.resume && prefs.pauseUntil == nil { prefs.resume = false }
         refreshStatus()
         refreshSystemShots()
@@ -493,12 +490,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             pendingRead = (app?.processIdentifier, attempts + 1)
             return
         }
-        guard let types = pb.types, !types.isEmpty,
-              Clip.allowed(types: types.map(\.rawValue), app: app?.bundleIdentifier ?? "") else { return }
+        guard Clipboard.allowsReading(pb, app: app?.bundleIdentifier ?? "") else { return }
         scheduleAutoClear(count)
         if consumeSkip() { return }
         var partial: String?
-        guard var clip = Clip.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用",
+        guard var clip = Clipboard.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用",
                                   partial: { partial = $0 }, rejected: { reason in
             guard pb.changeCount == count else { return }
             self.capacityWarning = reason + "，未收录"
@@ -553,7 +549,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         let items = visible
         guard (0..<9).contains(i), items.indices.contains(i) else { return }
         select(i)
-        choose(items[i])
+        if sequenceSession != nil && !previewing { toggleSequenceItem(items[i]) }
+        else { choose(items[i]) }
     }
     func select(_ i: Int) {
         navigating = true
@@ -583,19 +580,17 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @discardableResult func choose(_ clip: Clip, copyOnly: Bool = false, plainOnly: Bool? = nil, sequenceID: UUID? = nil) -> Bool {
         guard !interfaceLocked, !clip.expired else { return false }
         if demo { note = "示例不会写入剪贴板。点「开启记录」开始使用。"; return false }
-        if !clip.files.isEmpty, offerAvailableFiles(clip, reveal: false) { return false }
+        if !clip.files.isEmpty, offerAvailableFiles(clip, reveal: false,
+                                                   queueSession: sequenceID == nil ? nil : sequenceSession) { return false }
         // Save any pending external copy before replacing the pasteboard.
         poll()
-        guard clip.write(pasteboard, plainOnly: plainOnly ?? prefs.plainByDefault ?? false) else {
+        guard writeClipToClipboard(clip, plainOnly: plainOnly ?? prefs.plainByDefault ?? false) else {
             note = clip.files.isEmpty ? "复制失败，请重试" : "复制失败，请检查原文件是否还在"
             return false
         }
-        lastChange = pasteboard.changeCount
-        scheduleAutoClear(lastChange)
-        pendingPaste = nil
         recordUse(clip.id)
         let target = keepOpen && sequenceID == nil ? targetApp : destination
-        if keepOpen && sequenceID == nil {
+        if keepOpen {
             endSelection()
             panel.resignKey()
         } else { dismiss() }
@@ -636,7 +631,48 @@ private let pressed: EventHandlerUPP = { _, event, _ in
 }
 #if !PREVIEW && !LAUNCH_TESTS
 @main struct MemoraApp {
-    @MainActor static func main() {
+    @MainActor static func main() async {
+        let identifier = Bundle.main.bundleIdentifier ?? "local.memora.clipboard"
+        let directory = Archive.local.url.deletingLastPathComponent()
+        let lock: Int32?
+        do {
+            lock = try InstanceLock.acquire(at: directory.appendingPathComponent(identifier + ".instance.lock"))
+        } catch {
+            if await reopen(existingInstance(identifier)) { return }
+            let alert = NSAlert()
+            alert.messageText = "无法打开 Memora"
+            alert.informativeText = "请检查「资源库 → Application Support → Memora」是否可写，然后再打开。"
+            alert.runModal()
+            return
+        }
+        guard let lock else {
+            _ = await reopen(existingInstance(identifier))
+            return
+        }
+        defer { close(lock) }
+        // Builds that predate the lock may already be running during an upgrade.
+        if await reopen(existingInstance(identifier, finishedOnly: true)) { return }
+        run()
+    }
+
+    @MainActor private static func existingInstance(_ identifier: String, finishedOnly: Bool = false) -> NSRunningApplication? {
+        let ownPID = ProcessInfo.processInfo.processIdentifier
+        return NSRunningApplication.runningApplications(withBundleIdentifier: identifier)
+            .filter { $0.processIdentifier != ownPID && !$0.isTerminated && (!finishedOnly || $0.isFinishedLaunching) }
+            .min { ($0.launchDate ?? .distantPast) < ($1.launchDate ?? .distantPast) }
+    }
+
+    @MainActor private static func reopen(_ existing: NSRunningApplication?) async -> Bool {
+        guard let existing, let url = existing.bundleURL else { return false }
+        let configuration = NSWorkspace.OpenConfiguration()
+        configuration.createsNewApplicationInstance = false
+        configuration.activates = true
+        _ = try? await NSWorkspace.shared.openApplication(at: url, configuration: configuration)
+        // A failed reopen should still leave the existing session in charge.
+        return !existing.isTerminated
+    }
+
+    @MainActor private static func run() {
         let app = NSApplication.shared
         let controller = Controller()
         app.setActivationPolicy(.accessory)

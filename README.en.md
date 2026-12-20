@@ -59,7 +59,7 @@ To paste directly, enable the option in **设置 → 通用** (Settings → Gene
 
 ## Choose what stays
 
-**Quitting clears all clips by default, including favorites.** To keep clips between sessions, enable encrypted storage on your Mac for favorites only or for all clips. Click the green dot to pause before copying sensitive information, or exclude specific apps.
+When you first start recording, choose whether to save clips on this Mac, keep only favorites, or clear everything on quit. Clearing on quit also clears favorites. Click the green dot to pause before copying sensitive information, or exclude specific apps.
 
 Memora collects no usage analytics. Update checks contact GitHub. Automatic checks are off by default. Fetching a page title or icon contacts the selected site only after you confirm. [Privacy and storage](docs/privacy.en.md)
 

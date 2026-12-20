@@ -87,21 +87,18 @@ extension Preferences {
         #endif
     }
 
-    static func panelFrame(in rect: NSRect, under point: NSPoint?, prefs: Preferences = Preferences(),
+    static func panelFrame(in rect: NSRect, prefs: Preferences = Preferences(),
                            pointer: NSPoint? = nil) -> NSRect {
         let width = min(prefs.width, max(1, rect.width - 32))
         let height = min(prefs.height, max(1, rect.height - 32))
         let cursor = prefs.placement == .pointer ? pointer : nil
-        let x = (point?.x ?? cursor?.x ?? rect.midX) - width / 2
+        let x = (cursor?.x ?? rect.midX) - width / 2
         let y: CGFloat
-        if point != nil { y = rect.maxY - height - 8 }
-        else {
-            switch prefs.placement {
-            case .bottom: y = rect.minY + 16
-            case .center: y = rect.midY - height / 2
-            case .top: y = rect.maxY - height - 16
-            case .pointer: y = (cursor?.y ?? rect.midY) - height - 12
-            }
+        switch prefs.placement {
+        case .bottom: y = rect.minY + 16
+        case .center: y = rect.midY - height / 2
+        case .top: y = rect.maxY - height - 16
+        case .pointer: y = (cursor?.y ?? rect.midY) - height - 12
         }
         return NSRect(x: min(max(x, rect.minX + 16), rect.maxX - width - 16),
                       y: min(max(y, rect.minY + 8), rect.maxY - height - 8), width: width, height: height)
@@ -163,7 +160,7 @@ struct PanelControls: View {
             Picker("呼出位置", selection: Binding(get: { model.prefs.placement }, set: { model.prefs.panelPosition = $0.rawValue })) {
                 ForEach(PanelPosition.allCases, id: \.self) { Text($0.rawValue).tag($0) }
             }
-            Text("下次呼出时生效，自动适应屏幕。点击菜单栏图标仍在图标下方打开。")
+            Text("点击菜单栏图标和按快捷键都会在这里打开面板。")
                 .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Button("恢复默认大小和位置") {
                 model.prefs.panelHeight = nil

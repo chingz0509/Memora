@@ -9,7 +9,7 @@
 Memora 0.6.9 (build 24) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/en/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
-2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording) to discard the samples and capture new copies. If macOS requests paste permission, Memora needs it to read new clips.
+2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording), choose whether to clear history on quit, keep favorites, or keep history, then confirm. Memora discards the samples and captures new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to copy, then press ⌘V to paste. To paste directly, enable **回车、双击或 ⌘1–9 直接粘贴** in **设置 → 通用** (Settings → General) and grant Accessibility access. Paste manually if you switched apps or the destination ignores the request. The context menu option **复制到剪贴板** always copies only.
 
@@ -84,9 +84,9 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 **Missing files.** Right-click a file clip or select a missing file in preview and choose 重新定位. Pick the replacement for each missing path. Original files stay in place.
 
-**Sequential paste.** Open the panel from the destination app. Select at least two cards, choose an order under 合并复制 → 顺序 and check the numbers. Choose 顺序粘贴 to use the first item immediately. Press ⌃⌥⌘V for each next item. By default press ⌘V after each copy. With direct paste and Accessibility enabled, Memora can send paste commands to the original app. Check the cursor before continuing. Switching windows within that app is not detected. If you change apps, return to the original app or use the panel to copy manually, skip or stop. The panel also works if the shortcut is unavailable.
+**Sequential paste.** Open the panel from the destination app and choose 顺序粘贴 from the toolbar. Click a card to add it to the queue. Click it again to remove it. In demo mode, try the same flow with sample cards. The demo action advances the queue while leaving the clipboard untouched. Drag queued entries to reorder them, or right-click to move them earlier or later. Click 复制下一条 or press ⌃⌥⌘V to copy the next item, then press ⌘V in the target app. With direct paste and Accessibility enabled, Memora can send the paste command to the original app. Switching windows or fields within that app is not detected. If you switch apps, return to the original app or choose 仅复制 to copy manually. Skip removes the next item from the queue, and End clears the queue. Your history remains available.
 
-**Shortcuts and layout.** Set width, height and position in Settings → General. Choose bottom, center, top or near the pointer. Menu bar clicks still open the panel under its icon. Click 录制 to record a panel or capture shortcut with at least one of ⌃, ⌥ or ⌘ and a main key. Labels use US key positions. Esc cancels. Choose a preset to reset. The sequence shortcut is reserved.
+**Shortcuts and layout.** Set width, height and position in Settings → General. Choose bottom, center, top or near the pointer. Click the menu bar icon or press the shortcut to show or hide the panel. Both use the same position, at the bottom by default. Click 录制 to record a panel or capture shortcut with at least one of ⌃, ⌥ or ⌘ and a main key. Labels use US key positions. Esc cancels. Choose a preset to reset. The sequence shortcut is reserved.
 
 ## Search and selection (0.6.1 and later)
 
@@ -102,7 +102,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 **Groups.** Open the Work dropdown to create or switch groups. Right-click a card or select several and use **分组** to add or remove memberships. Each clip can belong to several groups. Rename, reorder or delete groups in **设置 → 分组**. Deleting a group keeps its clips. Deleting a clip removes it from every group.
 
-**Save favorites only.** Choose **仅加密保存收藏** in **设置 → 历史记录 → 保存范围**. Use ⌘D to star a clip. Group names and order persist. All unstarred clips disappear on quit, including grouped ones. Read the [storage and downgrade notes](privacy.en.md) before switching.
+**Save favorites only.** Choose **只保留收藏** in **设置 → 历史记录 → 保存方式**. Use ⌘D to star a clip. Group names and order persist. All unstarred clips disappear on quit, including grouped ones. Read the [storage and downgrade notes](privacy.en.md) before switching.
 
 **Text formatting.** Set the default in **设置 → 通用 → 文字格式**. Override it with ⇧Return for plain text or ⌥Return for original formatting. Both follow the direct paste setting and copy only by default. Plain text is the fallback. The destination app decides how to display the result.
 
@@ -191,7 +191,7 @@ Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60
 
 Silent launch (**设置 → 通用 → 静默启动**) is off by default. It starts with just the menu bar icon except on first use or when the archive cannot be unlocked. Login and recording preferences are independent.
 
-Quitting clears all clips by default, including favorites. See [privacy and storage](privacy.en.md) to keep clips across sessions.
+When you first start recording, choose what to keep after quitting. If you choose to clear on quit, clips and favorites stay available only until you quit Memora. See [privacy and storage](privacy.en.md) for details.
 
 ## Supported formats
 

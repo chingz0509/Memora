@@ -55,29 +55,29 @@ struct SettingsView: View {
     }
     private var general: some View {
         Group {
-            SettingsGroup("快捷键与粘贴") {
-                ShortcutControls(model: model)
-                QuickPasteSettings(model: model)
-                Text("拖动框选，松开复制，Esc 取消。记录开启时会加入历史并识别文字，暂停时只复制。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            SettingsGroup("使用历史记录时") {
+                Picker("取用方式", selection: $model.prefs.paste) {
+                    Text("复制，再手动粘贴").tag(false)
+                    Text("粘贴到刚才的应用").tag(true)
+                }.pickerStyle(.radioGroup)
+                if (model.prefs.paste || model.prefs.quickPaste == true) && !trusted {
+                    Text("直接粘贴需要系统授权。授权前，复制后按 ⌘V。")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Button("前往授权") {
+                        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                        trusted = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+                    }
+                }
+                Divider()
                 Picker("文字格式", selection: Binding(get: { model.prefs.plainByDefault == true },
                                                      set: { model.prefs.plainByDefault = $0 })) {
                     Text("保留原格式").tag(false)
                     Text("仅纯文本").tag(true)
                 }
-                Text("⇧ 回车只用纯文本，⌥ 回车保留原格式。缺少格式时使用纯文本。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                LabeledContent("回车、双击或 ⌘1–9 直接粘贴") { Toggle("", isOn: $model.prefs.paste).labelsHidden() }
-                if (model.prefs.paste || model.prefs.quickPaste == true) && !trusted {
-                    Text("需要辅助功能权限。未授权时仅复制，请按 ⌘V 粘贴。").foregroundStyle(.secondary)
-                    Button("申请辅助功能权限") {
-                        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-                        trusted = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
-                    }
-                } else {
-                    Text(model.prefs.paste ? "将向原应用发送 ⌘V。右键可单独复制。" : "回车、双击或按 ⌘1–9 复制后，按 ⌘V 粘贴。")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
+            }
+            SettingsGroup("快捷键") {
+                ShortcutControls(model: model)
+                QuickPasteSettings(model: model)
             }
             SettingsGroup("启动") {
                 LabeledContent("登录 Mac 时启动") { Toggle("", isOn: Binding(get: { login }, set: setLogin)).labelsHidden() }
@@ -117,8 +117,8 @@ struct SettingsView: View {
                     }
                 }
             }
-            BackupControls(model: model)
             StorageControls(model: model)
+            BackupControls(model: model)
             SettingsGroup {
                 Button("清空全部记录…", role: .destructive) { model.prepareClear(); confirmClear = true }
                     .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil && model.prefs.storage == .session))

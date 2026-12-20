@@ -14,6 +14,20 @@ struct LibraryReview: Equatable {
         let pinned: Date?
         let expiry: Date?
         let groups: Set<UUID>?
+
+        init(_ clip: Clip) {
+            id = clip.id
+            time = clip.time
+            size = clip.size
+            edited = clip.content.hashValue
+            memo = clip.memo?.hashValue
+            title = clip.title?.hashValue
+            star = clip.star
+            work = clip.work
+            pinned = clip.pinnedAt
+            expiry = clip.expiresAt
+            groups = clip.groupIDs
+        }
     }
     let records: [Record]
     let groups: [ClipGroup]
@@ -44,12 +58,9 @@ struct LibraryReview: Equatable {
 
 @MainActor extension Controller {
     func reviewLibrary() -> LibraryReview {
-        LibraryReview(records: history.clips.map {
-            .init(id: $0.id, time: $0.time, size: $0.size, edited: $0.content.hashValue,
-                  memo: $0.memo?.hashValue, title: $0.title?.hashValue, star: $0.star, work: $0.work,
-                  pinned: $0.pinnedAt, expiry: $0.expiresAt, groups: $0.groupIDs)
-        }, groups: groups, scope: prefs.storage, locked: locked, undo: undoBatch?.id, draft: draft?.hashValue,
-        revision: recording && !demo ? pasteboard.changeCount : nil)
+        LibraryReview(records: history.clips.map(LibraryReview.Record.init), groups: groups, scope: prefs.storage,
+                      locked: locked, undo: undoBatch?.id, draft: draft?.hashValue,
+                      revision: recording && !demo ? pasteboard.changeCount : nil)
     }
 
     func prepareClear() {

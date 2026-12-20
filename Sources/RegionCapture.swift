@@ -89,7 +89,7 @@ import SwiftUI
     }
 
     func canRecordScreenshot(from bundle: String) -> Bool {
-        recording && !demo && !locked && prefs.excluded[bundle] == nil && Clip.allowed(types: [], app: bundle)
+        recording && !demo && !locked && prefs.excluded[bundle] == nil && Clipboard.allowed(types: [], app: bundle)
     }
 
     func captureRegion() {
@@ -140,7 +140,7 @@ import SwiftUI
         scheduleAutoClear(count)
         guard allowed, recording, !demo else { return "截图已复制 · 未记录" }
         if consumeSkip() { return "截图已复制 · 已跳过记录" }
-        guard let clip = Clip.read(pasteboard, app: "", name: "区域截图"), clip.kind == .picture,
+        guard let clip = Clipboard.read(pasteboard, app: "", name: "区域截图"), clip.kind == .picture,
               pasteboard.changeCount == count else { return "截图已复制 · 未加入历史" }
         return insertClip(clip) ? "截图已复制 · 已加入历史" : "截图已复制 · 历史空间已满"
     }
