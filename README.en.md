@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip">Download Memora 0.6.9 beta for Mac</a></strong> · Build 24 · ZIP · 8.6 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.0/Memora-0.7.0-Build25-Universal.zip">Download Memora 0.7.0 beta for Mac</a></strong> · Build 25 · ZIP · 8.9 MB<br>
   macOS 13+ · Apple silicon and Intel · Simplified Chinese interface<br>
   <a href="https://chingz0509.github.io/Memora/en/">Website</a> ·
-  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.9">Release notes and checksum</a> ·
+  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.0">Release notes and checksum</a> ·
   <a href="https://github.com/chingz0509/Memora/releases">All releases</a>
 </p>
 
@@ -42,15 +42,15 @@
 2. Click **开启记录** (Start recording). Copy “Saturday exhibition”, wait a second, then copy “3 PM”.
 3. Press <kbd>⇧⌘V</kbd> or click **M** in the menu bar. Search for “exhibition”, select the first clip and press <kbd>Return</kbd> to paste it into the previous app.
 
-Allow direct paste in macOS when prompted, then press Return again to paste.
+Allow direct paste in macOS when prompted, then press Return again. Use <kbd>⌘C</kbd> to copy only. With direct paste off, press Return to copy and <kbd>⌘V</kbd> in the destination app to paste.
 
 ## Everyday shortcuts
 
 | Task | How it works |
 | --- | --- |
-| Find a clip | Press <kbd>⌘F</kbd> and enter keywords separated by spaces. Filter by app, date or content type. |
+| Find a clip | Press <kbd>⌘F</kbd> and search by keyword, pinyin or initials. Filter by app, date or content type. |
 | Preview a result | Press <kbd>⌘Y</kbd> to read the full text or inspect an image or file. Use <kbd>⌘1–9</kbd> to pick a numbered result. |
-| Search a screenshot | Capture a region with <kbd>⌥⌘A</kbd>. Memora recognizes English and Chinese text on your Mac. The first capture requires Screen Recording access. |
+| Search a screenshot | Capture a region with <kbd>⌥⌘A</kbd>. Press <kbd>⌘↩</kbd> to copy recognized text. The first capture requires Screen Recording access. |
 | Keep clips handy | Press <kbd>⌘P</kbd> to pin or <kbd>⌘D</kbd> to star a clip. Add searchable notes and organize clips into groups. |
 | Edit and reuse text | Press <kbd>⌘E</kbd> to edit. From the list, use <kbd>⇧ Return</kbd> for plain text or <kbd>⌥ Return</kbd> for the original formatting. |
 | Use several clips | Command-click to select clips. Press <kbd>⌘C</kbd> to combine text, or start a paste queue and advance with <kbd>⌃⌥⌘V</kbd>. |
@@ -59,7 +59,7 @@ Allow direct paste in macOS when prompted, then press Return again to paste.
 
 ## Choose what stays
 
-Memora saves history on this Mac by default after you enable recording. You can choose to keep only favorites. Click the green dot to pause before copying sensitive information, or exclude specific apps.
+Memora saves history on this Mac by default after you enable recording. You can also keep only favorites or clear all history, favorites and groups on quit. Click the green dot to pause before copying sensitive information, or exclude specific apps.
 
 Memora collects no usage analytics. Update checks contact GitHub. Automatic checks are off by default. Fetching a page title or icon contacts the selected site only after you confirm. [Privacy and storage](docs/privacy.en.md)
 

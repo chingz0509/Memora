@@ -43,11 +43,11 @@
       <h1>让复制<span>拥有记忆。</span></h1>
       <p class="lead">一款轻巧的 Mac 剪贴板管理工具。<br>按 <kbd>⇧⌘V</kbd> 找回复制过的文字、图片、链接和文件。</p>
       <div class="actions">
-        <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>免费下载 Mac 版</a>
+        <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.7.0/Memora-0.7.0-Build25-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>免费下载 Mac 版</a>
         <a class="button secondary" href="assets/demo.gif" id="watch" aria-controls="demo" aria-expanded="false"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4.9c0-1 1-1.6 1.9-1.1l12 7.1a1.25 1.25 0 0 1 0 2.2l-12 7.1C7 20.7 6 20.1 6 19.1Z" fill="currentColor" stroke="none"/></svg>观看演示</a>
       </div>
-      <p class="spec"><span>0.6.9 免费测试版 · macOS 13+</span><span class="platform">Apple 芯片与 Intel</span></p>
-      <p class="notice">测试版未经 Apple 公证，首次打开可能被拦截。 <a href="#security">安装说明</a></p>
+      <p class="spec"><span>0.7.0 免费测试版 · macOS 13+</span><span class="platform">Apple 芯片与 Intel</span></p>
+      <p class="notice">本测试版使用临时签名，未经 Apple 公证，macOS 可能阻止打开。 <a href="#security">安装说明</a></p>
     </div>
     <div class="stage">
       <div class="rail" tabindex="0" role="region" aria-label="Memora 面板，可左右滚动">
@@ -99,7 +99,7 @@
     <article class="scene search">
       <div class="copy">
         <h2><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><span>截图里的字也能搜</span></h2>
-        <p>搜「东京」，旅行清单和车次截图一起出现。还可以按来源应用、日期或类型筛选记录。</p>
+        <p>搜「东京」或拼音 dongjing，找回旅行清单和车次截图。预览时高亮匹配的字，按 <kbd>⌘↩</kbd> 复制图片文字。</p>
         <p class="shortcut"><kbd>⌘F</kbd> 搜索记录</p>
       </div>
       <div class="example">
@@ -139,7 +139,7 @@
     <article class="scene select">
       <div class="copy">
         <h2><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7ZM2 12l10 5 10-5M2 17l10 5 10-5"/></svg><span>选好顺序，逐条粘贴</span></h2>
-        <p>按住 <kbd>⌘</kbd> 依次选中清单和链接，点「顺序粘贴」，按编号逐条使用。也可以合并复制、编辑文字或去掉格式。</p>
+        <p>点「顺序粘贴」，把清单和链接加入队列。拖动卡片调整顺序，遇到暂时用不到的内容就跳过。</p>
         <p class="shortcut"><kbd>⌃⌥⌘V</kbd> 继续下一条</p>
       </div>
       <div class="example">
@@ -170,7 +170,7 @@
         <h3>无需注册，也不收集使用统计</h3>
         <p>首次打开只显示示例。点击「开启记录」后，Memora 才会读取新复制的内容。复制敏感信息前可暂停记录，或提前排除指定应用。</p>
         <h3>重开后还能找回历史</h3>
-        <p>首次开启记录默认加密保存在本机。也可以选择只保留收藏。</p>
+        <p>首次开启记录默认加密保存在本机。也可选择只保留收藏，或在退出时清空历史、收藏和分组。</p>
       </div>
     </div>
   </section>
@@ -202,16 +202,16 @@
           <span><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg><mark>看展</mark></span>
         </div>
         <h3>找回上一句</h3>
-        <p>按 <kbd>⇧⌘V</kbd> 或点菜单栏的 M，搜「看展」。按 <kbd>回车</kbd> 复制，再到目标位置按 <kbd>⌘V</kbd> 粘贴。</p>
+        <p>按 <kbd>⇧⌘V</kbd> 或点菜单栏的 M，搜「看展」。按 <kbd>回车</kbd> 直接粘贴到刚才的应用。只想复制可按 <kbd>⌘C</kbd>。</p>
       </li>
     </ol>
     <aside id="security">
       <svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 3.8 5v6c0 5 3.4 8.9 8.2 11 4.8-2.1 8.2-6 8.2-11V5Z"/><path d="m8.6 11.6 2.3 2.3 4.8-4.8"/></svg>
       <div>
         <h3>安装前请注意</h3>
-        <p>测试版使用本地临时签名，未经 Apple 公证。macOS 可能无法验证开发者。遇到拦截，请暂停安装并阅读 <a href="https://support.apple.com/zh-cn/102445">Apple 官方安全说明</a>。来源或完整性存疑、系统提示损坏或存在恶意软件时，请停止安装。请勿关闭系统安全保护。</p>
+        <p>测试版使用本地临时签名，未经 Apple 公证。本次构建未通过 Gatekeeper 分发检查，macOS 可能阻止打开。遇到拦截，请暂停安装并阅读 <a href="https://support.apple.com/zh-cn/102445">Apple 官方安全说明</a>。来源或完整性存疑、系统提示损坏或存在恶意软件时，请停止安装。请勿关闭系统安全保护。</p>
         <p>通用版面向 macOS 13 及以上，尚未在 macOS 13 或 Intel 真机上验证。</p>
-        <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.9">版本说明与 SHA-256 校验值 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
+        <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.0">版本说明与 SHA-256 校验值 <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19 19 5M6 5h13v13"/></svg></a>
       </div>
     </aside>
   </section>
@@ -249,11 +249,11 @@
       <img src="assets/favicon-128.png" alt="" width="58" height="58" loading="lazy">
       <div>
         <h2>Memora for Mac</h2>
-        <p class="spec"><span>0.6.9 测试版</span> · <span>构建 24</span> · <span>ZIP</span> · <span>8.6 MB</span></p>
+        <p class="spec"><span>0.7.0 测试版</span> · <span>构建 25</span> · <span>ZIP</span> · <span>8.9 MB</span></p>
       </div>
       <div>
-        <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>免费下载 Mac 版</a>
-        <p class="notice">测试版未经 Apple 公证，首次打开可能被拦截。 <a href="#security">安装说明</a></p>
+        <a class="button primary" href="https://github.com/chingz0509/Memora/releases/download/v0.7.0/Memora-0.7.0-Build25-Universal.zip"><svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m-5-5 5 5 5-5M4 16v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>免费下载 Mac 版</a>
+        <p class="notice">本测试版使用临时签名，未经 Apple 公证，macOS 可能阻止打开。 <a href="#security">安装说明</a></p>
       </div>
     </div>
   </section>

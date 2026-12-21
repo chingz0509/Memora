@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.6.9/Memora-0.6.9-Build24-Universal.zip">免费下载 Memora 0.6.9 通用测试版</a></strong> · 构建 24 · ZIP · 8.6 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.0/Memora-0.7.0-Build25-Universal.zip">免费下载 Memora 0.7.0 通用测试版</a></strong> · 构建 25 · ZIP · 8.9 MB<br>
   macOS 13 及以上 · Apple 芯片与 Intel Mac · 简体中文界面<br>
   <a href="https://chingz0509.github.io/Memora/">官网</a> ·
-  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.6.9">本版说明与校验值</a> ·
+  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.0">本版说明与校验值</a> ·
   <a href="https://github.com/chingz0509/Memora/releases">全部版本</a>
 </p>
 
@@ -42,15 +42,15 @@
 2. 点「开启记录」，复制「周六看展」，等一秒，再复制「下午三点」。
 3. 按 <kbd>⇧⌘V</kbd> 或点菜单栏的 **M**，搜「看展」。选中「周六看展」，按 <kbd>回车</kbd> 粘贴到刚才的应用。
 
-首次粘贴时按提示在 macOS 中授权，然后再按回车粘贴。
+首次直接粘贴时按提示在 macOS 中授权，再按回车。只想复制可按 <kbd>⌘C</kbd>。如果已关闭直接粘贴，按回车复制后再到目标位置按 <kbd>⌘V</kbd>。
 
 ## 常用操作与快捷键
 
 | 想做什么 | 怎么操作 |
 | --- | --- |
-| 查找记录 | 按 <kbd>⌘F</kbd>，用空格分隔多个关键词。还可以按来源应用、日期或类型筛选。 |
+| 查找记录 | 按 <kbd>⌘F</kbd>，可以搜拼音或首字母，用空格分隔多个关键词。还可以按来源应用、日期或类型筛选。 |
 | 预览内容 | 按 <kbd>⌘Y</kbd> 查看完整文字、图片或文件。按 <kbd>⌘1–9</kbd> 快速使用对应编号的结果。 |
-| 搜索截图里的文字 | 按 <kbd>⌥⌘A</kbd> 框选截图，Memora 会在本机识别中英文。首次截图需要屏幕录制权限。 |
+| 搜索截图里的文字 | 按 <kbd>⌥⌘A</kbd> 框选截图，按 <kbd>⌘↩</kbd> 复制识别结果。首次截图需要屏幕录制权限。 |
 | 整理常用内容 | 按 <kbd>⌘P</kbd> 置顶、<kbd>⌘D</kbd> 收藏，也可以添加可搜索的备注，按项目分组。 |
 | 编辑文字与切换格式 | 按 <kbd>⌘E</kbd> 编辑。在列表中按 <kbd>⇧ 回车</kbd> 使用纯文本，按 <kbd>⌥ 回车</kbd> 保留原格式。 |
 | 一次使用多条 | 按住 ⌘ 点选多条，按 <kbd>⌘C</kbd> 合并复制文字。也可以启动顺序粘贴，按 <kbd>⌃⌥⌘V</kbd> 逐条继续。 |
@@ -59,7 +59,7 @@
 
 ## 由你决定保留哪些内容
 
-首次开启记录时默认「保存在这台 Mac」，重开后还能找回历史。也可选择只保留收藏。复制敏感信息前，点绿点暂停记录，也可以提前排除指定应用。
+首次开启记录时默认「保存在这台 Mac」，重开后还能找回历史。也可选择只保留收藏或退出时清空。复制敏感信息前，点绿点暂停记录，也可以提前排除指定应用。
 
 Memora 不收集使用统计。检查更新时会访问 GitHub，自动检查默认关闭。获取网页标题或图标前会先征求你的确认，再访问所选网址。详见[隐私与存储](docs/privacy.md)。
 
