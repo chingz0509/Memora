@@ -11,7 +11,7 @@ Memora 0.6.9 (build 24) is a universal beta targeting Apple silicon and Intel Ma
 1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording), confirm the default to keep history on this Mac, or choose to keep only favorites. Memora discards the samples and captures new copies. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
-4. Press Return or double-click to paste into the previous app. Follow the macOS permission prompt the first time. Until access is granted, press ⌘V to paste the copied clip. Use ⌘C or **复制到剪贴板** to copy only.
+4. Press Return or double-click to paste into the previous app. Allow direct paste in macOS when prompted, then press Return again. Use ⌘C or **复制到剪贴板** to copy only.
 
 If the panel shortcut is unavailable, click the menu bar M. Quit the app using that shortcut and click **重试** (Retry), or click **更换快捷键…** (Change shortcut) to choose another combination. Both options work before you start recording.
 
@@ -23,9 +23,8 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 - Esc and Quit ask before discarding changes. Drafts and saved copies inherit the earliest explicit expiry of their sources. After a restore, Settings lists added, merged, expired, saved and session-only records and new groups.
 - Original format can keep text with one PNG or TIFF on the same item or as two ordered items. Plain text drops the companion image. The receiving app determines how these appear.
 
-## Quick paste and editing (0.6.6 build 21 and later)
+## Text editing and links
 
-- Enable global quick paste in General to use ⌃⌥V for current plain text or ⌃⌥B for the latest different clip. Both replace the clipboard. Without Accessibility access they only copy. The setting starts off.
 - Press ⌘N to create text or ⌘E to edit. Save and Copy creates a new record. Updating one text record preserves its organization, note and expiry, removing formatting and attached images. ⌘Return only copies.
 - Links can use titles supplied by the clipboard. Fetching website titles and icons requires a separate confirmation for the selected URL.
 - Clean ordinary clips from the last 5, 15 or 30 minutes, 1 hour or 24 hours. Set a custom pause of 1–1440 minutes in Privacy. Capture failures due to limits or denied access show a warning.
@@ -40,13 +39,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 ## Privacy and retention (0.6.4 build 19 and later)
 
-**App Lock.** Enable in Settings → Privacy and authenticate with macOS. Hide the panel and close settings to lock. Sleep, display sleep and user switching also trigger locking. Use 立即锁定 in the panel menu or settings before leaving a pinned panel visible. Recording follows existing preferences. Advancing a locked sequence requires authentication. Locking manually ends the sequence.
-
-**Skip once.** Choose 跳过下一次复制 in the panel menu or Privacy. Choose it again to cancel. Optional shortcuts toggle recording with ⌃⌥⌘P or skip once with ⌃⌥⌘S. A manual pause lasts until you resume or quit Memora. Skipping applies to the next eligible clipboard change or region capture, excluding separately saved system screenshots.
-
-**Sensitive text.** Opt in to skip likely codes, four to eight digits, labeled passwords and some keys. Local rules may miss sensitive data or skip ordinary text. Images, files and manually saved drafts are outside this filter. Pause before copying sensitive information.
-
-**Auto-clear.** Choose 30 seconds, one minute or five minutes. This covers Memora output and external copies detected during recording, including skips and filtered text. Excluded apps and marked private copies are exempt. A newer copy survives an older timer. Changing the delay or quitting cancels the pending timer. History is unaffected.
+**Skip once.** Choose 跳过下一次复制 in the panel menu to skip the next eligible clipboard change. Choose it again to cancel.
 
 **Retention.** Under History with encrypted storage for all clips, choose 1–3650 days or disable age-based cleanup. Right-click a clip to set, change or cancel its deadline. Explicit expiration overrides normal age limits and protection from stars, pins and groups. Session and capacity limits still apply. Expired clips are skipped on launch and restore. Expiration cannot be undone.
 
@@ -84,9 +77,9 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 **Missing files.** Right-click a file clip or select a missing file in preview and choose 重新定位. Pick the replacement for each missing path. Original files stay in place.
 
-**Sequential paste.** Open the panel from the destination app and choose 顺序粘贴 from the toolbar. Click a card to add it to the queue. Click it again to remove it. In demo mode, try the same flow with sample cards. The demo action advances the queue while leaving the clipboard untouched. Drag queued entries to reorder them, or right-click to move them earlier or later. Click 粘贴下一条 or press ⌃⌥⌘V to paste the next clip into the original app. If permission is missing, Memora copies the clip and keeps its place in the queue. Switching windows or fields within that app is not detected. If you switch apps, return to the original app or choose 仅复制 to copy manually. Skip removes the next item from the queue, and End clears the queue. Your history remains available.
+**Sequential paste.** Place the cursor in your target app and open the panel. Click 顺序粘贴, then click cards to add them to the queue. Drag to reorder. Click 粘贴下一条 or press ⌃⌥⌘V to paste items in order. If you switch apps, return to the original app to continue. Use Skip to remove the next item or End to clear the queue.
 
-**Shortcuts and layout.** Set width, height and position in Settings → General. Choose bottom, center, top or near the pointer. Click the menu bar icon or press the shortcut to show or hide the panel. Both use the same position, at the bottom by default. Click 录制 to record a panel or capture shortcut with at least one of ⌃, ⌥ or ⌘ and a main key. Labels use US key positions. Esc cancels. Choose a preset to reset. The sequence shortcut is reserved.
+**Shortcuts and layout.** Click the menu bar icon or press ⇧⌘V to show or hide the panel at the bottom of the screen. In Settings → General, click the current shortcut to change it. Press Esc to cancel or right-click to restore the default.
 
 ## Search and selection (0.6.1 and later)
 
@@ -124,7 +117,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 While searching, navigating or previewing, your selection stays on the same clip as new items arrive if it remains in the results. Number shortcuts follow the current order.
 
-After **已复制** (Copied), press ⌘V at the destination. **已发送粘贴指令** means Memora sent ⌘V to the original app. That app decides whether to accept it. If the clipboard changes before the request is sent, Memora cancels the paste. Select the intended clip again.
+Return pastes the selection into the original app. If the destination app or clipboard changes before the event is sent, Memora cancels the paste.
 
 ## Update checks (0.5.1 and later)
 
@@ -148,7 +141,7 @@ With recording on, search for **区域截图** or words in the image after recog
 
 ### Automatically collect Mac screenshots (0.5.0 build 10)
 
-1. Start recording and enable **自动收录系统截图** under **设置 → 隐私** (Settings → Privacy). This option is off by default. Allow access to the screenshot folder if prompted.
+1. Start recording and enable **自动收录系统截图** under **设置 → 通用** (Settings → General). This option is off by default. Allow access to the screenshot folder if prompted.
 2. Press ⇧⌘4 to select a region or ⇧⌘3 for a full screen. Once macOS saves the file, press ⇧⌘V and search for **系统截图** or, after recognition finishes, for words in the picture. The clipboard and original file stay unchanged.
 3. If the folder is incorrect, use **选择…** to pick the actual destination or **跟随系统** to restore automatic detection. These controls do not change the Mac's screenshot settings.
 
@@ -171,7 +164,7 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 | ⌘C | Copy a card or combine multiple checked clips |
 | ⌘Z | Undo the latest deletion within 30 seconds while browsing cards |
 | ⌘N | Create a text clip |
-| ⌃⌥V / ⌃⌥B | Global plain text / previous clip when enabled |
+
 | ⌘P | Toggle pinning |
 | ⌃⌥⌘V | Next item in an active sequence |
 | ⌘D | Star or unstar the selection |
@@ -189,9 +182,7 @@ After you first enable recording, Memora starts recording on each launch. Click 
 
 Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60 minutes. Recording and screenshot collection stop until the deadline. Click **继续记录** to resume early, or cancel the timer to stay paused until you quit. A timed pause keeps its deadline when Memora restarts.
 
-Silent launch (**设置 → 通用 → 静默启动**) is off by default. It starts with just the menu bar icon except on first use or when the archive cannot be unlocked. Login and recording preferences are independent.
-
-Memora saves history locally by default. Opt in to clearing on quit in Privacy settings if you want clips and favorites to last only for the current run. See [privacy and storage](privacy.en.md) for details.
+Memora saves history locally by default. See [privacy and storage](privacy.en.md) for details.
 
 ## Supported formats
 

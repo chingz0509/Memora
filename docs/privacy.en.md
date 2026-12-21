@@ -22,7 +22,7 @@ On first launch, the panel shows built-in samples. Recording starts only when yo
 
 Memora skips some password managers and entries marked confidential or temporary. Passwords and verification codes copied from websites, chats or documents can still be captured. **Click the green dot to pause before copying sensitive information.**
 
-Manual pauses last for the current run. Timed pauses store a local deadline and resume automatically, including after a restart. Silent launch only affects panel visibility.
+Manual pauses last for the current run. Timed pauses store a local deadline and resume automatically, including after a restart.
 
 Hidden drafts stay in memory. Saving a separate clip follows the storage scope. Dragging shares content with the drop target. Opening a link sends it to the default browser. The Copy button sends the edited result to the system clipboard. Saving a PNG creates a separate, unencrypted image at the chosen location. Clearing history leaves that file intact.
 
@@ -44,11 +44,11 @@ Memora uses Apple Vision on the Mac to recognize text in recorded images. The re
 
 | Storage scope | Regular clips | Unstarred pinned, Work and custom group clips | Favorites |
 | --- | --- | --- | --- |
-| Clear when quitting Memora | Cleared on quit | Cleared on quit | Cleared on quit |
+
 | Encrypted favorites only | Cleared on quit | Cleared on quit | No time limit |
 | Encrypt all clips | Seven days by default, configurable from 1–3650 days or no age limit | No time limit | No time limit |
 
-Memora saves history on this Mac by default. Choose the saved scope in History settings, or opt in to clearing on quit in Privacy settings. Both encrypted modes save group names and order. Switching from all to favorites only removes unstarred clips from the archive after confirmation. They remain available during this session. In favorites-only mode, unstarring a clip removes it from the archive.
+Memora saves history on this Mac by default. You can switch to favorites only in History settings. After switching, unstarred clips remain available until you quit. In favorites-only mode, unstarring a clip removes it from the archive. Group names and order are saved.
 
 When saving all clips, Memora checks for expiration on restore, when opening the panel and about once per minute while running. Removing the last star, pin or group membership restarts the regular retention period and preserves the original copy time.
 
@@ -58,11 +58,7 @@ The default limits for unstarred history are 100 clips and 64 MiB. Since 0.6.7, 
 
 Starting in 0.6.0, text clips can include RTF or HTML. Formatting may include links and information hidden in the preview. Memora does not render HTML. Choosing plain text affects output only. The original clip retains available formats. Edited and combined results go to the system clipboard as plain text. Use **合并后编辑** to review full paths and recognized image text before sharing.
 
-## App Lock and timed cleanup (0.6.4 and later)
-
-App Lock is opt-in and uses [Mac authentication](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication). Memora receives no fingerprint or system password. The lock gates history and settings in the interface. Archive encryption, the system clipboard and other apps are separate. Turning the lock off also requires authentication. Recording and timers continue while locked.
-
-Optional sensitive filtering checks newly copied external text. It can make mistakes and does not inspect images or past history. Skipping, filtering and timed clearing are independent. Clipboard timers run while the app is running and may be delayed during sleep. An old timer cannot clear a new copy.
+## Clip expiration
 
 An explicit clip deadline travels with the archive and backup and overrides the usual protection rules. Expiration leaves originals, separate backups and the system clipboard intact. If the app was closed or storage unavailable, cleanup happens on the next successful load. Older builds may ignore or discard deadlines.
 
@@ -78,7 +74,7 @@ Single and batch deletions update the archive. The last manually deleted batch s
 
 Pins protect against eviction. Unstarred pins still disappear on quit in favorites-only mode. Notes, manual favorite ranks and pin information follow the clip's retention scope. Copying a clip excludes its note. Date filters use the latest copy time and local calendar days.
 
-Export is an explicit save operation, even in session-only mode. A favorites-only export includes all group names and order. The backup may contain hidden formatting, images, file paths and notes. It excludes the actual files, keychain key and app settings. Memora does not store the independent backup password. Keep the password and file safe. Restore requires decryption and confirmation, then follows the current storage scope. Clearing history leaves exported files intact.
+Export is an explicit save operation, regardless of storage scope. A favorites-only export includes all group names and order. The backup may contain hidden formatting, images, file paths and notes. It excludes the actual files, keychain key and app settings. Memora does not store the independent backup password. Keep the password and file safe. Restore requires decryption and confirmation, then follows the current storage scope. Clearing history leaves exported files intact.
 
 The sequence queue holds clip IDs only for the current session. Trigger each step manually. Direct paste checks the app process but cannot distinguish different windows or fields in that app. Check the cursor before continuing.
 
@@ -90,8 +86,7 @@ Version 0.6.0 reads 0.5.3 archives and keeps your previous storage setting. Olde
 
 Memora reads the keychain when opening or unlocking encrypted history and reuses the approved key during that run. If unlocking fails, recording pauses. Choose **解锁加密历史** (Unlock encrypted history) in History settings to retry and resume. If a write fails, check disk space and choose **重新保存** (Retry save) before quitting.
 
-- **Switch to session only** and confirm to remove the archive. Current clips remain available in memory until you quit.
 - **Clear all records** to remove history, favorites, Work clips, custom groups and the archive. Changes during confirmation cancel the operation. Recording continues if it was enabled.
-- Neither action clears the current system clipboard, backups or copies held by other apps.
+- Clearing history leaves the current system clipboard, backups and copies held by other apps intact.
 
-Direct paste requires macOS permission to send ⌘V to the original app. Memora sends it when you choose to paste. You can always copy and paste manually.
+Direct paste requires macOS permission. Memora sends ⌘V to the original app when you choose to paste. Until permission takes effect, the paste action leaves the system clipboard unchanged.
