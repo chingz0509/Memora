@@ -1,20 +1,12 @@
 import SwiftUI
 
 @MainActor extension Controller {
-    var shouldRevealAtLaunch: Bool {
-        demo || locked || prefs.silentLaunch != true
-    }
-
     var pauseHint: String? {
         prefs.pauseUntil.map { "暂停至 " + $0.formatted(date: .omitted, time: .shortened) }
     }
 
     func restoreRecording() {
         guard !demo, !locked else { return }
-        guard prefs.resume else {
-            cancelResume()
-            return
-        }
         if let deadline = prefs.pauseUntil, deadline > Date() {
             scheduleResume(at: deadline)
             refreshStatus()
@@ -57,8 +49,7 @@ import SwiftUI
     func remainPaused() {
         guard prefs.pauseUntil != nil else { return }
         cancelResume()
-        prefs.resume = false
-        note = "已取消定时恢复，下次启动不会自动记录"
+        note = "已暂停记录。退出后再次启动会继续记录。"
         refreshStatus()
     }
 }
@@ -79,7 +70,7 @@ struct PauseOptions: View {
             }
         } else if let hint = model.pauseHint {
             Text(hint)
-            Button("取消定时恢复，保持暂停", action: model.remainPaused)
+            Button("取消定时恢复，本次保持暂停", action: model.remainPaused)
         }
     }
 }

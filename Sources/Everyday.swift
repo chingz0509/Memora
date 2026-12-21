@@ -20,12 +20,6 @@ extension Clip {
 }
 
 @MainActor extension Controller {
-    func cleanConfirmed(_ captured: [UUID:Date]) {
-        let ids = Set(history.clips.filter { captured[$0.id] == $0.time && !$0.protected }.map(\.id))
-        cleanRegular(ids)
-        if ids.count < captured.count { capacityWarning = "已跳过期间发生变化或受保护的记录" }
-    }
-
     func recordUse(_ id: UUID) {
         guard prefs.promoteUsed == true, !demo, !locked,
               let i = history.clips.firstIndex(where: { $0.id == id }) else { return }
@@ -56,16 +50,15 @@ extension Clip {
         history.clips = clips
         refreshResults(keeping: previous)
         persistHistory()
-        note = adding ? "已置顶所选记录" : "已取消所选记录的置顶"
+        note = adding ? "已置顶所选记录" + storageOutcome(for: clips.filter { markedIDs.contains($0.id) })
+                      : "已取消所选记录的置顶"
     }
 
     func offerAvailableFiles(_ item: Clip, reveal: Bool) -> Bool {
         let available = item.availableFiles
         guard available.count < item.files.count else { return false }
         if available.isEmpty { note = "操作失败，找不到原文件，请重新定位或复制路径" }
-        else if panel?.isVisible == true || sequenceIDs.isEmpty {
-            partialFiles = PartialFiles(original: item, available: available, reveal: reveal)
-        }
+        else { partialFiles = PartialFiles(original: item, available: available, reveal: reveal) }
         return true
     }
     func confirmPartial(_ request: PartialFiles) {
@@ -79,7 +72,7 @@ extension Clip {
         subset.files = request.available
         subset.content = subset.files.map(\.lastPathComponent).joined(separator: "\n")
         if request.reveal { accessFiles(subset, reveal: true) }
-        else if choose(subset, copyOnly: true), sequenceIDs.first == subset.id { skipSequence() }
+        else { choose(subset, copyOnly: true) }
     }
 }
 
@@ -119,7 +112,7 @@ struct ClipDragHandle: NSViewRepresentable {
         weak var model: Controller?
         override func mouseDown(with event: NSEvent) {}
         override func mouseDragged(with event: NSEvent) {
-            guard let clip, let model, !model.demo, !model.locked, !model.interfaceLocked, !clip.expired, !model.selecting else { return }
+            guard let clip, let model, !model.demo, !model.locked, !clip.expired, !model.selecting else { return }
             let writers: [NSPasteboardWriting]
             if !clip.files.isEmpty {
                 guard clip.availableFiles.count == clip.files.count else {

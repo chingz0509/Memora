@@ -142,8 +142,7 @@ struct ResultKey: Equatable {
         history.clips[i] = item
         refreshResults(keeping: item.id)
         persistHistory()
-        note = item.pinnedAt == nil ? "已取消置顶" : "已置顶" +
-            (prefs.storage != .all && !(prefs.storage == .favorites && item.star) ? "，仅本次有效" : "")
+        note = item.pinnedAt == nil ? "已取消置顶" : "已置顶" + storageOutcome(for: [item])
     }
 
     @discardableResult func saveMemo(_ id: UUID, input: String) -> Bool {

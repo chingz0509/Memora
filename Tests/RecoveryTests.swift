@@ -45,7 +45,7 @@ import CryptoKit
         model.dateFilter = .all
         let range = DayFilter.week.interval()!
         precondition(range.contains(range.lowerBound) && !range.contains(range.upperBound))
-        model.cleanRegular([a.id])
+        model.applyCleanup(model.planCleanup(model.history.clips.filter { $0.id == a.id }))
         precondition(model.visible.count == 2)
         model.togglePin(a)
         model.favorite(a)
@@ -125,7 +125,7 @@ import CryptoKit
         model.clearHistory()
         model.undoDeletion()
         precondition(model.history.clips.isEmpty)
-        model.setStorage(.session)
+        model.setStorage(.all)
         print("Single and batch undo, duplicate recapture, expiry, clear and favorites-only archive passed")
 
         let missing = folder.appendingPathComponent("absent")
@@ -149,8 +149,12 @@ import CryptoKit
         model.beginSelection()
         model.mark(a)
         model.mark(b)
-        model.startSequence()
-        precondition(board.string(forType: .string) == a.content && model.sequenceIDs == [b.id])
+        let beforeQueue = board.changeCount
+        model.enqueueSelection()
+        precondition(board.changeCount == beforeQueue && model.sequenceIDs == [a.id, b.id] && !model.selecting)
+        model.advanceSequence()
+        precondition(board.changeCount == beforeQueue && model.sequenceIDs == [a.id, b.id])
+        model.skipSequence()
         model.startEditing(a)
         model.dismiss()
         let revision = board.changeCount
@@ -159,13 +163,15 @@ import CryptoKit
         precondition(model.feedback.message?.contains("编辑") == true)
         model.draft = nil
         model.advanceSequence()
-        precondition(board.string(forType: .string) == b.content && model.sequenceIDs.isEmpty)
+        precondition(board.changeCount == revision && model.sequenceIDs == [b.id])
+        model.stopSequence()
         model.beginSelection()
         model.mark(link)
         model.mark(b)
         try FileManager.default.removeItem(at: file)
         let change = board.changeCount
-        model.startSequence()
+        model.enqueueSelection()
+        model.advanceSequence()
         precondition(board.changeCount == change && model.sequenceIDs.count == 2)
         model.skipSequence()
         model.clearHistory()
@@ -242,17 +248,17 @@ import CryptoKit
         precondition(String(highlighted.characters) == snippet && highlighted.runs.filter { $0.backgroundColor != nil }.count == 2)
         model.query = ""
         let prior = model.history.clips.map(\.id)
-        _ = a.write(board)
+        _ = Clipboard.write(a, to: board)
         let stale = board.changeCount
-        _ = b.write(board)
+        _ = Clipboard.write(b, to: board)
         model.clearClipboard(ifUnchanged: stale)
         precondition(board.string(forType: .string) == b.content)
         model.sequenceIDs = [a.id]
-        model.pendingPaste = board.changeCount
+        model.pendingPaste = UUID()
         model.clearClipboard(ifUnchanged: board.changeCount)
         precondition(board.string(forType: .string) == nil && model.lastChange == board.changeCount)
         precondition(model.sequenceIDs.isEmpty && model.pendingPaste == nil && model.history.clips.map(\.id) == prior)
-        _ = a.write(board)
+        _ = Clipboard.write(a, to: board)
         model.clearHistory()
         precondition(board.string(forType: .string) == a.content)
         model.demo = true
@@ -263,9 +269,9 @@ import CryptoKit
 
         let older = Clip.plain("repeat", from: "Test")
         model.insertClip(older)
-        let captured = [older.id: older.time]
+        let captured = model.planCleanup([older])
         model.insertClip(.plain("repeat", from: "New"))
-        model.cleanConfirmed(captured)
+        model.applyCleanup(captured)
         precondition(model.selected?.source == "New")
         model.startEditing(model.selected!)
         model.draft = "fresh"
@@ -273,7 +279,7 @@ import CryptoKit
         precondition(model.draft == "fresh")
         model.saveDraft()
         precondition(model.visible.count == 2 && model.draft == nil && model.selected?.content == "fresh")
-        precondition(model.note.contains("包括收藏"))
+        precondition(model.note == "已另存为新记录")
         model.prefs.promoteUsed = true
         let copied = model.visible.last!
         model.choose(copied, copyOnly: true)
@@ -293,17 +299,17 @@ import CryptoKit
         let pair = Clip(kind: .files, content: "available\nmissing", files: [available, missing])
         model.insertClip(pair)
         let rev = board.changeCount
-        precondition(!model.choose(pair) && board.changeCount == rev)
+        precondition(!model.choose(pair, copyOnly: true) && board.changeCount == rev)
         let partial = model.partialFiles!
         precondition(partial.available == [available])
         model.partialFiles = nil
         model.confirmPartial(partial)
-        precondition(Clip.read(board, app: "", name: "")?.files == [available])
+        precondition(Clipboard.read(board, app: "", name: "")?.files == [available])
         precondition(model.history.clips.first?.files.count == 2)
         board.clearContents()
         board.setString(String(repeating:"x", count:524289), forType:.string)
         var reason = ""
-        precondition(Clip.read(board, app:"", name:"", rejected: { reason = $0 }) == nil && reason.contains("512"))
+        precondition(Clipboard.read(board, app:"", name:"", rejected: { reason = $0 }) == nil && reason.contains("512"))
         model.clearHistory()
         model.feedback.hideMessage()
         print("Recopy-safe cleanup, draft persistence, use ordering, batch pin, URL validation, jump, partial files and size warning passed")
@@ -312,20 +318,15 @@ import CryptoKit
 
         let combo = RecordedKey.make(code: 0, flags: [.command,.control])!
         precondition(RecordedKey.make(code: 0, flags: [.shift]) == nil)
-        model.setCombination(combo, preset: nil, forCapture: false)
-        model.setCombination(combo, preset: nil, forCapture: true)
+        model.setCombination(combo, for: .panel)
+        model.setCombination(combo, for: .screenshot)
         precondition(!model.keyHint.isEmpty && model.prefs.customCaptureKey == nil)
         let prefs = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(model.prefs))
         precondition(prefs.hotkey.0 == "⌃⌘A" && prefs.favoriteSort == FavoriteSort.manual.rawValue)
-        model.prefs.panelWidth = 800
-        model.prefs.panelHeight = 384
-        let screen = NSRect(x: -1500,y: 47,width: 1400,height: 900)
-        for position in PanelPosition.allCases {
-            model.prefs.panelPosition = position.rawValue
-            let frame = Controller.panelFrame(in: screen, under: nil, prefs: model.prefs, pointer: screen.origin)
-            precondition(screen.contains(frame) && frame.width == 800 && frame.height == 384)
-        }
-        print("Custom shortcut guard, preference round trip, screen positions and dimensions passed")
+        let screen = NSRect(x: -1500, y: 47, width: 1400, height: 900)
+        let frame = Controller.panelFrame(in: screen)
+        precondition(frame == NSRect(x: -1484, y: 63, width: 1368, height: 264))
+        print("Shortcut conflict, persisted key, and bottom panel placement passed")
     }
 
     @MainActor static func checkDeletionAndRetention(_ model: Controller, board: NSPasteboard) {
@@ -339,7 +340,7 @@ import CryptoKit
         model.markAll()
         model.requestDeletion()
         let request = model.deletion!
-        precondition(Clip.plain(a.content, from: "Mail").write(board))
+        precondition(Clipboard.write(Clip.plain(a.content, from: "Mail"), to: board))
         model.confirmDeletion(request)
         precondition(model.history.clips.map(\.id) == [a.id] && model.note.contains("跳过 1 条"))
         precondition(model.undoBatch?.clips.map(\.id) == [b.id])
@@ -378,7 +379,7 @@ import CryptoKit
         model.saveDraft()
         precondition(model.note.contains("加星后"))
         model.favorite(model.selected!)
-        precondition(model.note.contains("退出后保留"))
+        precondition(model.note == "已收藏 · 下次打开仍可用")
         model.favorite(model.selected!)
         let unstar = model.deletion!
         model.insertClip(.plain("favorite draft", from: "new"))
@@ -389,7 +390,6 @@ import CryptoKit
         model.saveDraft()
         precondition(model.note == "已另存为新记录")
         model.clearHistory()
-        model.setStorage(.session)
 
         model.history.limit = 2
         model.insertClip(a)

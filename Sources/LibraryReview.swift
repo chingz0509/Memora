@@ -14,6 +14,20 @@ struct LibraryReview: Equatable {
         let pinned: Date?
         let expiry: Date?
         let groups: Set<UUID>?
+
+        init(_ clip: Clip) {
+            id = clip.id
+            time = clip.time
+            size = clip.size
+            edited = clip.content.hashValue
+            memo = clip.memo?.hashValue
+            title = clip.title?.hashValue
+            star = clip.star
+            work = clip.work
+            pinned = clip.pinnedAt
+            expiry = clip.expiresAt
+            groups = clip.groupIDs
+        }
     }
     let records: [Record]
     let groups: [ClipGroup]
@@ -33,8 +47,7 @@ struct LibraryReview: Equatable {
     }
 
     func impact(_ target: StorageScope) -> String {
-        if locked { return "警告：存档未解锁，继续将永久删除其中所有内容。" }
-        let persisted = target == .session ? 0 : target == .favorites ? favorites : records.count
+        let persisted = target == .favorites ? favorites : records.count
         var message = "切换后加密保存 \(persisted) 条，仅本次可用 \(records.count - persisted) 条。"
         if target == .all { message += "现有普通记录从切换时起算保留期，手动到期时间不变。" }
         if undo != nil { message += "之前的删除将无法撤销。" }
@@ -42,14 +55,35 @@ struct LibraryReview: Equatable {
     }
 }
 
+struct StorageScopeChange: Identifiable {
+    let id = UUID()
+    let target: StorageScope
+    let review: LibraryReview
+
+    var destructive: Bool { target == .favorites }
+    var title: String { "切换为「\(target.rawValue)」？" }
+    var message: String {
+        let warning: String
+        if destructive {
+            warning = "未收藏的记录将从本机存档移除，退出前仍可使用。"
+        } else {
+            warning = "当前记录和之后复制的内容都会按这个范围保存。"
+        }
+        return review.impact(target) + "\n" + warning
+    }
+}
+
 @MainActor extension Controller {
     func reviewLibrary() -> LibraryReview {
-        LibraryReview(records: history.clips.map {
-            .init(id: $0.id, time: $0.time, size: $0.size, edited: $0.content.hashValue,
-                  memo: $0.memo?.hashValue, title: $0.title?.hashValue, star: $0.star, work: $0.work,
-                  pinned: $0.pinnedAt, expiry: $0.expiresAt, groups: $0.groupIDs)
-        }, groups: groups, scope: prefs.storage, locked: locked, undo: undoBatch?.id, draft: draft?.hashValue,
-        revision: recording && !demo ? pasteboard.changeCount : nil)
+        LibraryReview(records: history.clips.map(LibraryReview.Record.init), groups: groups, scope: prefs.storage,
+                      locked: locked, undo: undoBatch?.id, draft: draft?.hashValue,
+                      revision: recording && !demo ? pasteboard.changeCount : nil)
+    }
+
+    func planStorageChange(to target: StorageScope) -> StorageScopeChange? {
+        guard !demo, !locked, target != prefs.storage else { return nil }
+        poll()
+        return StorageScopeChange(target: target, review: reviewLibrary())
     }
 
     func prepareClear() {
@@ -59,7 +93,7 @@ struct LibraryReview: Equatable {
 
     func matchesReview(_ review: LibraryReview) -> Bool {
         poll()
-        guard !interfaceLocked, review == reviewLibrary() else {
+        guard review == reviewLibrary() else {
             let message = "记录或设置已变化，本次操作已取消，请重新确认"
             note = message
             if settingsWindow?.isVisible == true { feedback.display(message, success: false) }

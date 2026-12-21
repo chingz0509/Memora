@@ -34,14 +34,56 @@ struct LibrarySnapshot: Codable {
     let groups: [ClipGroup]
 }
 
+private final class ArchiveKeySession {
+    private let lock = NSLock()
+    private var cached: SymmetricKey?
+
+    func current() throws -> SymmetricKey {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let cached else { throw VaultError.unavailable }
+        return cached
+    }
+
+    @MainActor func prepare(create: Bool, fetch: (Bool) throws -> SymmetricKey) throws {
+        if (try? current()) != nil { return }
+        let key = try fetch(create)
+        lock.lock()
+        cached = key
+        lock.unlock()
+    }
+}
+
 struct Archive {
     let url: URL
-    var key: (Bool) throws -> SymmetricKey = { try VaultKey.fetch(create: $0) }
+    private let prepareKey: @MainActor (Bool) throws -> Void
+    private let key: (Bool) throws -> SymmetricKey
+
+    init(url: URL, prepareKey: (@MainActor (Bool) throws -> Void)? = nil,
+         key: @escaping (Bool) throws -> SymmetricKey) {
+        self.url = url
+        self.prepareKey = prepareKey ?? { _ = try key($0) }
+        self.key = key
+    }
+
+    static func usingSessionKey(at url: URL, fetch: @escaping (Bool) throws -> SymmetricKey) -> Archive {
+        let session = ArchiveKeySession()
+        return Archive(url: url, prepareKey: { try session.prepare(create: $0, fetch: fetch) }) { _ in
+            try session.current()
+        }
+    }
 
     static var local: Archive {
         let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        return Archive(url: base.appendingPathComponent("Memora/history-v1.enc"))
+        return usingSessionKey(at: base.appendingPathComponent("Memora/history-v1.enc")) {
+            try VaultKey.fetch(create: $0)
+        }
     }
+
+    @MainActor func prepare() throws {
+        try prepareKey(!FileManager.default.fileExists(atPath: url.path))
+    }
+
     func load() throws -> [Clip] { try loadLibrary().clips }
     func loadLibrary() throws -> LibrarySnapshot {
         let data: Data

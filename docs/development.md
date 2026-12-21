@@ -5,15 +5,43 @@
 项目使用 SwiftUI 和 AppKit。构建需要支持 arm64 和 x86_64 目标的 Swift 编译器及 macOS SDK。最低版本读取自 Info.plist，两种架构分别编译后合并为一个应用。在仓库根目录运行以下命令。
 
 ```sh
-zsh build.command build/v069
+zsh build.command --adhoc
 zsh test.command --panel
 ```
 
-产物为 `build/v069/Memora.app`。测试使用模拟数据、隔离存档与独立剪贴板。请在已登录的图形会话中运行。上面的命令在后台检查面板布局和筛选后的快捷选择，并将预览保存到 `build/`，不会显示面板或抢占键盘焦点。
+`build/adhoc` 中的临时签名产物用于构建检查。离屏测试使用示例数据、隔离存档和独立剪贴板。
+
+## 签名、授权实测与 GitHub 发布
+
+更新时固定应用标识 `local.memora.clipboard` 和 Apple Developer ID 团队。将 `MEMORA_SIGNING_IDENTITY` 设为 `security find-identity -v -p codesigning` 列出的 Developer ID Application 证书全名。签名机需持有对应私钥。私钥与公证凭据保存在签名机的钥匙串中。
+
+```sh
+zsh build.command --install
+```
+
+退出 Memora 后再更新 `/Applications/Memora.app`。脚本会验证新包是否符合上一个正式签名包的身份要求。首次从临时签名迁移时，macOS 和历史钥匙串可能各需重新授权一次。
+
+发布 GitHub Release 时，用同一身份运行 `zsh build.command`。`build/signed` 中的应用启用了 Hardened Runtime 和安全时间戳。用 `xcrun notarytool store-credentials` 在签名机的钥匙串中保存 `MemoraNotary` 配置，再公证并打包。
+
+```sh
+app=build/signed/Memora.app
+ditto -c -k --keepParent "$app" build/Memora-notary.zip
+xcrun notarytool submit build/Memora-notary.zip --keychain-profile MemoraNotary --wait
+xcrun stapler staple "$app"
+xcrun stapler validate "$app"
+syspolicy_check distribution "$app"
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+build_number=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")
+release_zip="build/Memora-$version-Build$build_number-Universal.zip"
+ditto -c -k --keepParent "$app" "$release_zip"
+shasum -a 256 "$release_zip"
+```
+
+## 交互测试
 
 只有在可以占用桌面时，才运行 `zsh test.command --panel --interactive`。它会额外打开小面板、预览和设置窗口，测试真实的键盘焦点、点击和弹窗交互。
 
-运行 `zsh Tests/Launch.command` 可单独检查首次打开、隐藏启动、重启、升级、快捷键冲突和静默启动。测试应用使用独立标识和模拟存档，会短暂注册全局快捷键并打开窗口。测试通过系统启动服务再次打开应用，向本进程发送 Carbon 事件并触发菜单栏按钮。发布前还应在全新账户中用浏览器下载压缩包，检查系统首次打开提示、实际按键和鼠标点击。
+桌面空闲时可运行 `zsh Tests/Launch.command --interactive`，检查启动、重启和快捷键行为。测试应用会打开窗口并短暂注册快捷键。可在命令末尾加场景名，例 `zsh Tests/Launch.command --interactive resume` 只测重启后自动记录。面板开合、焦点和重开的共同行为只在 `fresh` 场景验证。
 
 可选执行 `build/test-archive --test-keychain`，创建、读取并删除一个随机命名的临时钥匙串条目。系统登录项和跨应用粘贴请在用户授权后手测。
 

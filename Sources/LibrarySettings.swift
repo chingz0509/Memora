@@ -1,5 +1,69 @@
 import SwiftUI
 
+struct FirstRecordingSheet: View {
+    @ObservedObject var model: Controller
+    private typealias Choice = State<StorageScope>
+    private typealias Flag = State<Bool>
+    @Choice private var scope: StorageScope = .all
+    @Flag private var failure = false
+
+    private func choiceDetail(_ choice: StorageScope) -> String {
+        switch choice {
+        case .favorites: return "下次打开时，只有收藏的记录还在。"
+        case .all:
+            let days = model.prefs.days
+            return days == 0 ? "下次打开还能找回复制过的内容。" : "下次打开还能找到历史和收藏，普通历史保留 \(days) 天。"
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("保存剪贴板历史").font(.title2.weight(.semibold))
+            VStack(spacing: 0) {
+                ForEach(StorageScope.allCases) { option in
+                    Button {
+                        scope = option
+                    } label: {
+                        HStack(alignment: .top, spacing: 10) {
+                            Image(systemName: scope == option ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(scope == option ? Color.accentColor : .secondary)
+                                .accessibilityHidden(true)
+                            VStack(alignment: .leading, spacing: 3) {
+                                Text(option.rawValue).fontWeight(.medium)
+                                Text(choiceDetail(option)).font(.callout).foregroundStyle(.secondary)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            Spacer(minLength: 0)
+                        }
+                        .padding(.vertical, 9).padding(.horizontal, 12)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(scope == option ? .isSelected : [])
+                    if option == .all { Divider().padding(.leading, 35) }
+                }
+            }
+            .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+            if failure {
+                Text("暂时无法保存到这台 Mac。请检查钥匙串和磁盘，再试一次。")
+                    .foregroundStyle(.red)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            HStack {
+                Spacer()
+                Button("取消") { model.firstRecordingPrompt = false }.keyboardShortcut(.cancelAction)
+                Button("开启记录") {
+                    do { try model.startFirstRecording(scope) }
+                    catch { failure = true }
+                }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(20)
+        .frame(width: 410)
+        .onChange(of: scope) { _ in failure = false }
+    }
+}
+
 private struct PendingChange: Identifiable {
     let id = UUID()
     let title: String
@@ -10,6 +74,7 @@ private struct PendingChange: Identifiable {
 
 struct StorageControls: View {
     @ObservedObject var model: Controller
+    let changeScope: (StorageScope) -> Void
     private typealias Pending = State<PendingChange?>
     private typealias Days = State<String>
     @Days private var customDays = ""
@@ -25,52 +90,24 @@ struct StorageControls: View {
         return String(format: "%.1f MiB", Double(bytes) / 1_048_576)
     }
 
-    private func changeScope(_ scope: StorageScope) {
-        guard scope != prefs.storage else { return }
-        model.poll()
-        let review = model.reviewLibrary()
-        let warning: String
-        if scope == .session {
-            warning = "将删除整个本机存档。当前面板的内容仍可用到退出。"
-        } else if prefs.storage == .all {
-            warning = "将从本机存档移除所有未加星的记录。当前面板的内容仍可用到退出。"
-        } else {
-            warning = "保存范围包括已有及新内容，可能含有敏感信息。密钥存放在系统钥匙串。"
-        }
-        pending = PendingChange(title: "切换为「\(scope.rawValue)」？", detail: review.impact(scope) + "\n" + warning + "\n" + scope.hint,
-                                destructive: prefs.storage == .all || scope == .session) {
-            model.setStorage(scope, reviewed: review)
-        }
-    }
-
     private func limits(count: Int? = nil, capacity: Int? = nil, days: Int? = nil) {
-        let n = count ?? prefs.limit, m = capacity ?? mb, d = days ?? prefs.days
-        var projected = history
-        projected.limit = n
-        projected.budget = m * 1_048_576
-        projected.prune(days: prefs.storage == .all ? d : 0, promoteUsed: prefs.promoteUsed == true)
-        let removed = history.clips.count - projected.clips.count
-        let before = Dictionary(uniqueKeysWithValues: history.clips.map { ($0.id, $0.time) })
-        let apply = {
-            guard before == Dictionary(uniqueKeysWithValues: model.history.clips.map({ ($0.id, $0.time) })) else {
-                model.capacityWarning = "历史已变化，请重新选择上限"
-                return
-            }
-            model.changeLimits(count: n, mb: m, days: d)
-        }
-        if removed > 0 && !model.demo {
+        let limits = HistoryLimits(count: count ?? prefs.limit, capacityMiB: capacity ?? mb, days: days ?? prefs.days)
+        guard let plan = model.planLimits(limits) else { return }
+        if plan.records.isEmpty {
+            model.applyCleanup(plan)
+        } else {
             pending = PendingChange(title: "调整上限并清理记录？",
-                detail: "按当前用量将清理 \(removed) 条普通记录。期间有新复制时会取消调整，收藏、置顶和分组不受影响，清理无法撤销。",
-                destructive: true, apply: apply)
-        } else { apply() }
+                detail: "将清理 \(plan.records.count) 条记录。若记录或设置发生变化，需要重新确认。此操作无法撤销。",
+                destructive: true) { model.applyCleanup(plan) }
+        }
     }
 
     private func clean(_ clips: [Clip]) {
-        let ids = Dictionary(uniqueKeysWithValues: clips.map { ($0.id, $0.time) })
-        let bytes = clips.reduce(0) { $0 + $1.size }
-        pending = PendingChange(title: "清理 \(ids.count) 条普通记录？",
-            detail: "可释放约 \(size(bytes))。收藏、置顶、分组和原文件不受影响。此操作无法撤销。", destructive: true) {
-            model.cleanConfirmed(ids)
+        let plan = model.planCleanup(clips)
+        guard !plan.records.isEmpty else { return }
+        pending = PendingChange(title: "清理 \(plan.records.count) 条普通记录？",
+            detail: "可释放约 \(size(plan.bytes))。收藏、置顶、分组和原文件不受影响。此操作无法撤销。", destructive: true) {
+            model.applyCleanup(plan)
         }
     }
 
@@ -124,13 +161,14 @@ struct StorageControls: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 19) {
-            SettingsGroup("本机存储") {
-                Picker("保存范围", selection: Binding(get: { prefs.storage }, set: changeScope)) {
+            SettingsGroup("保存方式") {
+                Picker("保留内容", selection: Binding(get: { model.demo ? .all : prefs.storage }, set: changeScope)) {
                     ForEach(StorageScope.allCases) { scope in
-                        Text(scope.rawValue).tag(scope).disabled(model.locked && scope != .session)
+                        Text(scope.rawValue).tag(scope)
                     }
-                }
-                Text(prefs.storage.hint).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                }.disabled(model.locked || model.demo)
+                Text(prefs.storage.hint)
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if prefs.storage == .all {
                     Picker("普通记录保留", selection: Binding(get: { prefs.days }, set: { limits(days: $0) })) {
                         Text("不按天清理").tag(0)

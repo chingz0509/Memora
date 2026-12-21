@@ -53,7 +53,7 @@ struct CardDrop: ViewModifier {
 }
 
 @MainActor extension Controller {
-    var canArrange: Bool { !demo && !locked && !interfaceLocked && !selecting && draft == nil && deletion == nil }
+    var canArrange: Bool { !demo && !locked && !selecting && draft == nil && deletion == nil }
 
     func placeCard(_ id: UUID, at destination: DropDestination) {
         guard canArrange, let clip = history.clips.first(where: { $0.id == id && !$0.expired }) else { return }
@@ -62,8 +62,8 @@ struct CardDrop: ViewModifier {
             if !clip.star { favorite(clip) } else { note = "已在收藏中" }
         case .group:
             if groups.isEmpty {
-                if !clip.work { toggleWork(clip) }
-                note = "已加入工作"
+                if clip.work { note = "已在工作分组中" }
+                else { toggleWork(clip) }
             } else { groupDrop = clip }
         case .favoritePosition(let target):
             moveFavorite(clip, to: target)

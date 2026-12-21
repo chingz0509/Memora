@@ -26,17 +26,19 @@ import CryptoKit
             precondition(defaults.data(forKey: Preferences.name) == nil)
         case "restart":
             let saved = Preferences.read()
-            precondition(saved.started && saved.customPanelKey?.code == kVK_ANSI_K && !saved.resume)
+            precondition(saved.started && saved.customPanelKey?.code == kVK_ANSI_K)
+        case "resume":
+            var saved = Preferences(started: true)
+            saved.customPanelKey = RecordedKey.make(code: kVK_ANSI_K, flags: [.command,.option,.control,.shift])
+            saved.save()
         case "upgrade":
-            let raw = Data(#"{"started":true,"persist":true,"days":7,"limit":100,"resume":false,"paste":false,"shortcut":1,"excluded":{},"captureShortcut":3}"#.utf8)
+            let raw = Data(#"{"started":true,"persist":true,"days":7,"limit":100,"resume":false,"manuallyPaused":true,"paste":false,"shortcut":1,"excluded":{},"captureShortcut":3}"#.utf8)
             defaults.set(raw, forKey: Preferences.name)
             var item = Clip.plain("upgrade sample", from: "Test")
             item.star = true
             try archive.save([item])
-        case "conflict", "silent":
-            var saved = Preferences(started: mode == "silent")
-            saved.captureShortcut = 3
-            saved.silentLaunch = true
+        case "conflict":
+            var saved = Preferences()
             saved.customPanelKey = RecordedKey.make(code: kVK_ANSI_J, flags: [.command,.option,.control,.shift])
             saved.save()
             let key = saved.hotkey
@@ -60,52 +62,79 @@ import CryptoKit
                 precondition(button.sendAction(button.action!, to: button.target))
             }
             await wait(650)
-            if mode == "silent" {
-                precondition(!panel.isVisible && model.feedback.message?.contains("不可用") == true)
-                statusClick()
-                await wait()
-            }
             check("initial panel")
-            precondition(!model.recording && board.changeCount == initial)
+            let records = ["resume", "restart", "upgrade"].contains(mode)
+            precondition(model.recording == records && board.changeCount == initial)
+            if records { precondition(model.timer != nil) }
+            if mode == "resume" {
+                precondition(model.timer != nil && model.history.clips.isEmpty)
+                print("Recording starts automatically after setup")
+            }
             if let blocker {
                 precondition(!model.shortcut && model.hotKey == nil && !model.shortcutWarning.isEmpty)
                 precondition(button.toolTip?.contains("不可用") == true)
-                model.retryPanelKey()
-                precondition(!model.shortcut)
                 UnregisterEventHotKey(blocker)
-                model.retryPanelKey()
-                precondition(model.shortcut && model.shortcutWarning.isEmpty)
-                model.feedback.hideMessage()
-                print(mode, "conflict, persistent warning and retry passed")
+                if mode == "conflict" {
+                    model.retryPanelKey()
+                    precondition(model.shortcut && model.shortcutWarning.isEmpty)
+                    model.feedback.hideMessage()
+                    model.dismiss()
+                    await wait()
+                    sendPanelHotKey()
+                    await wait()
+                    check("recovered shortcut")
+                }
             }
             if mode == "fresh" || mode == "hidden" {
                 precondition(model.demo && !model.prefs.started && model.timer == nil && model.captureHotKey == nil)
-                precondition(model.prefs.hotkey.0 == "⇧⌘V" && model.quickKeys.isEmpty && model.pauseKeyRef == nil)
+                precondition(model.prefs.hotkey.0 == "⇧⌘V")
                 precondition(!model.choose(model.visible[0]) && board.changeCount == initial)
-                if !model.shortcut {
+                if mode == "fresh" && !model.shortcut {
                     precondition(!model.shortcutWarning.isEmpty)
                     print("Default key occupied, using a test combination")
-                    model.setCombination(RecordedKey.make(code: kVK_ANSI_K, flags:[.control,.option,.command,.shift]), preset: nil, forCapture: false)
+                    model.setCombination(RecordedKey.make(code: kVK_ANSI_K, flags:[.control,.option,.command,.shift]), for: .panel)
                 }
             }
             if mode == "upgrade" {
-                precondition(!model.demo && !model.locked && model.prefs.hotkey.0 == "⌥⌘V")
+                precondition(!model.demo && !model.locked)
                 precondition(model.history.clips.count == 1 && model.history.clips.first?.star == true)
             }
-            if mode == "restart" { precondition(!model.demo && !model.recording) }
-            precondition(model.shortcut && model.hotKey != nil && model.installedHandler)
-            model.dismiss()
-            await wait()
-            sendPanelHotKey()
-            await wait()
-            check("Carbon panel event")
-            sendPanelHotKey()
-            await wait()
-            precondition(!panel.isVisible)
-            statusClick()
-            await wait()
-            check("menu bar")
             if mode == "fresh" {
+                precondition(model.shortcut && model.hotKey != nil && model.installedHandler)
+                model.dismiss()
+                await wait()
+                sendPanelHotKey()
+                await wait()
+                check("Carbon panel event")
+                let hotKeyFrame = panel.frame
+                let hotKeyScreen = panel.screen
+                sendPanelHotKey()
+                await wait()
+                precondition(!panel.isVisible)
+                statusClick()
+                await wait(35)
+                model.applicationDidResignActive(Notification(name: NSApplication.didResignActiveNotification, object: app))
+                await wait()
+                check("menu bar after transient deactivation")
+                if panel.screen == hotKeyScreen {
+                    precondition(panel.frame == hotKeyFrame, "Menu bar and shortcut must use the same panel position")
+                }
+                statusClick()
+                await wait()
+                precondition(!panel.isVisible, "Clicking the menu bar icon again must close the panel")
+                statusClick()
+                await wait()
+                check("reopened via menu bar")
+                sendPanelHotKey()
+                await wait()
+                precondition(!panel.isVisible, "The shortcut must close a panel opened from the menu bar")
+                sendPanelHotKey()
+                await wait()
+                check("reopened via shortcut")
+                statusClick()
+                await wait()
+                precondition(!panel.isVisible, "The menu bar must close a panel opened by the shortcut")
+                print(mode, "both entrances open and close the same panel")
                 // Recreate transient loss of key status and a stale dismiss callback.
                 model.show()
                 panel.resignKey()
@@ -119,12 +148,6 @@ import CryptoKit
                 model.dismiss()
                 await wait()
                 precondition(!panel.isVisible, "Dismiss must cancel the delayed retry")
-                for _ in 0..<3 {
-                    statusClick()
-                    await wait()
-                    check("repeated status click")
-                    model.dismiss()
-                }
                 model.show()
                 model.openSettings()
                 await wait()
@@ -134,13 +157,29 @@ import CryptoKit
                 await wait()
                 check("reopen after settings")
                 precondition(model.demo && board.changeCount == initial && model.timer == nil)
-                model.setCombination(RecordedKey.make(code: kVK_ANSI_K, flags:[.control,.option,.command,.shift]), preset:nil, forCapture:false)
+                model.setCombination(RecordedKey.make(code: kVK_ANSI_K, flags:[.control,.option,.command,.shift]), for: .panel)
                 precondition(model.shortcut && model.prefs.hotkey.1 == kVK_ANSI_K && model.demo)
-                model.prefs.captureShortcut = 3
-                model.setRecording(true)
-                precondition(!model.demo && model.recording && model.shortcut && model.history.clips.isEmpty)
-                model.setRecording(false)
+                model.record()
+                precondition(model.firstRecordingPrompt && model.demo && model.timer == nil)
+                model.firstRecordingPrompt = false
+                precondition(model.demo && board.changeCount == initial && model.timer == nil)
+                model.record()
+                try! model.startFirstRecording()
+                precondition(!model.demo && model.recording && model.shortcut && model.history.clips.isEmpty && model.prefs.storage == .all)
+                model.record()
                 precondition(model.shortcut && model.timer == nil && board.changeCount == initial)
+                model.dismiss()
+                await wait()
+                let configuration = NSWorkspace.OpenConfiguration()
+                configuration.createsNewApplicationInstance = false
+                let reopened = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
+                precondition(reopened?.processIdentifier == ProcessInfo.processInfo.processIdentifier)
+                await wait()
+                check("Launch Services reopen")
+                precondition(!model.recording, "Reopening the panel must preserve a manual pause")
+                panel.resignKey()
+                await wait()
+                precondition(!panel.isVisible, "Ordinary focus loss should dismiss")
             }
             if mode == "restart" {
                 app.hide(nil)
@@ -150,21 +189,10 @@ import CryptoKit
                 await wait()
                 check("unhide via menu bar")
             }
-            model.dismiss()
-            await wait()
-            let configuration = NSWorkspace.OpenConfiguration()
-            configuration.createsNewApplicationInstance = false
-            let reopened = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
-            precondition(reopened?.processIdentifier == ProcessInfo.processInfo.processIdentifier)
-            await wait()
-            check("Launch Services reopen")
-            panel.resignKey()
-            await wait()
-            precondition(!panel.isVisible, "Ordinary focus loss should dismiss")
             precondition(board.changeCount == initial)
             print(mode, "PASSED")
             board.releaseGlobally()
-            if mode == "silent" || mode == "hidden" { defaults.removePersistentDomain(forName: domain) }
+            if mode == "hidden" { defaults.removePersistentDomain(forName: domain) }
             defaults.synchronize()
             try? FileManager.default.removeItem(at: folder)
             app.terminate(nil)

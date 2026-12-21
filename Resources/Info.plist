@@ -12,5 +12,5 @@
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSUIElement</key><true/>
 <key>LSMinimumSystemVersion</key><string>13.0</string>
-<key>NSPasteboardUsageDescription</key><string>开启记录后，Memora 读取新复制的内容，供查找、收藏和再次粘贴。可在设置中选择是否加密保存在本机。</string>
+<key>NSPasteboardUsageDescription</key><string>开启记录后，Memora 读取新复制的内容，供查找、收藏和再次粘贴。历史加密保存在这台 Mac。</string>
 </dict></plist>

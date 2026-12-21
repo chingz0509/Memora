@@ -1,52 +1,5 @@
 import SwiftUI
 
-struct PrivacyControls: View {
-    @ObservedObject var model: Controller
-
-    var body: some View {
-        Group {
-            SettingsGroup("应用锁") {
-                Toggle("查看历史和设置时验证身份", isOn: Binding(
-                    get: { model.prefs.appLock == true }, set: model.setAppLock))
-                    .disabled(model.authContext != nil)
-                if model.prefs.appLock == true {
-                    Button("立即锁定", action: model.lockNow)
-                }
-                Text("通过 Mac 系统验证。收起面板并关闭设置后自动锁定，后台记录不受影响。保持面板打开时，请离开前手动锁定。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            SettingsGroup("快捷隐私操作") {
-                Toggle("启用全局快捷键", isOn: Binding(get: { model.prefs.privacyKeys == true }, set: {
-                    model.prefs.privacyKeys = $0
-                    model.installPrivacyKeys()
-                }))
-                Text("⌃⌥⌘P 暂停或继续记录　·　⌃⌥⌘S 跳过下一次复制")
-                    .font(.callout).foregroundStyle(.secondary)
-                if !model.privacyKeyWarning.isEmpty { Text(model.privacyKeyWarning).foregroundStyle(.orange) }
-                Button(model.skipNext ? "取消跳过" : "跳过下一次复制", action: model.toggleSkip)
-                    .disabled(!model.recording)
-                Toggle("跳过可能敏感的文字", isOn: Binding(
-                    get: { model.prefs.filterSensitive == true }, set: { model.prefs.filterSensitive = $0 }))
-                Text("仅检查新复制的文字，如 4–8 位纯数字、验证码、带标签的密码与部分密钥。可能误判或漏判，不检查图片、文件和手动另存的记录。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-            SettingsGroup("自动清空系统剪贴板") {
-                Picker("复制后", selection: Binding(get: { model.prefs.autoClearSeconds ?? 0 }, set: {
-                    model.cancelAutoClear()
-                    model.prefs.autoClearSeconds = $0
-                })) {
-                    Text("关闭").tag(0)
-                    Text("30 秒").tag(30)
-                    Text("1 分钟").tag(60)
-                    Text("5 分钟").tag(300)
-                }
-                Text("适用于 Memora 写入的内容和记录期间检测到的外部复制，包括主动跳过的内容。排除应用或保密标记的外部复制除外。只清空同一次复制，不删除历史。更改计时或退出会取消倒计时。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-            }
-        }.disabled(model.demo)
-    }
-}
-
 struct ExpirySheet: View {
     @ObservedObject var model: Controller
     let clip: Clip
@@ -96,7 +49,7 @@ struct ExpirySheet: View {
     }
 
     func setExpiry(_ item: Clip, date: Date?) {
-        guard !demo, !locked, !interfaceLocked,
+        guard !demo, !locked,
               let i = history.clips.firstIndex(where: { $0.id == item.id && $0.time == item.time }),
               !history.clips[i].expired, date.map({ $0 > Date() }) ?? true else {
             note = "记录或时间已变化，请重试"

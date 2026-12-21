@@ -24,11 +24,14 @@ struct SettingsView: View {
     @ObservedObject var model: Controller
     private typealias FlagState = State<Bool>
     private typealias NoteState = State<String>
+    private typealias ClipboardRevisionState = State<Int?>
+    private typealias StorageChangeState = State<StorageScopeChange?>
     private var page: Int { model.settingsPage }
     @FlagState private var confirmClear = false
+    @ClipboardRevisionState private var clipboardRevision: Int?
     @FlagState private var login = false
     @NoteState private var loginNote = ""
-    @FlagState private var trusted = false
+    @StorageChangeState private var storageChange: StorageScopeChange?
     private var version: String { AppVersion.current.version }
     private let sections = ["通用", "历史记录", "隐私", "关于", "分组"]
     private let symbols = ["gearshape", "clock.arrow.circlepath", "hand.raised", "info.circle", "folder"]
@@ -37,7 +40,6 @@ struct SettingsView: View {
         #if !PREVIEW
         login = SMAppService.mainApp.status == .enabled
         if login { loginNote = "" }
-        trusted = AXIsProcessTrusted()
         if SMAppService.mainApp.status == .requiresApproval {
             loginNote = "请在系统设置的「登录项」中批准 Memora。"
         }
@@ -55,29 +57,15 @@ struct SettingsView: View {
     }
     private var general: some View {
         Group {
-            SettingsGroup("快捷键与粘贴") {
-                ShortcutControls(model: model)
-                QuickPasteSettings(model: model)
-                Text("拖动框选，松开复制，Esc 取消。记录开启时会加入历史并识别文字，暂停时只复制。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            SettingsGroup("粘贴") {
                 Picker("文字格式", selection: Binding(get: { model.prefs.plainByDefault == true },
                                                      set: { model.prefs.plainByDefault = $0 })) {
                     Text("保留原格式").tag(false)
                     Text("仅纯文本").tag(true)
                 }
-                Text("⇧ 回车只用纯文本，⌥ 回车保留原格式。缺少格式时使用纯文本。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                LabeledContent("回车、双击或 ⌘1–9 直接粘贴") { Toggle("", isOn: $model.prefs.paste).labelsHidden() }
-                if (model.prefs.paste || model.prefs.quickPaste == true) && !trusted {
-                    Text("需要辅助功能权限。未授权时仅复制，请按 ⌘V 粘贴。").foregroundStyle(.secondary)
-                    Button("申请辅助功能权限") {
-                        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
-                        trusted = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
-                    }
-                } else {
-                    Text(model.prefs.paste ? "将向原应用发送 ⌘V。右键可单独复制。" : "回车、双击或按 ⌘1–9 复制后，按 ⌘V 粘贴。")
-                        .font(.callout).foregroundStyle(.secondary)
-                }
+            }
+            SettingsGroup("快捷键") {
+                ShortcutControls(model: model)
             }
             SettingsGroup("启动") {
                 LabeledContent("登录 Mac 时启动") { Toggle("", isOn: Binding(get: { login }, set: setLogin)).labelsHidden() }
@@ -85,18 +73,8 @@ struct SettingsView: View {
                     Text(loginNote).font(.callout).foregroundStyle(.orange)
                     Button("查看登录项") { SMAppService.openSystemSettingsLoginItems() }
                 }
-                LabeledContent("下次启动时自动记录") { Toggle("", isOn: $model.prefs.resume).labelsHidden() }
-                    .disabled(!model.recording)
-                Text("先开启记录才能启用。手动暂停会关闭自动记录，定时暂停会保留此设置。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                LabeledContent("静默启动") {
-                    Toggle("", isOn: Binding(get: { model.prefs.silentLaunch == true },
-                                             set: { model.prefs.silentLaunch = $0 })).labelsHidden()
-                }
-                Text("启动时只显示菜单栏图标。首次使用或存档无法解锁时仍会打开面板。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            PanelControls(model: model)
+            systemScreenshots
             SettingsGroup("记录顺序") {
                 Toggle("使用历史记录后移到前面", isOn: Binding(
                     get: { model.prefs.promoteUsed == true }, set: { model.prefs.promoteUsed = $0 }))
@@ -105,32 +83,35 @@ struct SettingsView: View {
             }
         }
     }
+    private func requestStorageChange(_ scope: StorageScope) {
+        storageChange = model.planStorageChange(to: scope)
+    }
+
     private var history: some View {
         Group {
             if !model.storageMessage.isEmpty {
                 SettingsGroup {
                     Text(model.storageMessage).foregroundStyle(.orange).fixedSize(horizontal: false, vertical: true)
                     if model.locked {
-                        Button("重试解锁") { model.loadArchive() }
+                        Button("解锁加密历史", action: model.retryArchiveAccess)
                     } else if model.saveFailed {
                         Button("重新保存") { model.persistHistory() }
                     }
                 }
             }
+            StorageControls(model: model, changeScope: requestStorageChange)
             BackupControls(model: model)
-            StorageControls(model: model)
             SettingsGroup {
                 Button("清空全部记录…", role: .destructive) { model.prepareClear(); confirmClear = true }
-                    .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil && model.prefs.storage == .session))
+                    .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil && !model.locked))
+                Button("清空系统剪贴板…", role: .destructive) {
+                    clipboardRevision = model.pasteboard.changeCount
+                }.disabled(model.demo)
             }
         }
     }
-    private typealias BoardChange = State<Int?>
-    @BoardChange private var clearRequest: Int?
-
     private var privacy: some View {
         Group {
-            PrivacyControls(model: model)
             SettingsGroup("暂停与恢复") {
                 HStack {
                     Button(model.locked ? "解锁历史…" : model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)
@@ -139,43 +120,6 @@ struct SettingsView: View {
                     }
                 }
                 if model.recording { CustomPause(model: model) }
-                Text("会跳过部分密码管理器与标为保密的内容。复制密码、验证码等信息前，建议先暂停。")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            SettingsGroup("系统剪贴板") {
-                Button("清空系统剪贴板…", role: .destructive) { clearRequest = model.pasteboard.changeCount }
-                    .disabled(model.demo)
-                Text("仅清空当前可粘贴的内容。已收录的历史和收藏仍会保留。").font(.callout).foregroundStyle(.secondary)
-            }
-            SettingsGroup("系统截图") {
-                Toggle("自动收录系统截图", isOn: Binding(
-                    get: { model.prefs.collectScreenshots == true },
-                    set: { model.prefs.collectScreenshots = $0; model.refreshSystemShots() }
-                )).disabled(model.demo)
-                Text(model.demo ? "先在面板上开启记录，再选择是否收录系统截图。" :
-                        "只在记录期间收录新保存的系统截图，自动识别文字。保留原文件，不改变剪贴板。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if model.prefs.collectScreenshots == true {
-                    HStack {
-                        let folder = model.screenshotFolder ?? model.systemShotDirectory
-                        Label(folder.path(percentEncoded: false), systemImage: "folder")
-                            .lineLimit(1).truncationMode(.middle).help(folder.path)
-                        Spacer()
-                        Button("选择…", action: model.pickScreenshotDirectory)
-                        if model.prefs.screenshotDirectory != nil {
-                            Button("跟随系统") {
-                                model.prefs.screenshotDirectory = nil
-                                model.refreshSystemShots(restart: true)
-                            }
-                        }
-                    }
-                    if !model.screenshotWarning.isEmpty {
-                        Text(model.screenshotWarning).font(.callout).foregroundStyle(.orange)
-                        Button("重试") { model.refreshSystemShots(restart: true) }
-                    } else if !model.recording {
-                        Text("已暂停，继续记录后生效。").font(.callout).foregroundStyle(.secondary)
-                    }
-                }
             }
             SettingsGroup("不记录这些应用") {
                 ForEach(model.prefs.excluded.keys.sorted(), id: \.self) { id in
@@ -186,11 +130,44 @@ struct SettingsView: View {
                     }
                 }
                 Button("添加应用…") { model.pickExcluded() }
-                Text("按复制时检测到的前台应用判断，快速切换可能导致误判。已有记录不会自动删除。")
+                Text("只影响之后复制的内容。")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
     }
+    private var systemScreenshots: some View {
+        SettingsGroup("系统截图") {
+            Toggle("自动收录系统截图", isOn: Binding(
+                get: { model.prefs.collectScreenshots == true },
+                set: { model.prefs.collectScreenshots = $0; model.refreshSystemShots() }
+            )).disabled(model.demo)
+            Text(model.demo ? "先在面板上开启记录，再选择是否收录系统截图。" :
+                    "只在记录期间收录新保存的系统截图，自动识别文字。保留原文件，不改变剪贴板。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if model.prefs.collectScreenshots == true {
+                HStack {
+                    let folder = model.screenshotFolder ?? model.systemShotDirectory
+                    Label(folder.path(percentEncoded: false), systemImage: "folder")
+                        .lineLimit(1).truncationMode(.middle).help(folder.path)
+                    Spacer()
+                    Button("选择…", action: model.pickScreenshotDirectory)
+                    if model.prefs.screenshotDirectory != nil {
+                        Button("跟随系统") {
+                            model.prefs.screenshotDirectory = nil
+                            model.refreshSystemShots(restart: true)
+                        }
+                    }
+                }
+                if !model.screenshotWarning.isEmpty {
+                    Text(model.screenshotWarning).font(.callout).foregroundStyle(.orange)
+                    Button("重试") { model.refreshSystemShots(restart: true) }
+                } else if !model.recording {
+                    Text("已暂停，继续记录后生效。").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 5) {
@@ -224,11 +201,26 @@ struct SettingsView: View {
                     }
                     }.padding(20)
                 }.id(page).toggleStyle(.switch).pickerStyle(.menu)
+                    .alert(item: $storageChange) { change in
+                        let apply = { model.setStorage(change.target, reviewed: change.review) }
+                        return Alert(title: Text(change.title), message: Text(change.message),
+                                     primaryButton: change.destructive ? .destructive(Text("确认"), action: apply)
+                                                                       : .default(Text("确认"), action: apply),
+                                     secondaryButton: .cancel(Text("取消")))
+                    }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }.frame(width: 620, height: 470).background(Color(nsColor: .windowBackgroundColor))
+        .onChange(of: page) { _ in model.recordingKey = nil; model.keyHint = "" }
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
-        .clipboardConfirmation(model, request: $clearRequest)
+        .alert("清空系统剪贴板？", isPresented: Binding(
+            get: { clipboardRevision != nil }, set: { if !$0 { clipboardRevision = nil } }
+        ), presenting: clipboardRevision) { revision in
+            Button("取消", role: .cancel) {}
+            Button("清空剪贴板", role: .destructive) { model.clearClipboard(ifUnchanged: revision) }
+        } message: { _ in
+            Text("当前可粘贴的内容将被清空，顺序粘贴将结束。已保存的历史会保留。")
+        }
         .alert("清空所有记录、收藏和自定义分组？", isPresented: $confirmClear) {
             Button("取消", role: .cancel) { model.clearReview = nil }
             Button("清空", role: .destructive) { model.confirmClearHistory() }

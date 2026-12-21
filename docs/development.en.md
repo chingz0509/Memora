@@ -5,15 +5,43 @@
 Memora uses SwiftUI and AppKit. The Swift compiler and macOS SDK must support arm64 and x86_64. The build reads the minimum OS from Info.plist and combines both slices before signing. Run these commands from the repository root.
 
 ```sh
-zsh build.command build/v069
+zsh build.command --adhoc
 zsh test.command --panel
 ```
 
-The ad hoc signed app is built at `build/v069/Memora.app`. Tests use sample data, isolated archives and a private pasteboard. Run them in a logged-in graphical session. The command above checks panel layout and filtered shortcut selection offscreen and saves previews under `build/` without taking keyboard focus.
+The ad hoc app in `build/adhoc` is for build verification. Offscreen tests use sample data, an isolated archive, and a private pasteboard.
+
+## Signing for permission testing and GitHub releases
+
+Keep bundle ID `local.memora.clipboard` and the same Apple Developer ID team across updates. Set `MEMORA_SIGNING_IDENTITY` to the full Developer ID Application certificate name shown by `security find-identity -v -p codesigning`. The signing Mac needs the matching private key. Keep it and the notary credentials in the signer’s keychain.
+
+```sh
+zsh build.command --install
+```
+
+Quit Memora before updating `/Applications/Memora.app`. The command verifies the signed replacement against the previous signed bundle’s identity. The first move from an ad hoc build may require one round of macOS and history keychain authorization.
+
+For GitHub Releases, build with `zsh build.command` using that same identity. The app in `build/signed` has Hardened Runtime and a secure timestamp. Store the `MemoraNotary` profile in the signer’s keychain with `xcrun notarytool store-credentials`.
+
+```sh
+app=build/signed/Memora.app
+ditto -c -k --keepParent "$app" build/Memora-notary.zip
+xcrun notarytool submit build/Memora-notary.zip --keychain-profile MemoraNotary --wait
+xcrun stapler staple "$app"
+xcrun stapler validate "$app"
+syspolicy_check distribution "$app"
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+build_number=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")
+release_zip="build/Memora-$version-Build$build_number-Universal.zip"
+ditto -c -k --keepParent "$app" "$release_zip"
+shasum -a 256 "$release_zip"
+```
+
+## Interaction tests
 
 Run `zsh test.command --panel --interactive` only when the desktop is available. It also opens a compact panel, previews and settings to test keyboard focus, clicks and sheets.
 
-Run `zsh Tests/Launch.command` to exercise first launch, hidden launch, restart, upgrade, shortcut conflicts and silent startup. The test app has a unique bundle ID and a sample archive. It temporarily registers global shortcuts and opens windows. It reopens through Launch Services, sends Carbon events within the test process and triggers the menu bar button. Before release, download the ZIP in a browser under a fresh account and check the system launch prompt, physical keys and mouse clicks.
+Run `zsh Tests/Launch.command --interactive` when the desktop is free. It opens windows and briefly registers shortcuts. Add a scenario name to run a focused check, for example `zsh Tests/Launch.command --interactive resume` for automatic recording on relaunch. Shared panel toggling, focus, and reopening are exercised once in the `fresh` scenario.
 
 Optionally run `build/test-archive --test-keychain` to create, read and delete a temporary keychain entry with a random name. Verify login items and cross-app paste manually with the user's consent.
 

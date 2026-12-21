@@ -16,19 +16,6 @@ private struct SelectionFavoriteButton: View {
     }
 }
 
-extension View {
-    @MainActor func clipboardConfirmation(_ model: Controller, request: Binding<Int?>) -> some View {
-        alert("清空系统剪贴板？", isPresented: Binding(
-            get: { request.wrappedValue != nil }, set: { if !$0 { request.wrappedValue = nil } }
-        ), presenting: request.wrappedValue) { change in
-            Button("取消", role: .cancel) {}
-            Button("清空剪贴板", role: .destructive) { model.clearClipboard(ifUnchanged: change) }
-        } message: { _ in
-            Text("当前可粘贴的内容将被清空，顺序粘贴将结束。此操作无法撤销，Memora 历史和收藏不受影响。")
-        }
-    }
-}
-
 struct ClipMenu: View {
     @ObservedObject var model: Controller
     let clip: Clip
@@ -37,6 +24,7 @@ struct ClipMenu: View {
         if model.selecting {
             Button(model.markedIDs.contains(clip.id) ? "取消选中" : "选中") { model.mark(clip) }
             if !model.demo {
+                Button("加入顺序队列", action: model.enqueueSelection).disabled(model.markedIDs.isEmpty)
                 SelectionPinButton(model: model)
                 SelectionFavoriteButton(model: model)
                 MembershipMenu(model: model, ids: model.markedIDs)
@@ -54,6 +42,8 @@ struct ClipMenu: View {
             Button("内容详情…") { model.detailTarget = clip }
             Button("复制到剪贴板") { model.choose(clip, copyOnly: true) }.disabled(model.demo)
             if !model.demo {
+                Button("加入顺序队列") { model.appendToSequence([clip.id]) }
+                    .disabled(model.sequenceIDs.contains(clip.id))
                 Button(clip.pinnedAt == nil ? "置顶  ⌘P" : "取消置顶  ⌘P") { model.togglePin(clip) }
                 Button(clip.expiresAt == nil ? "设置到期时间…" : "修改到期时间…") { model.expiryTarget = clip }
                 Button(clip.memo == nil ? "添加备注…" : "编辑备注…") { model.memoTarget = clip }
@@ -61,11 +51,11 @@ struct ClipMenu: View {
                     Button("收藏前移") { model.moveFavorite(clip, offset: -1) }
                     Button("收藏后移") { model.moveFavorite(clip, offset: 1) }
                 }
-                if clip.hasFormatting {
-                    Button(model.prefs.paste ? "按原格式粘贴  ⌥↩" : "按原格式复制  ⌥↩") {
+                if clip.canPasteRichText {
+                    Button("按原格式粘贴  ⌥↩") {
                         model.choose(clip, plainOnly: false)
                     }
-                    Button(model.prefs.paste ? "粘贴纯文本  ⇧↩" : "复制纯文本  ⇧↩") {
+                    Button("粘贴纯文本  ⇧↩") {
                         model.choose(clip, plainOnly: true)
                     }
                 }
@@ -119,8 +109,8 @@ struct SelectionBar: View {
             if !model.demo {
                 ViewThatFits(in: .horizontal) {
                     HStack {
-                        Button("顺序粘贴", action: model.startSequence).disabled(model.markedIDs.count < 2)
-                            .help("按卡片编号逐条使用，⌃⌥⌘V 继续。未启用直接粘贴时只复制。")
+                        Button("加入顺序队列", action: model.enqueueSelection).disabled(model.markedIDs.isEmpty)
+                            .help("按卡片编号追加到顺序粘贴队列")
                         SelectionPinButton(model: model)
                         SelectionFavoriteButton(model: model)
                         MembershipMenu(model: model, ids: model.markedIDs)
@@ -128,7 +118,7 @@ struct SelectionBar: View {
                     }.fixedSize()
                     Menu("操作") {
                         SelectionPinButton(model: model)
-                        Button("顺序粘贴", action: model.startSequence).disabled(model.markedIDs.count < 2)
+                        Button("加入顺序队列", action: model.enqueueSelection).disabled(model.markedIDs.isEmpty)
                         SelectionFavoriteButton(model: model)
                         MembershipMenu(model: model, ids: model.markedIDs)
                         MergeMenu(model: model)
@@ -156,16 +146,19 @@ struct ClipEditor: View {
                 Text(model.draftContext?.heading ?? "编辑文字").font(.headline)
                 Spacer()
                 Button("取消") { model.cancelDraft() }.help("取消编辑  Esc")
-                if model.draftContext?.editableID != nil {
-                    Button("更新原记录…") { confirmReplace = true }.disabled(!model.draftChanged)
-                }
-                Button(model.draftContext?.ids.isEmpty == true ? "保存" : "另存", action: model.saveDraft)
-                    .disabled(model.draft?.isEmpty != false)
-                Button("保存并复制") { model.commitDraft(copy: true) }
-                    .disabled(model.draft?.isEmpty != false).help("保存为新记录并复制")
-                Button("复制  ⌘↩", action: model.copyDraft)
+                Menu("保存选项") {
+                    Button("保存为新记录", action: model.saveDraft)
+                        .disabled(model.draft?.isEmpty != false)
+                    Button("保存为新记录并复制") { model.commitDraft(copy: true) }
+                        .disabled(model.draft?.isEmpty != false)
+                    if model.draftContext?.editableID != nil {
+                        Button("替换原记录…") { confirmReplace = true }.disabled(!model.draftChanged)
+                    }
+                }.fixedSize()
+                Button("复制文字", action: model.copyDraft)
                     .disabled(model.draft?.isEmpty != false)
                     .buttonStyle(.borderedProminent)
+                    .help("复制编辑后的文字  ⌘↩")
             }
             TextEditor(text: Binding(get: { model.draft ?? "" }, set: {
                 if model.draft != nil { model.draft = $0 }

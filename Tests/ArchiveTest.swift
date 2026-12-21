@@ -81,5 +81,44 @@ import Security
         try writer.clear()
         precondition(!FileManager.default.fileExists(atPath: url.path))
         print("Unavailable key, tamper detection, rapid writes, flush and erase passed")
+        try sessionAccess(in: folder, key: key, clips: clips)
+
     }
+    @MainActor static func sessionAccess(in folder: URL, key: SymmetricKey, clips: [Clip]) throws {
+        let url = folder.appendingPathComponent("session.enc")
+        let original = Archive(url: url) { _ in key }
+        try original.save(clips)
+        let originalData = try Data(contentsOf: url)
+        var accesses = 0
+        var allowed = false
+        let archive = Archive.usingSessionKey(at: url) { create in
+            precondition(!create)
+            accesses += 1
+            guard allowed else { throw VaultError.unavailable }
+            return key
+        }
+        let writer = ArchiveWriter(archive)
+        writer.submit([clips[0]]) { _ in }
+        precondition(!writer.flush() && accesses == 0)
+        do {
+            try archive.prepare()
+            preconditionFailure("Denied authorization must fail")
+        } catch VaultError.unavailable {}
+        writer.submit([clips[1]]) { _ in }
+        precondition(!writer.flush() && accesses == 1)
+        let retained = try Data(contentsOf: url)
+        precondition(retained == originalData)
+
+        allowed = true
+        try archive.prepare()
+        let unlocked = try archive.load()
+        precondition(unlocked.map(\.id) == clips.map(\.id))
+        for clip in clips { writer.submit([clip]) { _ in } }
+        precondition(writer.flush())
+        try archive.prepare()
+        let finalHistory = try archive.load()
+        precondition(accesses == 2 && finalHistory.map(\.id) == [clips.last!.id])
+        print("Authorization is explicit and a single unlock covers background saves")
+    }
+
 }

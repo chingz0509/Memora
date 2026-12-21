@@ -40,9 +40,9 @@
 
 1. Unzip the download, drag Memora to Applications and open it. Demo mode lets you explore sample clips without reading or writing to your clipboard.
 2. Click **开启记录** (Start recording). Copy “Saturday exhibition”, wait a second, then copy “3 PM”.
-3. Press <kbd>⇧⌘V</kbd> or click **M** in the menu bar. Search for “exhibition”, select the first clip and press <kbd>Return</kbd> to copy it. Press <kbd>⌘V</kbd> where you want to paste.
+3. Press <kbd>⇧⌘V</kbd> or click **M** in the menu bar. Search for “exhibition”, select the first clip and press <kbd>Return</kbd> to paste it into the previous app.
 
-To paste directly, enable the option in **设置 → 通用** (Settings → General) and grant Accessibility access.
+Allow direct paste in macOS when prompted, then press Return again to paste.
 
 ## Everyday shortcuts
 
@@ -59,7 +59,7 @@ To paste directly, enable the option in **设置 → 通用** (Settings → Gene
 
 ## Choose what stays
 
-**Quitting clears all clips by default, including favorites.** To keep clips between sessions, enable encrypted storage on your Mac for favorites only or for all clips. Click the green dot to pause before copying sensitive information, or exclude specific apps.
+Memora saves history on this Mac by default after you enable recording. You can choose to keep only favorites. Click the green dot to pause before copying sensitive information, or exclude specific apps.
 
 Memora collects no usage analytics. Update checks contact GitHub. Automatic checks are off by default. Fetching a page title or icon contacts the selected site only after you confirm. [Privacy and storage](docs/privacy.en.md)
 

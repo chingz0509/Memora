@@ -9,13 +9,13 @@ import CryptoKit
         model.dismiss()
         let first = Clip.plain("match A", from: "test")
         let second = Clip.plain("match B", from: "test")
-        precondition(first.write(board))
+        precondition(Clipboard.write(first, to: board))
         model.record()
         precondition(model.recording && model.timer != nil)
         model.poll()
         precondition(model.history.clips.isEmpty)
         for i in 0..<8 {
-            precondition(Clip.plain("burst-\(i)", from: "test").write(board))
+            precondition(Clipboard.write(Clip.plain("burst-\(i)", from: "test"), to: board))
             try? await Task.sleep(for: .milliseconds(150))
         }
         precondition(model.history.clips.map(\.content) == (0..<8).reversed().map { "burst-\($0)" })
@@ -31,12 +31,12 @@ import CryptoKit
         model.poll()
         precondition(model.history.clips.isEmpty)
         print("Delayed writer and cancellation of pending reads passed")
-        precondition(first.write(board))
+        precondition(Clipboard.write(first, to: board))
         let count = board.changeCount
         model.clearHistory()
         model.poll()
         precondition(model.history.clips.isEmpty && board.changeCount == count)
-        precondition(second.write(board))
+        precondition(Clipboard.write(second, to: board))
         model.show()
         precondition(model.selected?.content == second.content)
         model.insertClip(first)
@@ -54,23 +54,22 @@ import CryptoKit
         let missing = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         let before = board.changeCount
         model.choose(Clip(kind: .files, content: "missing", files: [missing]))
-        precondition(model.panel.isVisible && board.changeCount == before && model.note.contains("失败"))
-        precondition(Clip.plain("pending", from: "test").write(board))
+        precondition(model.panel.isVisible && board.changeCount == before && model.note.contains("找不到原文件"))
+        precondition(Clipboard.write(Clip.plain("pending", from: "test"), to: board))
         model.choose(model.selected!, copyOnly: true)
+        precondition(model.pendingPaste == nil)
         model.poll()
         precondition(model.history.clips.first?.content == "pending" && board.string(forType: .string) == second.content)
         precondition(model.feedback.message == "已复制")
-        model.prefs.paste = true
         model.destination = nil
-        model.choose(first)
-        precondition(model.feedback.message?.contains("⌘V") == true && board.string(forType: .string) == first.content)
-        model.prefs.paste = false
+        let unchanged = board.changeCount
+        precondition(!model.choose(first) && board.changeCount == unchanged && model.pendingPaste == nil)
         model.feedback.hideMessage()
         model.record()
         precondition(!model.recording && model.timer == nil)
         model.clearHistory()
         model.show()
-        print("8/8 private copies at 150 ms, clear boundary, pending copy, stable selection and paste fallback passed")
+        print("8/8 private copies at 150 ms, clear boundary, pending copy, stable selection and clipboard unchanged when paste has no target")
     }
 
     @MainActor static func testSaveFailure() async throws {
@@ -83,7 +82,7 @@ import CryptoKit
             return key
         }
         let model = Controller(archive: archive)
-        model.restore(Preferences(started: true, persist: true))
+        model.restore(Preferences(started: true))
         model.insertClip(.plain("retry", from: "test"))
         precondition(!model.writer.flush())
         for _ in 0..<50 where !model.saveFailed { try await Task.sleep(for: .milliseconds(20)) }
@@ -121,10 +120,8 @@ import CryptoKit
         }
         let oldData = Data(#"{"started":true,"persist":true,"days":7,"limit":100,"resume":false,"paste":false,"shortcut":1,"excluded":{}}"#.utf8)
         let prefs = try! JSONDecoder().decode(Preferences.self, from: oldData)
-        precondition(prefs.captureKey.0 == "⌥⌘A" && prefs.persist && prefs.shortcut == 1)
+        precondition(prefs.captureKey.0 == "⌥⌘A" && prefs.storage == .all)
         precondition(prefs.collectScreenshots != true && prefs.screenshotDirectory == nil)
-        precondition(Preferences(captureShortcut: 3).captureKey.2 == 0)
-        precondition(Preferences(captureShortcut: 99).captureKey.0 == "⌥⌘A")
         model.clearHistory()
         model.recording = true
         model.prefs.excluded["test.excluded"] = "Excluded"
@@ -143,7 +140,7 @@ import CryptoKit
         await waitForSelector()
         precondition(model.panel.isVisible && board.changeCount == before && model.history.clips.isEmpty)
         model.beginRegionCapture {
-            precondition(photo.write(board))
+            precondition(Clipboard.write(photo, to: board))
             model.poll()
             precondition(model.history.clips.isEmpty)
             return .copied
@@ -157,13 +154,13 @@ import CryptoKit
         precondition(model.history.search("截图 东京 MEMORA", tab: .history).count == 1)
         model.clearHistory()
         let excludedChange = board.changeCount
-        precondition(photo.write(board))
+        precondition(Clipboard.write(photo, to: board))
         _ = model.finishScreenshot(after: excludedChange, allowed: false)
         model.poll()
         precondition(model.history.clips.isEmpty && !model.recognizing)
         model.recording = false
         model.beginRegionCapture {
-            precondition(photo.write(board))
+            precondition(Clipboard.write(photo, to: board))
             return .copied
         }
         await waitForSelector()
@@ -200,7 +197,7 @@ import CryptoKit
         print("Search input with long app name and three-digit position passed at \(widths.count) widths, paused and recording")
 
         func checkLayout(_ width: CGFloat) {
-            let height = model.prefs.height
+            let height = Controller.shelfHeight
             let root = Shelf(model: model).frame(width: width, height: height)
             let host = NSHostingView(rootView: root)
             let bounds = NSRect(x: 0, y: 0, width: width, height: height)
@@ -215,8 +212,7 @@ import CryptoKit
 
     @MainActor static func testOffscreen(_ model: Controller, board: NSPasteboard) {
         // Leave the app delegate unset so launch cannot show the tray or claim focus.
-        let frame = Controller.panelFrame(in: NSRect(x: 0, y: 0, width: 1280, height: 800),
-                                          under: nil, prefs: model.prefs)
+        let frame = Controller.panelFrame(in: NSRect(x: 0, y: 0, width: 1280, height: 800))
         let panel = Tray(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
                          backing: .buffered, defer: false)
         model.panel = panel
@@ -236,7 +232,7 @@ import CryptoKit
         model.chooseNumber(8)
         precondition(board.changeCount == before)
         model.chooseNumber(1)
-        precondition(board.string(forType: .string) == "item 4" && model.feedback.message == "已复制")
+        precondition(model.selected?.content == "item 4" && board.changeCount == before && model.pendingPaste == nil)
         precondition(!panel.isVisible && !panel.isKeyWindow && !NSApp.windows.contains(where: { $0.isVisible }))
         testSearchLayout(model)
         print("Offscreen panel layout and filtered shortcuts passed. Foreground interaction tests skipped.")
@@ -245,11 +241,13 @@ import CryptoKit
     @MainActor static func main() {
         setbuf(stdout, nil)
         let app = NSApplication.shared
-        let model = Controller()
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let key = SymmetricKey(size: .bits256)
+        let archive = Archive(url: folder.appendingPathComponent("samples.enc")) { _ in key }
+        let model = Controller(archive: archive)
         let board = NSPasteboard.withUniqueName()
         model.pasteboard = board
-        model.prefs.panelWidth = 620
-        model.prefs.panelHeight = 284
         guard CommandLine.arguments.contains("--interactive") else {
             testOffscreen(model, board: board)
             board.releaseGlobally()
@@ -295,6 +293,7 @@ import CryptoKit
                 var rich = Clip.plain("first", from: "test")
                 let html = Data("<b>first</b>".utf8)
                 rich.html = html
+                rich.pasteFormatsCapturedTogether = true
                 model.insertClip(.plain("second", from: "test"))
                 model.insertClip(rich)
                 model.promptForGroup([rich.id])
@@ -314,12 +313,12 @@ import CryptoKit
                 precondition(panel.attachedSheet == nil, "Group sheet didn't close")
                 model.tab = .group(model.groups.first!.id)
                 precondition(model.visible.map(\.id) == [rich.id])
-                key(36, "\r", .shift)
+                model.choose(rich, copyOnly: true, plainOnly: true)
                 precondition(!panel.isVisible && board.string(forType: .string) == "first" && board.data(forType: .html) == nil)
                 model.show()
                 await settle()
                 model.prefs.plainByDefault = true
-                key(36, "\r", .option)
+                model.choose(rich, copyOnly: true, plainOnly: false)
                 precondition(!panel.isVisible && board.data(forType: .html) == html)
                 model.show()
                 await settle()
@@ -374,7 +373,6 @@ import CryptoKit
                 model.deletion = nil
                 for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
                 precondition(panel.attachedSheet == nil && model.history.clips.count == 2)
-                model.prefs.paste = true
                 model.select(1)
                 key(8, "c", .command)
                 precondition(!panel.isVisible && board.string(forType: .string) == "second" && model.feedback.message == "已复制")
@@ -387,14 +385,10 @@ import CryptoKit
                 precondition(!panel.isVisible && board.string(forType: .string) == "second" && model.feedback.message == "已复制")
                 print("Search select-all and clear, layered Escape, batch favorite, protected confirmation, copy-only shortcut passed")
                 model.feedback.hideMessage()
-                print("New group sheet, named membership, plain/rich Return and Cmd-C merge passed")
-                model.prefs.paste = false
-                model.prefs.panelWidth = 760
-                model.prefs.panelHeight = 364
-                model.prefs.panelPosition = PanelPosition.center.rawValue
+                print("New group sheet, named membership, plain/rich copies and Cmd-C merge passed")
                 model.show()
                 await settle()
-                precondition(panel.frame.width == 760 && panel.frame.height == 364)
+                precondition(panel.screen.map { panel.frame == Controller.panelFrame(in: $0.visibleFrame) } == true)
                 let extra = Clip.plain("undo this", from: "test")
                 model.insertClip(extra)
                 model.select(0)
@@ -426,33 +420,20 @@ import CryptoKit
                 model.openSettings()
                 await settle()
                 guard let settings = model.settingsWindow, settings.isKeyWindow else { fatalError("Missing settings") }
-                model.recordingKey = false
+                model.recordingKey = .panel
                 app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control,.option],
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: settings.windowNumber,
                     context: nil, characters: "b", charactersIgnoringModifiers: "b",
                     isARepeat: false, keyCode: 11)!)
                 precondition(model.prefs.hotkey.0 == "⌃⌥B" && model.recordingKey == nil)
-                model.simulatedAuthentication = true
-                model.setAppLock(true)
                 settings.close()
-                await settle()
-                precondition(model.interfaceLocked)
-                model.simulatedAuthentication = false
-                model.toggle()
-                await settle()
-                precondition(!panel.isVisible && model.interfaceLocked)
-                model.simulatedAuthentication = true
                 model.show()
                 await settle()
-                precondition(panel.isVisible && !model.interfaceLocked)
                 model.expiryTarget = model.selected
                 await settle()
                 precondition(panel.attachedSheet != nil)
-                model.lockNow()
-                await settle()
-                precondition(!panel.isVisible && model.interfaceLocked && model.expiryTarget == nil)
-                print("Locked settings and panel, simulated authentication and expiry dialog passed")
-                print("Custom panel dimensions, undo, pin, note sheet, calendar and settings shortcut recorder passed")
+                model.expiryTarget = nil
+                print("Bottom panel placement, undo, pin, note sheet, calendar, expiry and settings shortcut recorder passed")
                 board.releaseGlobally()
                 app.terminate(nil)
                 return
@@ -619,19 +600,20 @@ import CryptoKit
                          "Unexpected filtered results, count \(model.visible.count), focused \(panel.isKeyWindow)")
             key(25, "9", .command)
             precondition(panel.isVisible && board.changeCount == afterReliability)
+            model.destination = nil
             key(19, "2", .command)
-            precondition(!panel.isVisible && board.string(forType: .string) == "item 4",
-                         "Filtered shortcut failed, visible \(panel.isVisible), key \(panel.isKeyWindow), index \(model.index), count \(model.visible.count), board changed \(board.changeCount != afterReliability)")
+            precondition(panel.isVisible && model.selected?.content == "item 4" && board.changeCount == afterReliability)
+            model.choose(model.selected!, copyOnly: true)
+            precondition(!panel.isVisible && board.string(forType: .string) == "item 4")
             model.show()
             await settle()
+            model.destination = nil
             key(25, "9", .command)
-            precondition(board.string(forType: .string) == "item 9")
-            model.show()
-            await settle()
+            precondition(model.selected?.content == "item 9")
             model.favorite(model.visible[6])
             model.tab = .favorites
             key(18, "1", .command)
-            precondition(board.string(forType: .string) == "item 7")
+            precondition(model.selected?.content == "item 7")
             print("Filtered shortcuts, ninth result, favorites and out-of-bounds passed")
             model.show()
             await settle()
@@ -646,7 +628,7 @@ import CryptoKit
             precondition(!model.previewing)
             model.dismiss()
             let photo = Clip(kind: .picture, content: "1080 × 200", image: testImage())
-            precondition(photo.write(board))
+            precondition(Clipboard.write(photo, to: board))
             model.recording = true
             model.poll()
             let imageID = model.selected!.id
@@ -670,7 +652,7 @@ import CryptoKit
             model.show()
             await settle()
             precondition(model.visible.first?.identity == photo.identity)
-            key(18, "1", .command)
+            model.choose(model.selected!, copyOnly: true)
             precondition(board.data(forType: .png) == photo.image,
                          "Original image shortcut: key=\(panel.isKeyWindow), visible=\(panel.isVisible), results=\(model.visible.count)")
             model.clearHistory()
@@ -685,8 +667,8 @@ import CryptoKit
             model.openSettings()
             await settle()
             precondition(!panel.isVisible && model.settingsWindow?.isVisible == true)
-            precondition(!model.prefs.persist && !model.prefs.resume && !model.prefs.paste)
-            model.showUpdates()
+            precondition(model.prefs.storage == .all)
+            model.showAbout()
             await settle()
             precondition(model.settingsPage == 3 && model.settingsWindow?.isVisible == true)
             precondition(!model.updates.automatic && !model.updates.checking)

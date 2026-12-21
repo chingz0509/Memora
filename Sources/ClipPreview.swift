@@ -43,7 +43,7 @@ struct ClipPreview: View {
             if clip.kind == .link && !model.demo {
                 Menu("链接") { LinkCommands(model: model, clip: clip) }.fixedSize()
             }
-            if clip.hasFormatting {
+            if clip.canPasteRichText {
                 Menu("格式") {
                     Button("原格式  ⌥↩") { model.choose(clip, plainOnly: false) }
                     Button("纯文本  ⇧↩") { model.choose(clip, plainOnly: true) }
@@ -63,7 +63,7 @@ struct ClipPreview: View {
             Text("\(model.index + 1) / \(count)").monospacedDigit().foregroundStyle(.secondary).fixedSize()
             Button { model.select(model.index + 1) } label: { Image(systemName: "chevron.right") }
                 .disabled(model.index + 1 >= count).help("下一条")
-            Button(model.prefs.paste ? "粘贴  ↩" : "复制  ↩") { model.choose(clip) }
+            Button("粘贴  ↩") { model.choose(clip) }
                 .buttonStyle(.borderedProminent).disabled(model.demo)
         }.padding(.horizontal, 20).frame(height: 60)
     }

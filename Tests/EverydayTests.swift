@@ -18,9 +18,153 @@ import CryptoKit
         let mixed = try formats(board)
         actions(model, mixed, board)
         try storage(model, archive)
+        try firstRecording(in: folder, key: key, board: board)
+        sequence(model, board: board)
+        clipboardItemBoundaries(model, board: board)
+        try legacyRichText(in: folder, key: key, board: board)
+        cleanupPlans(model)
         capacity()
         model.feedback.hideMessage()
-        print("Quick paste, drafting, link metadata, mixed formats, pause, cleanup, drops, storage review and restore totals passed")
+        print("Drafting, link metadata, mixed formats, pause, cleanup, drops, storage review and restore totals passed")
+    }
+
+    @MainActor static func firstRecording(in folder: URL, key: SymmetricKey, board: NSPasteboard) throws {
+        let previous = Clip.plain("already on the clipboard", from: "Test")
+        precondition(Clipboard.write(previous, to: board))
+        let revision = board.changeCount
+        for scope in StorageScope.allCases {
+            var keyAvailable = false
+            let archive = Archive(url: folder.appendingPathComponent(scope.id)) { _ in
+                guard keyAvailable else { throw VaultError.unavailable }
+                return key
+            }
+            let fixture = Controller(archive: archive)
+            fixture.pasteboard = board
+            fixture.record()
+            precondition(fixture.firstRecordingPrompt && fixture.demo && !fixture.prefs.started && fixture.timer == nil)
+            fixture.firstRecordingPrompt = false
+            precondition(fixture.demo && !fixture.recording && board.changeCount == revision)
+            fixture.record()
+            do {
+                try fixture.startFirstRecording(scope)
+                preconditionFailure("An unavailable key must leave recording off")
+            } catch VaultError.unavailable {}
+            precondition(fixture.demo && !fixture.prefs.started && fixture.firstRecordingPrompt && fixture.timer == nil)
+            keyAvailable = true
+            if scope == .all { try fixture.startFirstRecording() }
+            else { try fixture.startFirstRecording(scope) }
+            fixture.poll()
+            precondition(!fixture.firstRecordingPrompt && !fixture.demo && fixture.prefs.started && fixture.recording &&
+                         fixture.prefs.storage == scope && fixture.history.clips.isEmpty && board.changeCount == revision)
+            var favorite = Clip.plain("favorite", from: "Test")
+            favorite.star = true
+            let regular = Clip.plain("regular", from: "Test")
+            fixture.insertClip(favorite)
+            fixture.insertClip(regular)
+            fixture.setRecording(false)
+            precondition(fixture.writer.flush())
+            let reopened = Controller(archive: archive)
+            reopened.restore(fixture.prefs)
+            let expected: Set<UUID> = scope == .favorites ? [favorite.id] : [favorite.id, regular.id]
+            precondition(!reopened.demo && Set(reopened.history.clips.map(\.id)) == expected)
+            reopened.pasteboard = board
+            reopened.restoreRecording()
+            precondition(reopened.recording && reopened.lastChange == board.changeCount)
+            reopened.record()
+            precondition(!reopened.recording && reopened.timer == nil)
+            let afterPause = Controller(archive: archive)
+            afterPause.pasteboard = board
+            afterPause.restore(reopened.prefs)
+            afterPause.restoreRecording()
+            precondition(afterPause.recording && afterPause.timer != nil)
+            afterPause.setRecording(false)
+        }
+        print("First recording consent, key failure, clipboard boundary and both saved scopes passed")
+    }
+
+    @MainActor static func sequence(_ model: Controller, board: NSPasteboard) {
+        model.clearHistory()
+        let a = Clip.plain("Field A", from: "Test")
+        let b = Clip.plain("Field B", from: "Test")
+        let c = Clip.plain("Field C", from: "Test")
+        let d = Clip.plain("Field D", from: "Test")
+        for clip in [a, b, c, d] { model.insertClip(clip) }
+
+        let revision = board.changeCount
+        let demo = Controller(archive: model.archive)
+        demo.pasteboard = board
+        demo.openSequence()
+        let sample = demo.visible[0]
+        demo.toggleSequenceItem(sample)
+        precondition(demo.sequenceIDs == [sample.id])
+        demo.advanceSequence()
+        precondition(demo.sequenceSession == nil && demo.demo && !demo.recording && board.changeCount == revision)
+
+        model.openSequence()
+        let session = model.sequenceSession
+        precondition(session != nil && model.sequenceIDs.isEmpty)
+        model.toggleSequenceItem(a)
+        model.toggleSequenceItem(a)
+        precondition(model.sequenceIDs.isEmpty && model.sequenceSession == session && board.changeCount == revision)
+        model.toggleSequenceItem(a)
+        model.beginSelection()
+        model.mark(b)
+        model.mark(c)
+        model.enqueueSelection()
+        model.appendToSequence([a.id, d.id, UUID()])
+        precondition(model.sequenceSession == session && model.sequenceIDs == [a.id, b.id, c.id, d.id] &&
+                     board.changeCount == revision && !model.selecting)
+        model.moveSequenceItem(d.id, to: b.id)
+        model.moveSequenceItem(a.id, to: d.id)
+        precondition(model.sequenceIDs == [d.id, a.id, b.id, c.id] && board.changeCount == revision)
+        model.advanceSequence()
+        precondition(board.changeCount == revision && model.sequenceIDs == [d.id, a.id, b.id, c.id])
+        model.skipSequence()
+        precondition(board.changeCount == revision && model.sequenceIDs == [a.id, b.id, c.id])
+        model.stopSequence()
+        model.advanceSequence()
+        precondition(model.sequenceSession == nil && model.sequenceIDs.isEmpty && board.changeCount == revision &&
+                     model.history.clips.count == 4)
+        print("Queue append, reorder, skip and end passed. Direct paste without a target left the queue and clipboard intact.")
+    }
+
+    @MainActor static func clipboardItemBoundaries(_ model: Controller, board: NSPasteboard) {
+        let first = NSPasteboardItem()
+        precondition(first.setString("plain Alpha", forType: .string))
+        let second = NSPasteboardItem()
+        precondition(second.setString("<b>rich Beta</b>", forType: .html))
+        board.clearContents()
+        precondition(board.writeObjects([first, second]))
+        model.recording = true
+        model.poll()
+        guard let card = model.history.clips.first else { preconditionFailure("Missing copied text") }
+        precondition(card.content == "plain Alpha" && card.html == nil)
+        precondition(model.choose(card, copyOnly: true, plainOnly: false))
+        precondition(board.string(forType: .string) == card.content && board.data(forType: .html) == nil)
+        precondition(model.lastChange == board.changeCount)
+        let destination = NSTextView(frame: .zero)
+        precondition(destination.readSelection(from: board) && destination.string == card.content)
+        print("Clipboard item isolation verified through capture and AppKit paste")
+    }
+
+    @MainActor static func legacyRichText(in folder: URL, key: SymmetricKey, board: NSPasteboard) throws {
+        let archive = Archive(url: folder.appendingPathComponent("old-clipboard.enc")) { _ in key }
+        var legacy = Clip.plain("plain Alpha", from: "Fixture")
+        legacy.html = Data("<b>rich Beta</b>".utf8)
+        try archive.save([legacy])
+        let model = Controller(archive: archive)
+        model.pasteboard = board
+        model.panel = Tray(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
+        var prefs = Preferences(started: true)
+        prefs.storage = .all
+        model.restore(prefs)
+        let restored = model.history.clips.first!
+        precondition(restored.id == legacy.id && restored.hasFormatting && !restored.canPasteRichText)
+        precondition(model.choose(restored, copyOnly: true, plainOnly: false))
+        let destination = NSTextView(frame: .zero)
+        precondition(board.data(forType: .html) == nil && destination.readSelection(from: board))
+        precondition(destination.string == restored.content)
+        print("Old mixed clipboard records paste their preview as plain text")
     }
 
     static func formats(_ board: NSPasteboard) throws -> Clip {
@@ -31,16 +175,16 @@ import CryptoKit
         let html = Data("<style>hidden</style><b>A &amp; B</b><br>C".utf8)
         board.clearContents()
         board.setData(html, forType: .html)
-        guard var mixed = Clip.read(board, app: "", name: "Test") else { fatalError("HTML-only copy") }
+        guard var mixed = Clipboard.read(board, app: "", name: "Test") else { fatalError("HTML-only copy") }
         precondition(mixed.content == "A & B\nC" && mixed.html == html)
         let original = mixed
         mixed.companionImage = png
         precondition(mixed.identity != original.identity && mixed.size == original.size + png.count)
         for order: Bool? in [nil, false, true] {
             mixed.imageFirst = order
-            precondition(mixed.write(board))
+            precondition(Clipboard.write(mixed, to: board))
             precondition(board.pasteboardItems?.count == (order == nil ? 1 : 2))
-            let read = Clip.read(board, app: "", name: "Test")
+            let read = Clipboard.read(board, app: "", name: "Test")
             precondition(read?.identity == mixed.identity && read?.imageFirst == order)
         }
         let backup = try PortableBackup.encode(LibrarySnapshot(clips: [mixed], groups: []), password: "fixture-12345")
@@ -54,16 +198,11 @@ import CryptoKit
         model.insertClip(first)
         model.togglePin(first)
         model.insertClip(mixed)
-        model.prefs.quickPaste = true
-        let revision = board.changeCount
-        model.performQuickPaste(.plain, revision: revision, target: nil)
+        precondition(model.choose(mixed, copyOnly: true, plainOnly: true))
         precondition(board.string(forType: .string) == mixed.content && board.data(forType: .html) == nil && board.data(forType: .png) == nil)
-        let changed = board.changeCount
-        model.performQuickPaste(.previous, revision: revision, target: nil)
-        precondition(board.changeCount == changed)
-        precondition(mixed.write(board))
-        model.performQuickPaste(.previous, revision: board.changeCount, target: nil)
-        precondition(board.string(forType: .string) == first.content)
+        let revision = board.changeCount
+        precondition(!model.choose(first))
+        precondition(board.changeCount == revision && model.pendingPaste == nil)
         model.newDraft()
         model.draft = "new card"
         model.cancelDraft()
@@ -74,8 +213,9 @@ import CryptoKit
         let new = model.history.clips.first!
         let recent = model.recentRegular(minutes: 5)
         precondition(Set(recent.map(\.id)) == [mixed.id, new.id])
+        let cleanup = model.planCleanup(recent)
         model.placeCard(mixed.id, at: .favorite)
-        model.cleanConfirmed(Dictionary(uniqueKeysWithValues: recent.map { ($0.id, $0.time) }))
+        model.applyCleanup(cleanup)
         precondition(model.history.clips.map(\.id) == [mixed.id, first.id])
         model.placeCard(mixed.id, at: .group)
         precondition(model.saveMemo(mixed.id, input: "memo"))
@@ -94,8 +234,8 @@ import CryptoKit
         precondition(model.draft == nil && board.string(forType: .string) == "new card")
         var link = Clip.plain("https://example.org/entry", from: "Browser")
         link.title = "Browser title"
-        precondition(link.write(board))
-        precondition(Clip.read(board, app: "", name: "")?.title == link.title)
+        precondition(Clipboard.write(link, to: board))
+        precondition(Clipboard.read(board, app: "", name: "")?.title == link.title)
         model.insertClip(link)
         model.applyLinkMetadata(link, title: "Test title", icon: mixed.companionImage)
         precondition(model.history.search("Test title", tab: .history).first?.siteIcon == mixed.companionImage)
@@ -108,21 +248,47 @@ import CryptoKit
         model.clearHistory()
     }
 
+    @MainActor static func cleanupPlans(_ model: Controller) {
+        model.clearHistory()
+        model.prefs.promoteUsed = true
+        let clips = (0..<51).map { Clip.plain("cleanup \($0)", from: "Test") }
+        for clip in clips { precondition(model.insertClip(clip)) }
+        let limits = HistoryLimits(count: 50, capacityMiB: 32, days: 7)
+        let original = model.planLimits(limits)!
+        precondition(original.records.map(\.id) == [clips[0].id])
+
+        model.recordUse(clips[0].id)
+        model.applyCleanup(original)
+        precondition(model.history.clips.count == 51 && model.prefs.limit == 100)
+        precondition(model.capacityWarning.contains("请重新选择"))
+
+        let revised = model.planLimits(limits)!
+        precondition(revised.records.map(\.id) == [clips[1].id])
+        model.applyCleanup(revised)
+        precondition(model.history.clips.map(\.id) == clips.reversed().filter { $0.id != clips[1].id }.map(\.id))
+        precondition(model.prefs.limit == 50 && model.history.limit == 50 && model.capacityWarning.isEmpty)
+        print("Stale capacity confirmation cancels; renewed confirmation applies exactly its planned removals")
+    }
+
     @MainActor static func storage(_ model: Controller, _ archive: Archive) throws {
-        var old = Clip.plain("old", from: "App")
-        old.time = Date().addingTimeInterval(-100 * 86400)
+        model.clearHistory()
+        let old = Clip.plain("old", from: "App")
         model.insertClip(old)
-        let stale = model.reviewLibrary()
+        let stale = model.planStorageChange(to: .favorites)!
         model.prepareClear()
         let b = Clip.plain("new", from: "test")
         model.insertClip(b)
         model.confirmClearHistory()
-        model.setStorage(.all, reviewed: stale)
-        precondition(model.history.clips.count == 2 && model.prefs.storage == .session)
-        model.setStorage(.all, reviewed: model.reviewLibrary())
+        model.setStorage(stale.target, reviewed: stale.review)
+        precondition(model.history.clips.count == 2 && model.prefs.storage == .all)
+        precondition(model.writer.flush())
         let saved = try archive.load()
-        precondition(saved.count == 2 && saved.last?.unprotectedAt != nil && saved.last?.time == old.time)
-        model.setStorage(.session)
+        precondition(saved.count == 2)
+        let favorites = model.planStorageChange(to: .favorites)!
+        precondition(favorites.destructive && favorites.review.records.count == 2)
+        model.setStorage(favorites.target, reviewed: favorites.review)
+        let remainingArchive = try archive.load()
+        precondition(remainingArchive.isEmpty && model.history.clips.count == 2)
         let c = Clip.plain("third", from: "App")
         model.insertClip(c)
         for clip in [old,b,c] { model.placeCard(clip.id, at: .favorite) }
@@ -138,7 +304,9 @@ import CryptoKit
         let extra = Clip.plain("other", from: "app")
         try model.mergeLibrary(LibrarySnapshot(clips: [extra, expired, c], groups: [group]))
         precondition(model.recoverySummary.contains("新增 1 条，合并 1 条，跳过已到期 1 条"))
-        precondition(model.recoverySummary.contains("仅本次可用 2 条"))
+        precondition(model.recoverySummary.contains("保存 1 条，仅本次可用 1 条"))
+        let restored = try archive.load()
+        precondition(restored.contains { $0.id == c.id } && !restored.contains { $0.id == extra.id })
         model.prepareClear()
         model.confirmClearHistory()
         precondition(model.history.clips.isEmpty && model.groups.isEmpty)
