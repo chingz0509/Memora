@@ -172,14 +172,14 @@ struct SystemShot {
     }
 
     func refreshSystemShotsIfNeeded() {
-        guard prefs.collectScreenshots == true, Date() >= nextFolderCheck,
+        guard prefs.records(.picture), prefs.collectScreenshots == true, Date() >= nextFolderCheck,
               systemShots == nil || prefs.screenshotDirectory == nil else { return }
         refreshSystemShots()
     }
 
     func refreshSystemShots(restart: Bool = false) {
         nextFolderCheck = Date().addingTimeInterval(3)
-        guard !demo, recording, !locked, prefs.collectScreenshots == true else {
+        guard !demo, recording, !locked, prefs.records(.picture), prefs.collectScreenshots == true else {
             systemShots = nil
             screenshotFolder = nil
             screenshotWarning = ""

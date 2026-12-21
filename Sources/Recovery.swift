@@ -76,7 +76,7 @@ enum PortableBackup {
                   value.groups.allSatisfy({ (1...30).contains($0.name.count) }),
                   value.clips.allSatisfy({ item in
                       (item.groupIDs ?? []).isSubset(of: groups) &&
-                      (item.memo?.count ?? 0) <= 200 && item.files.count <= 100 &&
+                      item.validPayload && (item.memo?.count ?? 0) <= 200 && item.files.count <= 100 &&
                       item.files.allSatisfy { $0.isFileURL } &&
                       (item.kind == .files) == !item.files.isEmpty &&
                       (item.kind == .picture) == (item.image != nil) &&
@@ -261,8 +261,10 @@ enum PortableBackup {
         updated.budget = prefs.budget
         guard updated.replaceExactly(items) else { throw RecoveryError.full }
         let saved = prefs.storage == .favorites ? items.filter(\.star) : items
-        do { try writer.replace(with: LibrarySnapshot(clips: saved, groups: names)) }
-        catch { throw RecoveryError.write }
+        if prefs.storage != .session {
+            do { try writer.replace(with: LibrarySnapshot(clips: saved, groups: names)) }
+            catch { throw RecoveryError.write }
+        }
         saveFailed = false
         storageMessage = ""
         let previous = selected?.id

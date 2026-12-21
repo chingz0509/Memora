@@ -58,6 +58,9 @@ struct SettingsView: View {
     private var general: some View {
         Group {
             SettingsGroup("粘贴") {
+                Toggle("回车、双击或 ⌘1–9 直接粘贴", isOn: Binding(get: { model.prefs.directPaste }, set: { model.prefs.paste = $0 }))
+                Text(model.prefs.directPaste ? "直接粘贴需要系统授权。也可按 ⌘C 仅复制。" : "选择记录后按 ⌘V 手动粘贴。")
+                    .font(.callout).foregroundStyle(.secondary)
                 Picker("文字格式", selection: Binding(get: { model.prefs.plainByDefault == true },
                                                      set: { model.prefs.plainByDefault = $0 })) {
                     Text("保留原格式").tag(false)
@@ -68,6 +71,11 @@ struct SettingsView: View {
                 ShortcutControls(model: model)
             }
             SettingsGroup("启动") {
+                Toggle("启动时不显示面板", isOn: Binding(get: { model.prefs.silentLaunch == true }, set: { model.prefs.silentLaunch = $0 }))
+                Toggle("启动时自动记录", isOn: Binding(get: { model.prefs.shouldResume }, set: {
+                    model.prefs.resume = $0
+                    model.prefs.manuallyPaused = nil
+                }))
                 LabeledContent("登录 Mac 时启动") { Toggle("", isOn: Binding(get: { login }, set: setLogin)).labelsHidden() }
                 if !loginNote.isEmpty {
                     Text(loginNote).font(.callout).foregroundStyle(.orange)
@@ -121,6 +129,23 @@ struct SettingsView: View {
                 }
                 if model.recording { CustomPause(model: model) }
             }
+            CaptureTypes(model: model)
+            SettingsGroup("隐私保护") {
+                Toggle("打开历史或设置时验证身份", isOn: Binding(get: { model.prefs.appLock == true }, set: model.setAppLock))
+                    .disabled(model.authContext != nil)
+                if model.prefs.appLock == true { Button("立即锁定", action: model.lockNow) }
+                Toggle("尝试跳过密码和验证码", isOn: Binding(get: { model.prefs.filterSensitive == true }, set: { model.prefs.filterSensitive = $0 }))
+                Text("仅检查复制的文字，可能漏判。复制敏感内容前建议先暂停记录。").font(.callout).foregroundStyle(.secondary)
+                Picker("自动清空系统剪贴板", selection: Binding(get: { model.prefs.autoClearSeconds ?? 0 }, set: {
+                    model.cancelAutoClear()
+                    model.prefs.autoClearSeconds = $0
+                })) {
+                    Text("关闭").tag(0)
+                    Text("30 秒").tag(30)
+                    Text("1 分钟").tag(60)
+                    Text("5 分钟").tag(300)
+                }
+            }.disabled(model.demo)
             SettingsGroup("不记录这些应用") {
                 ForEach(model.prefs.excluded.keys.sorted(), id: \.self) { id in
                     HStack {

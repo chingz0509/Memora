@@ -63,7 +63,7 @@ struct ClipPreview: View {
             Text("\(model.index + 1) / \(count)").monospacedDigit().foregroundStyle(.secondary).fixedSize()
             Button { model.select(model.index + 1) } label: { Image(systemName: "chevron.right") }
                 .disabled(model.index + 1 >= count).help("下一条")
-            Button("粘贴  ↩") { model.choose(clip) }
+            Button(model.prefs.directPaste ? "粘贴  ↩" : "复制  ↩") { model.choose(clip) }
                 .buttonStyle(.borderedProminent).disabled(model.demo)
         }.padding(.horizontal, 20).frame(height: 60)
     }
@@ -100,7 +100,7 @@ struct ClipPreview: View {
             case .failed:
                 Text("图片文字识别失败").foregroundStyle(.secondary)
                 Button("重试") { model.retryRecognition(clip) }
-            case .finished(let text):
+            case .finished(let text, _):
                 textContent(text).textSelection(.enabled)
             }
             Spacer(minLength: 0)
@@ -110,18 +110,19 @@ struct ClipPreview: View {
 
     @ViewBuilder private var picture: some View {
         if let data = clip.image, let image = NSImage(data: data) {
+            let picture = SearchPicture(image: image, boxes: clip.recognition.highlightBoxes(for: model.query))
             GeometryReader { proxy in
                 let wide = proxy.size.width >= 680
                 let layout = wide ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 16))
                 layout {
                     if zoomed {
                         ScrollView([.horizontal, .vertical]) {
-                            Image(nsImage: image).resizable().scaledToFit()
+                            picture
                                 .frame(width: max(image.size.width, proxy.size.width * 1.5))
                                 .accessibilityLabel(clip.content)
                         }
                     } else {
-                        Image(nsImage: image).resizable().scaledToFit()
+                        picture
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
                             .accessibilityLabel(clip.content)
                     }

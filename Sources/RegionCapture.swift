@@ -50,7 +50,7 @@ import SwiftUI
 
     func display(_ message: String, success: Bool = true) {
         hideMessage()
-        #if PREVIEW
+        #if PREVIEW || ISOLATED_TESTS
         // Automated checks inspect the message without presenting a desktop overlay.
         self.message = message
         #else
@@ -89,7 +89,7 @@ import SwiftUI
     }
 
     func canRecordScreenshot(from bundle: String) -> Bool {
-        recording && !demo && !locked && prefs.excluded[bundle] == nil && Clipboard.allowed(types: [], app: bundle)
+        recording && !demo && !locked && prefs.records(.picture) && prefs.excluded[bundle] == nil && Clipboard.allowed(types: [], app: bundle)
     }
 
     func captureRegion() {
@@ -137,6 +137,7 @@ import SwiftUI
         let count = pasteboard.changeCount
         guard count != previous else { return nil }
         lastChange = count
+        scheduleAutoClear(count)
         guard allowed, recording, !demo else { return "截图已复制 · 未记录" }
         if consumeSkip() { return "截图已复制 · 已跳过记录" }
         guard let clip = Clipboard.read(pasteboard, app: "", name: "区域截图"), clip.kind == .picture,

@@ -50,7 +50,7 @@ private struct FilePreview: View {
         let title = match.map { SearchText.matches(name, query: query) ? name : $0.path } ?? name
         let ext = (name as NSString).pathExtension
         let type = UTType(filenameExtension: ext) ?? .data
-        VStack(spacing: 12) {
+        VStack(spacing: 6) {
             if type.conforms(to: .pdf) {
                 ZStack {
                     Image(systemName: "doc.fill")
@@ -60,15 +60,15 @@ private struct FilePreview: View {
                         .foregroundStyle(.white).padding(.horizontal, 8).padding(.vertical, 2)
                         .background(Color.red, in: RoundedRectangle(cornerRadius: 4))
                         .offset(y: 10)
-                }.frame(width: 78, height: 94)
+                }.frame(maxWidth: 70, maxHeight: 84)
             } else {
                 Image(nsImage: NSWorkspace.shared.icon(for: type))
-                    .resizable().scaledToFit().frame(width: 100, height: 100)
+                    .resizable().scaledToFit().frame(maxWidth: 88, maxHeight: 88)
             }
             SearchText.label(SearchText.snippet(title, query: query, context: 4), query: query).font(.system(size: 16, weight: .medium))
-                .lineLimit(1).truncationMode(match == nil ? .middle : .tail)
+                .lineLimit(1).truncationMode(match == nil ? .middle : .tail).layoutPriority(1)
             if item.files.count > 1 {
-                Text("共 \(item.files.count) 个文件").font(.caption).foregroundStyle(.secondary)
+                Text("共 \(item.files.count) 个文件").font(.caption).foregroundStyle(.secondary).layoutPriority(1)
             }
         }.padding(.horizontal, 8)
     }
@@ -221,13 +221,13 @@ struct Tile: View {
         case .picture:
             if let data = item.image, let image = NSImage(data: data) {
                 Color.clear.overlay {
-                    Image(nsImage: image).resizable().scaledToFill()
+                    SearchPicture(image: image, boxes: item.recognition.highlightBoxes(for: query), thumbnail: true)
                 }.overlay(alignment: .bottomTrailing) {
                     if item.recognizedText != nil {
                         Image(systemName: "text.viewfinder")
                             .font(.system(size: 15, weight: .medium)).padding(6)
                             .background(.regularMaterial, in: Circle()).padding(7)
-                            .help("已识别图片文字，按空格查看")
+                            .help("已识别图片文字，按 ⌘↩ 复制")
                     }
                 }.accessibilityLabel(item.content)
             } else {

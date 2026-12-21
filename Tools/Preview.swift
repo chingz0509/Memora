@@ -44,7 +44,20 @@ import CryptoKit
     @MainActor static func main() throws {
         let _ = NSApplication.shared
         try testRestore()
-        let model = Controller()
+        let setup = NSHostingView(rootView: FirstRecordingSheet(model: Controller()).background(Color(nsColor: .windowBackgroundColor)))
+        setup.frame = NSRect(origin: .zero, size: setup.fittingSize)
+        let sheet = NSWindow(contentRect: setup.frame, styleMask: [.borderless], backing: .buffered, defer: false)
+        sheet.contentView = setup
+        setup.layoutSubtreeIfNeeded()
+        sheet.displayIfNeeded()
+        let bitmap = setup.bitmapImageRepForCachingDisplay(in: setup.bounds)!
+        setup.cacheDisplay(in: setup.bounds, to: bitmap)
+        try bitmap.representation(using: .png, properties: [:])!.write(to: URL(fileURLWithPath: "build/RecordingSetup.png"))
+        let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let key = SymmetricKey(size: .bits256)
+        let model = Controller(archive: Archive(url: folder.appendingPathComponent("preview.enc")) { _ in key })
+        defer { precondition(model.writer.flush()) }
         model.pasteboard = .withUniqueName()
         defer { model.pasteboard.releaseGlobally() }
         precondition(model.demo && !model.recording && model.timer == nil)
@@ -124,12 +137,12 @@ import CryptoKit
                 model.note = ""
             }
             let root = Shelf(model: model)
-                .frame(width: width, height: 324).padding(10)
+                .frame(width: width, height: Controller.shelfHeight).padding(10)
                 .background(Color(white: dark ? 0.12 : 0.91))
                 .environment(\.locale, Locale(identifier: "zh_CN"))
                 .environment(\.colorScheme, dark ? .dark : .light)
             let host = NSHostingView(rootView: root)
-            host.frame = NSRect(x: 0, y: 0, width: width+20, height: 344)
+            host.frame = NSRect(x: 0, y: 0, width: width+20, height: Controller.shelfHeight+20)
             let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
             window.appearance = NSAppearance(named: dark ? .darkAqua : .aqua)
             window.contentView = host

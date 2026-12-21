@@ -86,6 +86,15 @@ import Carbon.HIToolbox
 
     func advanceSequence() {
         guard !locked, let id = sequenceIDs.first else { return }
+        if interfaceLocked {
+            let session = sequenceSession
+            requestAccess { [weak self] in
+                guard let self else { return }
+                defer { self.lockIfHidden() }
+                if self.sequenceSession == session && self.sequenceIDs.first == id { self.advanceSequence() }
+            }
+            return
+        }
         if let reason = sequenceBlocker {
             sequenceFeedback(reason)
             return
@@ -99,7 +108,7 @@ import Carbon.HIToolbox
             note = sequenceIDs.isEmpty ? "示例已完成。开启记录后，就能用自己的内容。" : "已试用「" + item.sequenceTitle + "」。"
             return
         }
-        choose(item, sequenceID: id)
+        if choose(item, sequenceID: id), !prefs.directPaste { skipSequence() }
     }
 
     private var sequenceBlocker: String? {
@@ -125,7 +134,7 @@ struct SequenceControls: View {
     @GestureState private var displacement: CGFloat = 0
 
     private var paused: Bool { model.selecting || model.pendingPaste != nil }
-    private var actionTitle: String { model.demo ? "试用下一条" : "粘贴下一条" }
+    private var actionTitle: String { model.demo ? "试用下一条" : model.prefs.directPaste ? "粘贴下一条" : "复制下一条" }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -145,7 +154,7 @@ struct SequenceControls: View {
                 .accessibilityLabel("跳过").help("跳过下一条")
                 Button(actionTitle) { model.advanceSequence() }
                     .buttonStyle(.borderedProminent).disabled(paused).fixedSize()
-                    .help(model.sequenceShortcut ? "⌃⌥⌘V 粘贴下一条" : actionTitle)
+                    .help(model.sequenceShortcut ? "⌃⌥⌘V " + actionTitle : actionTitle)
             }
             Button(action: model.stopSequence) {
                 Image(systemName: "xmark").frame(minWidth: 24, minHeight: 24)

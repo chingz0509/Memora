@@ -89,7 +89,11 @@ struct LinkCommands: View {
             }
             Button("联网获取标题和网站图标…") { model.linkRequest = clip }
                 .disabled(model.fetchingLinks.contains(clip.id))
-            Button("复制网址") { model.choose(clip, copyOnly: true, plainOnly: true) }
+            Button("复制网址") {
+                var address = clip
+                address.linkLabel = nil
+                model.choose(address, copyOnly: true, plainOnly: true)
+            }
             Button("复制域名") { model.choose(.plain(host, from: clip.source), copyOnly: true) }
         }
     }

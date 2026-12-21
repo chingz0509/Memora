@@ -10,7 +10,12 @@ import CryptoKit
         guard let domain = Bundle.main.bundleIdentifier, domain.hasPrefix("local.memora.launch-test."),
               CommandLine.arguments.count == 2 else { fatalError("Use Tests/Launch.command") }
         let mode = CommandLine.arguments[1]
+        #if ISOLATED_TESTS
+        let app = IsolatedApplication.shared
+        IsolatedWindows.configure(app)
+        #else
         let app = NSApplication.shared
+        #endif
         app.setActivationPolicy(.accessory)
         let defaults = UserDefaults.standard
         let board = NSPasteboard.withUniqueName()
@@ -41,7 +46,11 @@ import CryptoKit
             var saved = Preferences()
             saved.customPanelKey = RecordedKey.make(code: kVK_ANSI_J, flags: [.command,.option,.control,.shift])
             saved.save()
+            #if ISOLATED_TESTS
+            let key = IsolatedWindows.panelKey
+            #else
             let key = saved.hotkey
+            #endif
             let status = RegisterEventHotKey(UInt32(key.1), UInt32(key.2),
                 EventHotKeyID(signature: 0x54455354, id: 10), GetApplicationEventTarget(), UInt32(kEventHotKeyExclusive), &blocker)
             precondition(status == noErr && blocker != nil)
@@ -55,15 +64,29 @@ import CryptoKit
             @MainActor func check(_ label: String) {
                 print(mode, label, "visible", panel.isVisible, "key", panel.isKeyWindow, "hidden", app.isHidden,
                       "on screen", panel.occlusionState.contains(.visible), "shortcut", model.shortcut)
+                #if ISOLATED_TESTS
+                precondition(!app.isHidden && IsolatedWindows.acceptsInput(panel), label)
+                #else
                 precondition(panel.isVisible && !app.isHidden && panel.isKeyWindow && panel.occlusionState.contains(.visible), label)
+                #endif
                 precondition(NSScreen.screens.contains { $0.visibleFrame.contains(panel.frame) })
+            }
+            @MainActor func loseFocus() {
+                #if ISOLATED_TESTS
+                // No system key window exists here. Exercise the real delegate
+                // callback and deferred dismissal without taking desktop focus.
+                model.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: panel))
+                #else
+                panel.orderOut(nil)
+                panel.orderFrontRegardless()
+                #endif
             }
             @MainActor func statusClick() {
                 precondition(button.sendAction(button.action!, to: button.target))
             }
             await wait(650)
             check("initial panel")
-            let records = ["resume", "restart", "upgrade"].contains(mode)
+            let records = ["resume", "restart"].contains(mode)
             precondition(model.recording == records && board.changeCount == initial)
             if records { precondition(model.timer != nil) }
             if mode == "resume" {
@@ -96,7 +119,7 @@ import CryptoKit
                 }
             }
             if mode == "upgrade" {
-                precondition(!model.demo && !model.locked)
+                precondition(!model.demo && !model.locked && !model.recording && !model.prefs.directPaste && model.captureHotKey == nil)
                 precondition(model.history.clips.count == 1 && model.history.clips.first?.star == true)
             }
             if mode == "fresh" {
@@ -137,10 +160,10 @@ import CryptoKit
                 print(mode, "both entrances open and close the same panel")
                 // Recreate transient loss of key status and a stale dismiss callback.
                 model.show()
-                panel.resignKey()
+                loseFocus()
                 await wait()
                 check("transient key loss")
-                panel.resignKey()
+                loseFocus()
                 model.show()
                 await wait()
                 check("stale dismiss")
@@ -172,12 +195,15 @@ import CryptoKit
                 await wait()
                 let configuration = NSWorkspace.OpenConfiguration()
                 configuration.createsNewApplicationInstance = false
+                #if ISOLATED_TESTS
+                configuration.activates = false
+                #endif
                 let reopened = try? await NSWorkspace.shared.openApplication(at: Bundle.main.bundleURL, configuration: configuration)
                 precondition(reopened?.processIdentifier == ProcessInfo.processInfo.processIdentifier)
                 await wait()
                 check("Launch Services reopen")
                 precondition(!model.recording, "Reopening the panel must preserve a manual pause")
-                panel.resignKey()
+                loseFocus()
                 await wait()
                 precondition(!panel.isVisible, "Ordinary focus loss should dismiss")
             }

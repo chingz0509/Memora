@@ -1,8 +1,15 @@
 import SwiftUI
+import LocalAuthentication
 import Carbon.HIToolbox
 
 final class Tray: NSPanel {
     override var canBecomeKey: Bool {true}
+    #if ISOLATED_TESTS
+    override func beginSheet(_ sheetWindow: NSWindow, completionHandler handler: ((NSApplication.ModalResponse) -> Void)? = nil) {
+        IsolatedWindows.prepare(sheetWindow)
+        super.beginSheet(sheetWindow, completionHandler: handler)
+    }
+    #endif
 }
 private let pressed: EventHandlerUPP = { _, event, _ in
     guard let event else {return OSStatus(eventNotHandledErr)}
@@ -24,6 +31,14 @@ private let pressed: EventHandlerUPP = { _, event, _ in
 }
 
 @MainActor final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSWindowDelegate {
+    @Published var interfaceLocked = false
+    @Published var authContext: LAContext?
+    var clearTimer: Timer?
+    var clearRevision: Int?
+    #if PREVIEW
+    var simulatedAuthentication = false
+    var pasteTestTargets: [NSRunningApplication] = []
+    #endif
     @Published var skipNext = false { didSet { refreshStatus() } }
     @Published var expiryTarget: Clip?
     var outsidePanelClickMonitor: Any?
@@ -131,7 +146,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @Published var settingsPage = 0
     let updates = UpdateChecker()
     private var updateTimer: Timer?
-    var destination: NSRunningApplication?
+    @Published var destination: NSRunningApplication?
     var expiry: Timer?
     var installedHandler = false
     let archive: Archive
@@ -180,19 +195,23 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         backdrop.layer?.cornerRadius = 19
         backdrop.layer?.cornerCurve = .continuous
         backdrop.layer?.masksToBounds = true
+        #if ISOLATED_TESTS
+        let host = IsolatedShelfHost(rootView: Shelf(model: self))
+        #else
         let host = NSHostingView(rootView: Shelf(model: self))
+        #endif
         host.sizingOptions = []
         host.frame = backdrop.bounds
         host.autoresizingMask = [.width, .height]
         backdrop.addSubview(host)
         panel.contentView = backdrop
-        monitor = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
+        let routeKey: (NSEvent) -> NSEvent? = { [weak self] event in
                 if let self, let capture = self.recordingKey, let window = self.settingsWindow,
-                   window.isKeyWindow, event.window === window, window.attachedSheet == nil {
+                   self.acceptsInput(window), event.window === window, window.attachedSheet == nil {
                     self.captureCombination(event, for: capture)
                     return nil
                 }
-                guard let self, self.panel.isKeyWindow, self.panel.attachedSheet == nil,
+                guard let self, event.window === self.panel, self.acceptsInput(self.panel), self.panel.attachedSheet == nil,
                      (self.panel.firstResponder as? NSTextView)?.hasMarkedText() != true else {return event}
                 let mods = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
                 if self.blocksDemoShortcut(event.keyCode, modifiers: mods) {
@@ -231,6 +250,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                     return nil
                 }
                 if mods.contains(.command) {
+                    if mods == .command, [kVK_Return, kVK_ANSI_KeypadEnter].contains(Int(event.keyCode)),
+                       let item = self.selected, item.recognizedText != nil, !self.demo {
+                        if !event.isARepeat { self.copyRecognizedText(item) }
+                        return nil
+                    }
                     if !self.previewing && !self.navigating {
                         // Repeating Command-Delete must never continue into history after clearing the field.
                         if !self.query.isEmpty && event.keyCode == kVK_Delete {
@@ -305,6 +329,14 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                 }
                 return nil
         }
+        #if ISOLATED_TESTS
+        monitor = IsolatedWindows.monitor(routeKey)
+        #else
+        monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown, handler: routeKey)
+        #endif
+        observePrivacy()
+        NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(frontmostChanged),
+            name: NSWorkspace.didActivateApplicationNotification, object: nil)
         loadState()
         #if !PREVIEW
         updates.checkIfDue()
@@ -315,6 +347,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         expiry = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pruneHistory() }
         }
+        guard !interfaceLocked, demo || locked || prefs.silentLaunch != true else { return }
         let launchID = presentationID
         DispatchQueue.main.async { [weak self] in
             guard let self, self.presentationID == launchID else { return }
@@ -355,7 +388,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             var spec = EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32(kEventHotKeyPressed))
             installedHandler = InstallEventHandler(GetApplicationEventTarget(), pressed, 1, &spec, nil, nil) == noErr
         }
+        #if ISOLATED_TESTS
+        let key = IsolatedWindows.panelKey
+        #else
         let key = prefs.hotkey
+        #endif
         if let old = hotKey { UnregisterEventHotKey(old); hotKey = nil }
         let registered = installedHandler && RegisterEventHotKey(UInt32(key.1), UInt32(key.2),
             EventHotKeyID(signature: 0x4D454D4F, id: 1), GetApplicationEventTarget(),
@@ -380,7 +417,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if let old = captureHotKey { UnregisterEventHotKey(old); captureHotKey = nil }
         captureKeyAvailable = false
         let key = prefs.captureKey
-        guard !demo, installedHandler else { return }
+        guard !demo, installedHandler, key.2 != 0 else { return }
         captureKeyAvailable = RegisterEventHotKey(UInt32(key.1), UInt32(key.2),
             EventHotKeyID(signature: 0x4D454D4F, id: 2), GetApplicationEventTarget(), 0, &captureHotKey) == noErr
     }
@@ -399,10 +436,15 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             firstRecordingPrompt = true
             return
         }
+        if interfaceLocked && !recording {
+            requestAccess { [weak self] in self?.record(); self?.lockIfHidden() }
+            return
+        }
         let enabling = !recording
+        if enabling { prefs.manuallyPaused = nil }
         cancelResume()
         setRecording(enabling)
-        let message = enabling ? "已继续记录" : "已暂停记录。退出后再次启动会继续记录。"
+        let message = enabling ? "已继续记录" : pauseMessage
         if panel?.isVisible == true { note = message }
         else { feedback.display(message) }
     }
@@ -467,7 +509,14 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return
         }
         guard Clipboard.allowsReading(pb, app: app?.bundleIdentifier ?? "") else { return }
+        scheduleAutoClear(count)
         if consumeSkip() { return }
+        let types = pb.types ?? []
+        if types.contains(.fileURL) {
+            guard prefs.records(.files) else { return }
+        } else if !prefs.records(.picture) && (types.contains(.png) || types.contains(.tiff)) {
+            return
+        }
         var partial: String?
         guard var clip = Clipboard.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用",
                                   partial: { partial = $0 }, rejected: { reason in
@@ -476,6 +525,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             self.feedback.display(self.capacityWarning, success: false)
         }),
               recording, lastChange == count, pb.changeCount == count else {return}
+        guard prefs.accepts(clip) else { return }
+        if prefs.filterSensitive == true && clip.containsSensitiveText {
+            feedback.display("已跳过可能敏感的文字")
+            return
+        }
         clip.sourceIcon = app?.icon
         if insertClip(clip), let partial { feedback.display(partial, success: false) }
     }
@@ -512,6 +566,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         cancelPanelPresentation()
         stopMonitoringPanelClicks()
         panel.orderOut(nil)
+        lockIfHidden()
         endSelection()
         closePreview()
         if restoringFocus && wasKey { restoreFocus(to: destination) }
@@ -550,16 +605,20 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         focus += 1
     }
     @discardableResult func choose(_ clip: Clip, copyOnly: Bool = false, plainOnly: Bool? = nil, sequenceID: UUID? = nil) -> Bool {
-        guard !locked, !clip.expired else { return false }
+        guard !interfaceLocked, !locked, !clip.expired else { return false }
         if demo { note = "示例不会写入剪贴板。点「开启记录」开始使用。"; return false }
         let plain = plainOnly ?? prefs.plainByDefault ?? false
-        if !copyOnly {
+        if !copyOnly && prefs.directPaste {
             guard clip.files.isEmpty || clip.availableFiles == clip.files else {
                 reportPasteFailure("找不到原文件")
                 return false
             }
             poll()
             let target = sequenceID == nil ? destination : sequenceTarget
+            if sequenceID != nil, destination?.processIdentifier != target?.processIdentifier, ownsForeground {
+                reportPasteFailure("请回到创建队列的应用后继续")
+                return false
+            }
             return paste(clip, plainOnly: plain, to: target, sequenceID: sequenceID)
         }
         if !clip.files.isEmpty, offerAvailableFiles(clip, reveal: false) { return false }

@@ -12,12 +12,33 @@ enum LocalOCR {
                 let languages = ["zh-Hans", "zh-Hant", "en-US"].filter(supported.contains)
                 if !languages.isEmpty { request.recognitionLanguages = languages }
                 try VNImageRequestHandler(data: data, options: [:]).perform([request])
-                let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-                return .finished(lines.joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines))
+                let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first }
+                let text = lines.map(\.string).joined(separator: "\n").trimmingCharacters(in: .whitespacesAndNewlines)
+                return .finished(text, lines: text.isEmpty ? [] : lines)
             } catch {
                 return .failed
             }
         }
+    }
+}
+
+extension Clip.Recognition {
+    // Keep Vision's original string indices. The search index may have folded or truncated the text.
+    func highlightBoxes(for query: String) -> [CGRect] {
+        guard case let .finished(_, lines) = self, !query.isEmpty else { return [] }
+        var boxes: [CGRect] = []
+        for line in lines {
+            let text = line.string
+            for hit in MatchNavigator.ranges(text, query) {
+                guard let range = Range(hit, in: text),
+                      let observation = try? line.boundingBox(for: range) else { continue }
+                let box = observation.boundingBox.intersection(CGRect(x: 0, y: 0, width: 1, height: 1))
+                guard !box.isEmpty else { continue }
+                boxes.append(box)
+                if boxes.count == 256 { return boxes }
+            }
+        }
+        return boxes
     }
 }
 

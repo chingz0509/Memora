@@ -1,6 +1,22 @@
 import AppKit
 
 @MainActor extension Controller {
+    func acceptsInput(_ window: NSWindow) -> Bool {
+        #if ISOLATED_TESTS
+        return IsolatedWindows.acceptsInput(window)
+        #else
+        return window.isKeyWindow
+        #endif
+    }
+
+    // A pinned panel can be reused from a different app without another show().
+    @objc func frontmostChanged(_ notification: Notification) {
+        guard keepOpen, panel?.isVisible == true, !interfaceLocked,
+              let app = notification.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication,
+              let target = externalTarget(app) else { return }
+        destination = target
+    }
+
     static let shelfHeight: CGFloat = 264
 
     static func panelFrame(in rect: NSRect) -> NSRect {
@@ -47,7 +63,7 @@ import AppKit
     }
 
     private func monitorOutsidePanelClicks() {
-        #if !PREVIEW
+        #if !PREVIEW && !ISOLATED_TESTS
         guard outsidePanelClickMonitor == nil else { return }
         outsidePanelClickMonitor = NSEvent.addGlobalMonitorForEvents(
             matching: [.leftMouseDown, .rightMouseDown, .otherMouseDown]
@@ -89,6 +105,9 @@ import AppKit
     func show() { show(from: targetApp) }
 
     func restoreFocus(to target: NSRunningApplication?) {
+        #if ISOLATED_TESTS
+        return
+        #else
         guard let target, !target.isTerminated, ownsForeground else { return }
         if #available(macOS 14.0, *) {
             NSApp.yieldActivation(to: target)
@@ -96,6 +115,7 @@ import AppKit
         } else {
             target.activate(options: [])
         }
+        #endif
     }
 
     var ownsForeground: Bool {
@@ -103,7 +123,11 @@ import AppKit
     }
 
     private func show(from origin: NSRunningApplication?) {
-        guard let panel, !screenshot.active else { return }
+        guard let panel, !screenshot.active else { lockIfHidden(); return }
+        if interfaceLocked {
+            requestAccess { [weak self] in self?.show(from: origin) }
+            return
+        }
         cancelPanelPresentation()
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         for owner in [panel, settingsWindow].compactMap({ $0 }) {
@@ -140,7 +164,7 @@ import AppKit
             self.settlingPanel = false
             guard !self.screenshot.active, panel.attachedSheet == nil,
                   self.settingsWindow?.isKeyWindow != true, !panel.isMiniaturized,
-                  !panel.isKeyWindow || !panel.isVisible || NSApp.isHidden else { return }
+                  !self.acceptsInput(panel) || !panel.isVisible || NSApp.isHidden else { return }
             if let origin, let current = self.targetApp, current.processIdentifier != origin.processIdentifier {
                 self.dismissUnpinnedPanel()
                 return
@@ -151,12 +175,16 @@ import AppKit
     }
 
     private func focusPanel(_ panel: NSPanel) {
-        #if !PREVIEW
+        #if (!PREVIEW || PASTE_FOCUS_TESTS) && !ISOLATED_TESTS
         if #available(macOS 14.0, *) { NSApp.activate() }
         else { NSApp.activate(ignoringOtherApps: true) }
         #endif
+        #if ISOLATED_TESTS
+        IsolatedWindows.show(panel)
+        #else
         panel.orderFrontRegardless()
         panel.makeKeyAndOrderFront(nil)
+        #endif
         focus += 1
     }
 }

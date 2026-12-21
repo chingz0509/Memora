@@ -112,6 +112,13 @@ struct ShortcutControls: View {
                 .help(editing ? "按 Esc 取消" : "点击更改快捷键")
                 .disabled(action == .screenshot && model.demo)
                 .contextMenu {
+                    if action == .screenshot {
+                        Button("关闭快捷键") {
+                            model.prefs.customCaptureKey = nil
+                            model.prefs.captureShortcut = 3
+                            model.installCaptureKey()
+                        }
+                    }
                     Button("恢复默认") { model.setCombination(nil, for: action) }
                         .disabled(label == action.defaultKey.label)
                 }
@@ -126,7 +133,7 @@ struct ShortcutControls: View {
                 Button("重试", action: model.retryPanelKey)
             }
         }
-        if !model.demo && !model.captureKeyAvailable {
+        if !model.demo && model.prefs.captureKey.2 != 0 && !model.captureKeyAvailable {
             Text("区域截图快捷键不可用。").foregroundStyle(.orange)
         }
     }

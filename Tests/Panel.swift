@@ -76,13 +76,15 @@ import CryptoKit
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let key = SymmetricKey(size: .bits256)
-        var canSave = false
+        var canSave = true
         let archive = Archive(url: folder.appendingPathComponent("test.enc")) { _ in
             guard canSave else { throw VaultError.unavailable }
             return key
         }
         let model = Controller(archive: archive)
         model.restore(Preferences(started: true))
+        precondition(!model.locked)
+        canSave = false
         model.insertClip(.plain("retry", from: "test"))
         precondition(!model.writer.flush())
         for _ in 0..<50 where !model.saveFailed { try await Task.sleep(for: .milliseconds(20)) }
@@ -150,7 +152,7 @@ import CryptoKit
         precondition(shot.source == "区域截图" && shot.identity == photo.identity && !model.panel.isVisible)
         model.poll()
         precondition(model.history.clips.count == 1 && model.history.clips.first?.id == shot.id)
-        for _ in 0..<600 where model.recognizing { try? await Task.sleep(for: .milliseconds(100)) }
+        for _ in 0..<1800 where model.recognizing { try? await Task.sleep(for: .milliseconds(100)) }
         precondition(model.history.search("截图 东京 MEMORA", tab: .history).count == 1)
         model.clearHistory()
         let excludedChange = board.changeCount
@@ -240,7 +242,11 @@ import CryptoKit
 
     @MainActor static func main() {
         setbuf(stdout, nil)
+        #if ISOLATED_TESTS
+        let app = IsolatedApplication.shared
+        #else
         let app = NSApplication.shared
+        #endif
         let folder = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         defer { try? FileManager.default.removeItem(at: folder) }
         let key = SymmetricKey(size: .bits256)
@@ -253,22 +259,63 @@ import CryptoKit
             board.releaseGlobally()
             return
         }
+        #if ISOLATED_TESTS
+        IsolatedWindows.configure(app)
+        #else
         app.setActivationPolicy(.accessory)
+        #endif
         app.delegate = model
         Task { @MainActor in
             func settle() async {
                 try? await Task.sleep(nanoseconds: 300_000_000)
             }
-            await settle()
-            let panel = model.panel!
+            for _ in 0..<20 where model.panel?.isVisible != true || model.settlingPanel {
+                await settle()
+            }
+            guard let panel = model.panel, panel.isVisible else {
+                print("Timed out waiting for initial panel presentation")
+                exit(1)
+            }
+            #if !ISOLATED_TESTS
             // Wait for the WindowServer to finish displaying the non-activating panel.
             for _ in 0..<10 where !panel.occlusionState.contains(.visible) {
                 await settle()
             }
-            @MainActor func key(_ code: UInt16, _ chars: String, _ mods: NSEvent.ModifierFlags = []) {
+            #endif
+            @MainActor func requireTarget(_ phase: String, line: UInt = #line) {
+                guard panel.isVisible, model.acceptsInput(panel), panel.attachedSheet == nil else {
+                    print("Input interrupted at line", line, phase, "visible:", panel.isVisible, "key:", panel.isKeyWindow, "sheet:", panel.attachedSheet != nil)
+                    board.releaseGlobally()
+                    exit(1)
+                }
+            }
+            @MainActor func waitForPanel(line: UInt = #line) async {
+                for _ in 0..<80 {
+                    if panel.attachedSheet == nil && panel.isVisible && model.acceptsInput(panel) {
+                        // Don't dispatch into the same run-loop cycle that detached a sheet.
+                        await Task.yield()
+                        requireTarget("after sheet", line: line)
+                        return
+                    }
+                    try? await Task.sleep(for: .milliseconds(40))
+                }
+                requireTarget("sheet timeout", line: line)
+            }
+            @MainActor func cancelSheet(line: UInt = #line) async {
+                guard let sheet = panel.attachedSheet, sheet.isVisible else {
+                    fatalError("Missing sheet at line \(line)")
+                }
+                let escape = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: sheet.windowNumber,
+                    context: nil, characters: "\u{1b}", charactersIgnoringModifiers: "\u{1b}",
+                    isARepeat: false, keyCode: 53)!
+                app.sendEvent(escape)
+                await waitForPanel(line: line)
+            }
+            @MainActor func key(_ code: UInt16, _ chars: String, _ mods: NSEvent.ModifierFlags = [], line: UInt = #line) {
                 // A nonactivating panel may lose focus while a UI test is running.
                 // Never send synthetic keys to another window.
-                precondition(panel.isKeyWindow, "Cannot target the test panel")
+                requireTarget("key", line: line)
                 app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: mods,
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                     context: nil, characters: chars, charactersIgnoringModifiers: chars,
@@ -276,9 +323,13 @@ import CryptoKit
             }
             let button = model.status.button!
             @MainActor func checkPanel(_ phase: String) {
+                #if ISOLATED_TESTS
+                let visible = panel.isVisible && panel.screen != nil
+                #else
                 let visible = panel.isVisible && panel.occlusionState.contains(.visible)
+                #endif
                 print(phase, "visible:", visible, "key:", panel.isKeyWindow, "frame:", panel.frame)
-                guard visible, panel.isKeyWindow, model.demo, !model.recording else { exit(1) }
+                guard visible, model.acceptsInput(panel), model.demo, !model.recording else { exit(1) }
             }
             checkPanel("Launch")
             for code: UInt16 in [7, 8, 9] {
@@ -308,7 +359,7 @@ import CryptoKit
                     context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
                     isARepeat: false, keyCode: 36)!
                 app.sendEvent(enter)
-                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                await waitForPanel()
                 precondition(model.groups.first?.name == "Travel", "Return didn't create the group")
                 precondition(panel.attachedSheet == nil, "Group sheet didn't close")
                 model.tab = .group(model.groups.first!.id)
@@ -350,12 +401,14 @@ import CryptoKit
                 await settle()
                 precondition(panel.attachedSheet != nil && model.detailTarget?.id == rich.id)
                 model.detailTarget = nil
-                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                await waitForPanel()
                 precondition(panel.attachedSheet == nil)
                 model.keepOpen = true
+                model.show() // Copy before the delayed launch retry fires.
                 model.choose(rich, copyOnly: true)
                 await settle()
-                precondition(panel.isVisible && board.string(forType: .string) == "first")
+                precondition(panel.isVisible && model.acceptsInput(panel))
+                precondition(!model.settlingPanel && board.string(forType: .string) == "first")
                 model.keepOpen = false
                 model.show()
                 await settle()
@@ -371,7 +424,7 @@ import CryptoKit
                 for _ in 0..<5 where panel.attachedSheet == nil { await settle() }
                 precondition(model.deletion?.action == .single && panel.attachedSheet != nil && model.history.clips.count == 2)
                 model.deletion = nil
-                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                await waitForPanel()
                 precondition(panel.attachedSheet == nil && model.history.clips.count == 2)
                 model.select(1)
                 key(8, "c", .command)
@@ -410,16 +463,16 @@ import CryptoKit
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: memo.windowNumber,
                     context: nil, characters: "\r", charactersIgnoringModifiers: "\r",
                     isARepeat: false, keyCode: 36)!)
-                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                await waitForPanel()
                 precondition(model.selected?.memo == "Weekend" && panel.attachedSheet == nil, "Memo not saved")
                 model.datePickerOpen = true
                 await settle()
                 precondition(panel.attachedSheet != nil)
                 model.datePickerOpen = false
-                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                await waitForPanel()
                 model.openSettings()
                 await settle()
-                guard let settings = model.settingsWindow, settings.isKeyWindow else { fatalError("Missing settings") }
+                guard let settings = model.settingsWindow, model.acceptsInput(settings) else { fatalError("Missing settings") }
                 model.recordingKey = .panel
                 app.sendEvent(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [.control,.option],
                     timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: settings.windowNumber,
@@ -433,6 +486,7 @@ import CryptoKit
                 await settle()
                 precondition(panel.attachedSheet != nil)
                 model.expiryTarget = nil
+                await waitForPanel()
                 print("Bottom panel placement, undo, pin, note sheet, calendar, expiry and settings shortcut recorder passed")
                 board.releaseGlobally()
                 app.terminate(nil)
@@ -459,7 +513,16 @@ import CryptoKit
                 key(53, "\u{1b}")
                 await settle()
                 precondition(model.discardPrompt && model.draft != nil)
+                await cancelSheet()
+                await settle()
+                precondition(!model.discardPrompt && model.draft == "Edited\ncopy")
+                precondition((panel.firstResponder as? NSTextView)?.string == model.draft,
+                             "Continue editing must return focus to the draft")
+                key(53, "\u{1b}")
+                await settle()
+                precondition(model.discardPrompt && panel.attachedSheet != nil)
                 model.discardDraft()
+                await waitForPanel()
                 await settle()
                 precondition(model.draft == nil && panel.isVisible && board.changeCount == before)
                 key(14, "e", .command)
@@ -473,16 +536,23 @@ import CryptoKit
                 precondition(model.kind == nil)
                 @MainActor func clickCard(_ number: Int, flags: NSEvent.ModifierFlags) async {
                     // Like key(), target the nonactivating test panel even after the editor closed.
-                    precondition(panel.isVisible && panel.isKeyWindow, "Cannot target the test panel for a click")
+                    requireTarget("before click")
                     let point = NSPoint(x: 100 + number * 234, y: 125)
+                    panel.contentView?.layoutSubtreeIfNeeded()
                     for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                         let event = NSEvent.mouseEvent(with: type, location: point, modifierFlags: flags,
                             timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: panel.windowNumber,
                             context: nil, eventNumber: 0, clickCount: 1, pressure: 1)!
+                        #if ISOLATED_TESTS
+                        panel.sendEvent(event)
+                        #else
                         app.postEvent(event, atStart: false)
+                        #endif
                     }
                     // SwiftUI waits for the system double-click interval before committing a plain tap.
                     try? await Task.sleep(for: .seconds(max(0.65, NSEvent.doubleClickInterval + 0.35)))
+                    requireTarget("after click")
+                    print("Clicked", number, flags.rawValue, "index", model.index, "selected", model.markedIDs.count)
                 }
                 await clickCard(0, flags: .command)
                 precondition(model.selecting && model.markedIDs.count == 1, "Cmd-click failed")
@@ -500,15 +570,33 @@ import CryptoKit
                 precondition(model.deletion?.count == 2 && model.history.clips.count == 2)
                 for _ in 0..<5 where panel.attachedSheet == nil { await settle() }
                 precondition(panel.attachedSheet != nil, "Missing confirmation sheet")
-                model.deletion = nil
-                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
-                precondition(panel.attachedSheet == nil && model.history.clips.count == 2)
+                await cancelSheet()
+                precondition(model.deletion == nil && panel.attachedSheet == nil && model.history.clips.count == 2)
+                precondition(model.selecting && model.markedIDs.count == 2)
+                #if ISOLATED_TESTS
+                // Exercise the deferred resignation callback with a live selection.
+                // A re-open supersedes it. An ordinary switch away clears selection.
+                let loss = Notification(name: NSWindow.didResignKeyNotification, object: panel)
+                model.windowDidResignKey(loss)
+                model.show()
+                await settle()
+                requireTarget("stale resignation")
+                precondition(model.selecting && model.markedIDs.count == 2)
+                model.windowDidResignKey(loss)
+                await settle()
+                precondition(!panel.isVisible && !model.selecting && model.markedIDs.isEmpty)
+                precondition(model.history.clips.count == 2)
+                model.show()
+                await settle()
+                requireTarget("reopened after focus loss")
+                print("Stale resignation preserved both selections, ordinary focus loss dismissed and reset selection")
+                #endif
                 model.endSelection()
                 model.linkRequest = model.history.clips.first(where: { $0.kind == .link })
                 for _ in 0..<5 where panel.attachedSheet == nil { await settle() }
                 precondition(panel.attachedSheet != nil && model.fetchingLinks.isEmpty, "Missing link consent sheet")
                 model.linkRequest = nil
-                for _ in 0..<5 where panel.attachedSheet != nil { await settle() }
+                await waitForPanel()
                 precondition(panel.attachedSheet == nil && model.fetchingLinks.isEmpty)
                 print("Link consent and cancellation without a network request passed")
                 print("Editor focus, selection, cancellation, copy shortcut and batch confirmation passed")
@@ -572,7 +660,7 @@ import CryptoKit
                 precondition(button.sendAction(button.action!, to: button.target))
                 await settle()
                 checkPanel("Status action \(i)")
-                precondition(panel.frame.maxY == panel.screen!.visibleFrame.maxY - 8)
+                precondition(panel.frame.minY == panel.screen!.visibleFrame.minY + 16)
             }
             model.dismiss()
             await settle()
@@ -586,6 +674,14 @@ import CryptoKit
             model.toggle()
             await settle()
             checkPanel("Shortcut callback")
+            let beforeSetup = board.changeCount
+            model.record()
+            for _ in 0..<10 where panel.attachedSheet == nil { await settle() }
+            precondition(panel.attachedSheet != nil && model.demo && !model.recording)
+            model.firstRecordingPrompt = false
+            await waitForPanel()
+            precondition(model.demo && !model.recording && board.changeCount == beforeSetup)
+            print("First-use sheet and cancellation without recording passed")
             await testReliability(model, board: board)
             try! await testSaveFailure()
             let afterReliability = board.changeCount
@@ -615,6 +711,7 @@ import CryptoKit
             key(18, "1", .command)
             precondition(model.selected?.content == "item 7")
             print("Filtered shortcuts, ninth result, favorites and out-of-bounds passed")
+            model.dismiss()
             model.show()
             await settle()
             let url = URL(fileURLWithPath: "Resources/Fuji.png").standardizedFileURL
@@ -633,11 +730,17 @@ import CryptoKit
             model.poll()
             let imageID = model.selected!.id
             model.query = "东京 MEMORA 图片"
-            for _ in 0..<200 where model.recognizing { await settle() }
+            for _ in 0..<600 where model.recognizing { await settle() }
             guard let result = model.selected, result.id == imageID, let text = result.recognizedText else {
                 fatalError("Vision recognition or search failed: \(model.history.clips.first!.recognition)")
             }
-            print("OCR result matched both keywords")
+            let tokyo = result.recognition.highlightBoxes(for: "东京")
+            let memora = result.recognition.highlightBoxes(for: "memora")
+            precondition(tokyo.count == 1 && memora.count == 1 && tokyo[0].maxX < memora[0].minX)
+            precondition(result.recognition.highlightBoxes(for: "东京 MEMORA 图片") == tokyo + memora)
+            precondition(result.recognition.highlightBoxes(for: "图片").isEmpty)
+            precondition(result.recognition.highlightBoxes(for: "").isEmpty)
+            print("OCR result matched both keywords and located them separately in the image")
             model.show()
             await settle()
             model.query = "东京"
@@ -645,7 +748,7 @@ import CryptoKit
             key(16, "y", .command)
             await settle()
             precondition(model.previewing, "Preview key window: \(panel.isKeyWindow), query: \(model.query)")
-            model.copyRecognizedText(result)
+            key(36, "\r", .command)
             model.poll()
             precondition(!panel.isVisible && board.string(forType: .string) == text)
             precondition(model.history.clips.first?.identity == photo.identity)
@@ -659,7 +762,7 @@ import CryptoKit
             model.history.insert(photo)
             model.recognizeNextImage()
             model.clearHistory()
-            for _ in 0..<200 where model.recognizing { await settle() }
+            for _ in 0..<600 where model.recognizing { await settle() }
             precondition(!model.recognizing && model.history.clips.isEmpty)
             model.recording = false
             print("File preview, Vision, OCR search, text copy, original image and stale result passed")

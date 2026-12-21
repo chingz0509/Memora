@@ -37,6 +37,12 @@ ditto -c -k --keepParent "$app" "$release_zip"
 shasum -a 256 "$release_zip"
 ```
 
+## 本地打包与隔离测试
+
+运行 `zsh Tools/Distribution.command --preview`，在 `build/distribution` 中生成并检查仅供本地使用的临时签名通用 DMG。正式签名沿用应用的 `MEMORA_SIGNING_IDENTITY`，公证钥匙串配置 `MEMORA_NOTARY_PROFILE` 默认为 `Memora`。`--check` 会联网检查公证凭据，只有 `--notarize` 会提交镜像。
+
+运行 `zsh test.command --panel --isolated` 和 `zsh Tests/Launch.command --isolated`，使用不申请前台焦点的窗口和独立剪贴板。要验证两个示例编辑器之间的焦点切换，先执行 `zsh Tests/PasteFocus.command --build`，桌面空闲时再用 `--run`。没有辅助功能授权时会检查粘贴受阻后剪贴板是否保持不变。正式应用的权限仍需在 /Applications 中单独验证。
+
 ## 交互测试
 
 只有在可以占用桌面时，才运行 `zsh test.command --panel --interactive`。它会额外打开小面板、预览和设置窗口，测试真实的键盘焦点、点击和弹窗交互。

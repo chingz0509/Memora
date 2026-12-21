@@ -37,6 +37,12 @@ ditto -c -k --keepParent "$app" "$release_zip"
 shasum -a 256 "$release_zip"
 ```
 
+## Local packaging and test drivers
+
+Run `zsh Tools/Distribution.command --preview` to build and verify an ad hoc Universal DMG under `build/distribution`. Keep it local. The signed path uses the same `MEMORA_SIGNING_IDENTITY` as the app and the keychain profile `MEMORA_NOTARY_PROFILE` (default `Memora`). Only `--check` and `--notarize` contact the notary service. Only `--notarize` submits the image.
+
+Use `zsh test.command --panel --isolated` and `zsh Tests/Launch.command --isolated` for inactive windows and private pasteboards. To test real focus changes with two sample editors, build with `zsh Tests/PasteFocus.command --build` and run with `--run` on an idle desktop. Without Accessibility permission the test checks that paste leaves the clipboard intact. Verify actual app permissions separately in /Applications.
+
 ## Interaction tests
 
 Run `zsh test.command --panel --interactive` only when the desktop is available. It also opens a compact panel, previews and settings to test keyboard focus, clicks and sheets.

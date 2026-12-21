@@ -13,7 +13,7 @@ import CryptoKit
         let model = Controller(archive: archive)
         model.pasteboard = board
         model.panel = Tray(contentRect: .zero, styleMask: [.nonactivatingPanel, .borderless], backing: .buffered, defer: false)
-        let old = Data(#"{"started":true,"persist":false,"days":7,"limit":100,"resume":false,"manuallyPaused":true,"paste":false,"shortcut":0,"excluded":{}}"#.utf8)
+        let old = Data(#"{"started":true,"persist":true,"days":7,"limit":100,"resume":false,"manuallyPaused":true,"paste":false,"shortcut":0,"excluded":{}}"#.utf8)
         let prefs = try JSONDecoder().decode(Preferences.self, from: old)
         precondition(prefs.pauseUntil == nil)
         let initial = board.changeCount
@@ -97,6 +97,9 @@ import CryptoKit
         print("Demo isolation, draft copy, path copy, missing originals, OCR and TIFF to PNG passed")
 
         model.restoreRecording()
+        precondition(!model.recording && !model.prefs.shouldResume)
+        model.prefs.resume = true
+        model.record()
         precondition(model.recording)
         model.pause(until: Date().addingTimeInterval(0.35))
         precondition(!model.recording && model.timer == nil && model.resumeTimer != nil)

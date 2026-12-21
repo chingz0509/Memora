@@ -9,11 +9,20 @@
 Memora 0.6.9 (build 24) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/en/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
-2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording), confirm the default to keep history on this Mac, or choose to keep only favorites. Memora discards the samples and captures new copies. If macOS requests paste permission, Memora needs it to read new clips.
+2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording), choose how to store clips and confirm. Login, automatic recording and direct paste are separate choices. Cancel to keep exploring the demo. If macOS requests paste permission, Memora needs it to read new clips.
 3. Copy two lines of ordinary text in Notes, about a second apart. Press ⇧⌘V to bring up the panel at the bottom of the screen, or click the menu bar icon. Type a keyword and use the arrow keys to select a card.
 4. Press Return or double-click to paste into the previous app. Allow direct paste in macOS when prompted, then press Return again. Use ⌘C or **复制到剪贴板** to copy only.
 
 If the panel shortcut is unavailable, click the menu bar M. Quit the app using that shortcut and click **重试** (Retry), or click **更换快捷键…** (Change shortcut) to choose another combination. Both options work before you start recording.
+
+## Everyday use in 0.7.0 (build 25, source build)
+
+- History is encrypted on this Mac by default. Choose **只保留收藏** to keep favorites or **退出时清空** to clear everything on quit. Turn off direct paste to copy with Return, double-click, ⌘1–9 or the queue, then press ⌘V in the destination app.
+- Search for 文案定稿 with wenan, wa or 文稿. Literal matches rank above phonetic and nearby-character matches. Use full type names such as 文本 for category searches. Search terms still combine with AND. Phonetic and loose matching cover the first 512 characters of the main text and another 512 across notes, titles and recognized text. Literal search covers the full content. Characters with multiple readings can be ambiguous.
+- The footer shows what Return does. On an image with recognized text, press ⌘↩ to copy the text or Return to use the original image. In the editor, ⌘↩ still copies your edits.
+- Under **设置 → 隐私 → 收录类型**, select text, links, images, files or colors. Mixed groups containing a disabled type are skipped. Disabling images stops recording screenshots. You can still capture a region to the system clipboard.
+- Original format preserves the order of multiple text, link and image items. A group of images previews and recognizes the first image. Plain text joins the text portions with newlines. Links can store both their original display text and URL. Use **复制网址** for the address alone.
+- A group allows up to 100 items, 512 KiB of text including URLs and 16 MiB of images in total. Details show when format data was dropped. File groups are supported separately. Independent files mixed with other items are skipped with a warning.
 
 ## Organization and protection (0.6.7 build 22 and later)
 
@@ -164,12 +173,12 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 | ⌘C | Copy a card or combine multiple checked clips |
 | ⌘Z | Undo the latest deletion within 30 seconds while browsing cards |
 | ⌘N | Create a text clip |
-
 | ⌘P | Toggle pinning |
 | ⌃⌥⌘V | Next item in an active sequence |
 | ⌘D | Star or unstar the selection |
 | ⇧⌘D | Add to or remove from Work |
-| ⌘E / ⌘Return | Edit a copy / copy the edited text |
+| ⌘E | Edit the selected content |
+| ⌘Return | Copy recognized image text or copy the edits in the editor |
 | Command-click / Shift-click | Select individual clips / a range |
 | ⌘A | Select all results in selection mode |
 | ⌘⌫ | Clear a query while typing. On cards, delete with confirmation for favorites, grouped clips or multiple clips |
@@ -178,7 +187,7 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 
 ## Recording and startup
 
-After you first enable recording, Memora starts recording on each launch. Click the green dot to pause or **继续记录** to resume. Hiding and reopening the panel preserves a manual pause. Launch at login is off by default.
+Recording starts automatically by default after setup. Change this in General settings. Existing preferences and previously saved pauses are respected. Click the green dot to pause for this run or **继续记录** to resume. Launch at login is off by default.
 
 Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60 minutes. Recording and screenshot collection stop until the deadline. Click **继续记录** to resume early, or cancel the timer to stay paused until you quit. A timed pause keeps its deadline when Memora restarts.
 
@@ -186,7 +195,7 @@ Memora saves history locally by default. See [privacy and storage](privacy.en.md
 
 ## Supported formats
 
-Memora saves plain text up to 512 KiB, HTTP(S) links, six-digit hex colors and PNG or TIFF images up to 16 MiB and 24 megapixels. RTF and HTML share an additional 2 MiB per clip. Memora tries RTF first and skips formats that exceed the remaining budget. It can extract text from RTF alone or basic text from UTF-8 HTML without loading a webpage. Files take precedence over text, then images. A clip stores up to 100 file paths. Moving or deleting an original file may break reuse. Links can include a title and site icon. The photo previews in demo mode are bundled examples.
+Memora saves plain text up to 512 KiB, HTTP(S) links, six-digit hex colors and PNG or TIFF images up to 16 MiB and 24 megapixels. RTF and HTML share an additional 2 MiB per clip. Memora tries RTF first and skips formats that exceed the remaining budget. It can extract text from RTF alone or basic text from UTF-8 HTML without loading a webpage. A clip stores up to 100 file paths. Moving or deleting an original file may break reuse. Links can include a title and site icon. The photo previews in demo mode are bundled examples.
 
 Memora checks about every 20 ms for 1.5 seconds after recording starts or a change is detected, then about every 60 ms. Copies overwritten between checks may still be missed. There is no device sync or unattended installation in this beta.
 

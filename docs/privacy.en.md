@@ -16,6 +16,14 @@ Starting with 0.5.1, Memora requests the public GitHub release list, including p
 
 Memora stores your update preference, last successful check time, latest release information and skipped build locally. Turn off automatic checks to stop future background requests.
 
+## App Lock and timed cleanup (0.6.4 and later)
+
+App Lock is opt-in and uses [Mac authentication](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication). Memora receives no fingerprint or system password. The lock gates history and settings in the interface. Archive encryption, the system clipboard and other apps are separate. Turning the lock off also requires authentication. Recording and timers continue while locked.
+
+Optional sensitive filtering checks newly copied external text. It can make mistakes and does not inspect images or past history. Skipping, filtering and timed clearing are independent. Clipboard timers run while the app is running and may be delayed during sleep. An old timer cannot clear a new copy.
+
+Type filters affect new clips. Memora can read representations to identify a type. If you enable automatic clearing, it also applies to skipped, filtered or type-excluded copies.
+
 ## When Memora reads the clipboard
 
 On first launch, the panel shows built-in samples. Recording starts only when you opt in. You can exclude apps under **设置 → 隐私** (Settings → Privacy). Memora estimates the source by checking the foreground app. Switching apps quickly can lead to mistakes. Adding an exclusion does not remove existing clips.
@@ -44,9 +52,11 @@ Memora uses Apple Vision on the Mac to recognize text in recorded images. The re
 
 | Storage scope | Regular clips | Unstarred pinned, Work and custom group clips | Favorites |
 | --- | --- | --- | --- |
-
+| Session only | Cleared on quit | Cleared on quit | Cleared on quit |
 | Encrypted favorites only | Cleared on quit | Cleared on quit | No time limit |
 | Encrypt all clips | Seven days by default, configurable from 1–3650 days or no age limit | No time limit | No time limit |
+
+In session-only mode, clips, favorites and groups remain in memory. Switching to this mode removes the local archive after confirmation. Exported backups remain separate.
 
 Memora saves history on this Mac by default. You can switch to favorites only in History settings. After switching, unstarred clips remain available until you quit. In favorites-only mode, unstarring a clip removes it from the archive. Group names and order are saved.
 
@@ -84,7 +94,7 @@ The AES-GCM encrypted archive lives at `~/Library/Application Support/Memora/his
 
 Version 0.6.0 reads 0.5.3 archives and keeps your previous storage setting. Older versions cannot read archives containing custom groups. Save important content separately before downgrading and avoid clearing or overwriting the archive in the older app.
 
-Memora reads the keychain when opening or unlocking encrypted history and reuses the approved key during that run. If unlocking fails, recording pauses. Choose **解锁加密历史** (Unlock encrypted history) in History settings to retry and resume. If a write fails, check disk space and choose **重新保存** (Retry save) before quitting.
+Memora reads the keychain when opening or unlocking encrypted history and reuses the approved key during that run. If unlocking fails, recording pauses. Choose **解锁加密历史** (Unlock encrypted history) in History settings to retry. Automatic recording follows your startup preference. If a write fails, check disk space and choose **重新保存** (Retry save) before quitting.
 
 - **Clear all records** to remove history, favorites, Work clips, custom groups and the archive. Changes during confirmation cancel the operation. Recording continues if it was enabled.
 - Clearing history leaves the current system clipboard, backups and copies held by other apps intact.

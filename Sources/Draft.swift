@@ -79,6 +79,10 @@ struct DraftContext {
             item.html = nil
             item.companionImage = nil
             item.imageFirst = nil
+            item.pasteFormatsCapturedTogether = nil
+            item.parts = nil
+            item.linkLabel = nil
+            item.formatLimited = nil
             item.title = nil
             item.siteIcon = nil
             item.linkPreview = nil
@@ -107,6 +111,7 @@ struct DraftContext {
         refreshResults(keeping: item.id)
         let action = replacing ? "已更新原记录" : "已另存"
         switch prefs.storage {
+        case .session: note = action + "，退出后清空"
         case .favorites: note = action + (item.star ? "，收藏将在退出后保留" : "，加星后才会在退出时保留")
         case .all: note = replacing ? action : "已另存为新记录"
         }

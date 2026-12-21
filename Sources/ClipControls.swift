@@ -1,5 +1,32 @@
 import SwiftUI
 
+// These prompts can also disappear when history changes, a draft expires
+// or the app locks. A sheet avoids ending an NSAlert from inside SwiftUI's
+// layout pass, which can re-enter AppKit's display cycle during dismissal.
+struct PanelConfirmation: View {
+    let title: String
+    let message: String
+    var cancelTitle = "取消"
+    let confirmTitle: String
+    var destructive = true
+    let cancel: () -> Void
+    let confirm: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(title).font(.headline)
+            Text(message).fixedSize(horizontal: false, vertical: true)
+            HStack {
+                Spacer()
+                Button(cancelTitle, role: .cancel, action: cancel)
+                    .keyboardShortcut(.cancelAction)
+                Button(confirmTitle, role: destructive ? .destructive : nil, action: confirm)
+            }.padding(.top, 6)
+        }
+        .padding(20).frame(width: 380)
+    }
+}
+
 private struct SelectionPinButton: View {
     @ObservedObject var model: Controller
     var body: some View {
@@ -52,10 +79,10 @@ struct ClipMenu: View {
                     Button("收藏后移") { model.moveFavorite(clip, offset: 1) }
                 }
                 if clip.canPasteRichText {
-                    Button("按原格式粘贴  ⌥↩") {
+                    Button(model.prefs.directPaste ? "按原格式粘贴  ⌥↩" : "按原格式复制  ⌥↩") {
                         model.choose(clip, plainOnly: false)
                     }
-                    Button("粘贴纯文本  ⇧↩") {
+                    Button(model.prefs.directPaste ? "粘贴纯文本  ⇧↩" : "复制纯文本  ⇧↩") {
                         model.choose(clip, plainOnly: true)
                     }
                 }
@@ -177,9 +204,12 @@ struct ClipEditor: View {
         }
         .padding(18)
         .onAppear { editing = true }
-        .alert("丢弃未保存的修改？", isPresented: $model.discardPrompt) {
-            Button("继续编辑", role: .cancel) { editing = true }
-            Button("丢弃", role: .destructive) { model.discardDraft() }
+        .sheet(isPresented: $model.discardPrompt) {
+            PanelConfirmation(title: "丢弃未保存的修改？", message: "丢弃后无法恢复这次编辑，原记录不受影响。",
+                              cancelTitle: "继续编辑", confirmTitle: "丢弃", cancel: {
+                model.discardPrompt = false
+                editing = true
+            }, confirm: model.discardDraft)
         }
         .alert("更新原记录？", isPresented: $confirmReplace) {
             Button("取消", role: .cancel) {}

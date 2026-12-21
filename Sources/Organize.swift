@@ -73,8 +73,9 @@ struct ResultKey: Equatable {
         let sort = tab == .favorites ? favoriteSort : .recent
         let key = ResultKey(query: query, tab: tab, kind: kind, source: sourceFilter, interval: dateFilter.interval(), sort: sort, promote: prefs.promoteUsed == true)
         if let cached = resultCache, cached.key == key { return cached.items }
-        let matches = history.search(query, tab: tab, kind: kind, groups: groups, source: sourceFilter, interval: key.interval)
-        let results = sortedCards(matches, sort: sort)
+        let results = history.search(query, tab: tab, kind: kind, groups: groups, source: sourceFilter, interval: key.interval) {
+            self.sortedCards($0, sort: sort)
+        }
         resultCache = (key, results)
         return results
     }

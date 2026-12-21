@@ -69,6 +69,7 @@ struct Shelf: View {
                 Button("设置…", action: model.openSettings).keyboardShortcut(",")
                 Toggle("保持面板打开", isOn: $model.keepOpen)
             }
+            if model.prefs.appLock == true { Button("立即锁定", action: model.lockNow) }
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
         } label: {
             Image(systemName: "ellipsis")
@@ -355,6 +356,11 @@ struct Shelf: View {
         !model.storageMessage.isEmpty || model.accessDenied || !model.capacityWarning.isEmpty
     }
 
+    private var showsActions: Bool {
+        !model.demo && !model.selecting && model.selected != nil && !model.skipNext &&
+        model.undoBatch == nil && model.sequenceIDs.isEmpty && warningHeight == 0
+    }
+
     private var warningHeight: CGFloat {
         (hasStorageWarning ? 28 : 0) + (model.demo || !model.shortcutWarning.isEmpty ? 32 : 0)
     }
@@ -437,6 +443,9 @@ struct Shelf: View {
                     if model.sequenceSession != nil {
                         SequenceControls(model: model)
                     }
+                    if showsActions, model.sequenceSession == nil, !model.hasFilters, let clip = model.selected {
+                        CardActions(model: model, clip: clip)
+                    }
                 }
             }
         }
@@ -484,13 +493,14 @@ struct Shelf: View {
         } message: { request in
             Text(request.promptMessage)
         }
-        .alert("联网获取网页信息？", isPresented: Binding(
-            get: { model.linkRequest != nil }, set: { if !$0 { model.linkRequest = nil } }
-        ), presenting: model.linkRequest) { clip in
-            Button("取消", role: .cancel) {}
-            Button("获取") { model.fetchLink(clip) }
-        } message: { clip in
-            Text("将通过系统访问此完整网址及其资源，包括可能含有私人信息的参数。标题和图标随记录保存。\n" + String(clip.content.prefix(180)))
+        .sheet(item: $model.linkRequest) { clip in
+            PanelConfirmation(title: "联网获取网页信息？",
+                              message: "将通过系统访问此完整网址及其资源，包括可能含有私人信息的参数。标题和图标随记录保存。\n" + String(clip.content.prefix(180)),
+                              confirmTitle: "获取", destructive: false, cancel: { model.linkRequest = nil }, confirm: {
+                guard !model.interfaceLocked, model.linkRequest?.id == clip.id else { return }
+                model.linkRequest = nil
+                model.fetchLink(clip)
+            })
         }
         .alert("部分文件已失效", isPresented: Binding(
             get: { model.partialFiles != nil }, set: { if !$0 { model.partialFiles = nil } }

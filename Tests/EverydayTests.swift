@@ -11,6 +11,8 @@ import CryptoKit
         defer { board.releaseGlobally() }
         let key = SymmetricKey(size: .bits256)
         let archive = Archive(url: folder.appendingPathComponent("test.enc")) { _ in key }
+        try migration(board, folder, key)
+        try basics(board, archive)
         let model = Controller(archive: archive)
         model.panel = Tray(contentRect: .zero, styleMask: [.nonactivatingPanel,.borderless], backing: .buffered, defer: false)
         model.pasteboard = board
@@ -26,6 +28,72 @@ import CryptoKit
         capacity()
         model.feedback.hideMessage()
         print("Drafting, link metadata, mixed formats, pause, cleanup, drops, storage review and restore totals passed")
+    }
+
+    @MainActor static func migration(_ board: NSPasteboard, _ folder: URL, _ key: SymmetricKey) throws {
+        let raw = Data(#"{"started":true,"days":7,"limit":100,"excluded":{},"persist":false,"resume":false,"manuallyPaused":true,"paste":false,"appLock":true,"filterSensitive":true,"shortcut":1,"captureShortcut":3,"autoClearSeconds":30}"#.utf8)
+        let prefs = try JSONDecoder().decode(Preferences.self, from: raw)
+        let domain = "local.memora.preferences." + UUID().uuidString
+        let defaults = UserDefaults(suiteName: domain)!
+        defer { defaults.removePersistentDomain(forName: domain) }
+        struct Legacy: Decodable {
+            let persist, resume, paste: Bool
+            let shortcut: Int
+        }
+        let missing = Data(#"{"started":true,"days":7,"limit":100,"excluded":{}}"#.utf8)
+        let intermediate = try JSONDecoder().decode(Preferences.self, from: missing)
+        precondition(intermediate.shouldResume && intermediate.directPaste && intermediate.storage == .all)
+        intermediate.save(to: defaults)
+        let saved = try JSONDecoder().decode(Legacy.self, from: defaults.data(forKey: Preferences.name)!)
+        precondition(saved.persist && saved.resume && saved.paste && saved.shortcut == 0)
+        prefs.save(to: defaults)
+        let legacy = try JSONDecoder().decode(Legacy.self, from: defaults.data(forKey: Preferences.name)!)
+        precondition(!legacy.persist && !legacy.resume && !legacy.paste && legacy.shortcut == 1)
+        let url = folder.appendingPathComponent("upgrade.enc")
+        var available = false
+        let archive = Archive.usingSessionKey(at: url) { _ in
+            guard available else { throw VaultError.unavailable }
+            return key
+        }
+        let model = Controller(archive: archive)
+        model.pasteboard = board
+        model.restore(prefs)
+        model.restoreRecording()
+        precondition(model.interfaceLocked && !model.locked && !model.recording && prefs.storage == .session)
+        precondition(!prefs.directPaste && prefs.hotkey.0 == "⌥⌘V" && prefs.captureKey.2 == 0)
+        model.record()
+        precondition(!model.recording)
+        model.simulatedAuthentication = true
+        model.record()
+        precondition(model.recording && model.interfaceLocked)
+        precondition(Clipboard.write(.plain("123456", from: "fixture"), to: board))
+        model.poll()
+        precondition(model.history.clips.isEmpty && model.clearRevision == board.changeCount)
+        precondition(Clipboard.write(.plain("local sample", from: "fixture"), to: board))
+        model.runAutoClear()
+        model.poll()
+        precondition(model.history.clips.count == 1 && model.writer.flush() && !FileManager.default.fileExists(atPath: url.path))
+        model.cancelAutoClear()
+        model.setRecording(false)
+        model.feedback.hideMessage()
+        let seed = Archive(url: url) { _ in key }
+        try seed.save([.plain("before clear", from: "fixture")])
+        let locked = Controller(archive: archive)
+        locked.pasteboard = board
+        locked.restore(Preferences(started: true))
+        precondition(locked.locked)
+        locked.prepareClear()
+        locked.confirmClearHistory()
+        precondition(locked.locked && !locked.recording && !FileManager.default.fileExists(atPath: url.path))
+        available = true
+        locked.retryArchiveAccess()
+        precondition(!locked.locked && locked.recording)
+        locked.insertClip(.plain("after clear", from: "fixture"))
+        precondition(locked.writer.flush())
+        let restored = try archive.load()
+        precondition(restored.map(\.content) == ["after clear"])
+        locked.setRecording(false)
+        print("Legacy opt-outs, private session, authentication, filtering and key recovery after clear passed")
     }
 
     @MainActor static func firstRecording(in folder: URL, key: SymmetricKey, board: NSPasteboard) throws {
@@ -45,12 +113,14 @@ import CryptoKit
             fixture.firstRecordingPrompt = false
             precondition(fixture.demo && !fixture.recording && board.changeCount == revision)
             fixture.record()
-            do {
-                try fixture.startFirstRecording(scope)
-                preconditionFailure("An unavailable key must leave recording off")
-            } catch VaultError.unavailable {}
-            precondition(fixture.demo && !fixture.prefs.started && fixture.firstRecordingPrompt && fixture.timer == nil)
-            keyAvailable = true
+            if scope != .session {
+                do {
+                    try fixture.startFirstRecording(scope)
+                    preconditionFailure("An unavailable key must leave recording off")
+                } catch VaultError.unavailable {}
+                precondition(fixture.demo && !fixture.prefs.started && fixture.firstRecordingPrompt && fixture.timer == nil)
+                keyAvailable = true
+            }
             if scope == .all { try fixture.startFirstRecording() }
             else { try fixture.startFirstRecording(scope) }
             fixture.poll()
@@ -65,7 +135,7 @@ import CryptoKit
             precondition(fixture.writer.flush())
             let reopened = Controller(archive: archive)
             reopened.restore(fixture.prefs)
-            let expected: Set<UUID> = scope == .favorites ? [favorite.id] : [favorite.id, regular.id]
+            let expected: Set<UUID> = scope == .session ? [] : scope == .favorites ? [favorite.id] : [favorite.id, regular.id]
             precondition(!reopened.demo && Set(reopened.history.clips.map(\.id)) == expected)
             reopened.pasteboard = board
             reopened.restoreRecording()
@@ -79,7 +149,7 @@ import CryptoKit
             precondition(afterPause.recording && afterPause.timer != nil)
             afterPause.setRecording(false)
         }
-        print("First recording consent, key failure, clipboard boundary and both saved scopes passed")
+        print("First recording consent, key failure, clipboard boundary and all storage scopes passed")
     }
 
     @MainActor static func sequence(_ model: Controller, board: NSPasteboard) {
@@ -125,6 +195,12 @@ import CryptoKit
         model.advanceSequence()
         precondition(model.sequenceSession == nil && model.sequenceIDs.isEmpty && board.changeCount == revision &&
                      model.history.clips.count == 4)
+        model.prefs.paste = false
+        model.appendToSequence([a.id, b.id])
+        model.advanceSequence()
+        precondition(board.string(forType: .string) == a.content && model.sequenceIDs == [b.id])
+        model.stopSequence()
+        model.prefs.paste = true
         print("Queue append, reorder, skip and end passed. Direct paste without a target left the queue and clipboard intact.")
     }
 
@@ -138,12 +214,12 @@ import CryptoKit
         model.recording = true
         model.poll()
         guard let card = model.history.clips.first else { preconditionFailure("Missing copied text") }
-        precondition(card.content == "plain Alpha" && card.html == nil)
+        precondition(card.content == "plain Alpha\nrich Beta" && card.html == nil && card.parts?.count == 2)
         precondition(model.choose(card, copyOnly: true, plainOnly: false))
-        precondition(board.string(forType: .string) == card.content && board.data(forType: .html) == nil)
+        precondition(board.pasteboardItems?.first?.string(forType: .string) == "plain Alpha" && board.pasteboardItems?.first?.data(forType: .html) == nil)
         precondition(model.lastChange == board.changeCount)
         let destination = NSTextView(frame: .zero)
-        precondition(destination.readSelection(from: board) && destination.string == card.content)
+        precondition(destination.readSelection(from: board) && destination.string.hasPrefix("plain Alpha"))
         print("Clipboard item isolation verified through capture and AppKit paste")
     }
 
@@ -167,6 +243,104 @@ import CryptoKit
         print("Old mixed clipboard records paste their preview as plain text")
     }
 
+    @MainActor static func basics(_ board: NSPasteboard, _ archive: Archive) throws {
+        var history = History()
+        for text in ["文案定稿", "今晚六点", "周一开会"] { history.insert(.plain(text, from: "Notes")) }
+        precondition(history.search("文", tab: .history).map(\.content) == ["文案定稿"])
+        for term in ["wenan", "WA", "文 定稿", "文稿", "wenan Notes 文本"] {
+            precondition(history.search(term, tab: .history).first?.content == "文案定稿", term)
+        }
+        history.insert(.plain("memora", from: "Notes"))
+        precondition(history.search("mmra", tab: .history).first?.content == "memora")
+        history.insert(.plain("无关条目", from: "文案"))
+        precondition(history.search("文案", tab: .history).first?.content == "文案定稿")
+        history.clips[0].memo = "联络方式"
+        precondition(history.search("llfs", tab: .history).first?.content == "无关条目")
+        history.clips[0].memo = nil
+        precondition(history.search("llfs", tab: .history).isEmpty)
+        let longText = String(repeating: "x", count: 900) + "深处"
+        history.insert(.plain(longText, from: "Notes"))
+        precondition(history.search("深处", tab: .history).first?.content == longText)
+        print("Chinese literal, pinyin, initials, fuzzy, memo invalidation and full-text ranking passed")
+
+        func put(_ rows: [(String, String?)]) {
+            let items = rows.map { text, url -> NSPasteboardItem in
+                let item = NSPasteboardItem()
+                precondition(item.setString(text, forType: .string))
+                if let url { precondition(item.setString(url, forType: .URL)) }
+                return item
+            }
+            board.clearContents()
+            precondition(board.writeObjects(items))
+        }
+        let url = "https://example.org/doc"
+        put([("项目文档", url)])
+        let link = Clipboard.read(board, app: "", name: "test")!
+        precondition(link.content == url && link.linkLabel == "项目文档" && Clipboard.write(link, to: board))
+        precondition(board.string(forType: .string) == "项目文档" && board.string(forType: .URL) == url)
+        precondition(Clipboard.read(board, app: "", name: "test")?.identity == link.identity)
+        put([("项目文档", url + "2")])
+        precondition(Clipboard.read(board, app: "", name: "test")?.identity != link.identity)
+        let rows: [(String, String?)] = [("张三", nil), ("上海", nil), ("周一", url)]
+        put(rows)
+        let grouped = Clipboard.read(board, app: "", name: "test")!
+        precondition(grouped.parts?.count == 3 && grouped.content == "张三\n上海\n周一")
+        precondition(grouped.identity != Clip.plain(grouped.content, from: "test").identity)
+        precondition(Clipboard.write(grouped, to: board, plainOnly: true) && board.string(forType: .string) == grouped.content)
+        let value = LibrarySnapshot(clips: [grouped, link], groups: [])
+        let data = try PortableBackup.encode(value, password: "fixture-12345")
+        let restored = try PortableBackup.decode(data, password: "fixture-12345")
+        precondition(restored.clips.map(\.identity) == value.clips.map(\.identity))
+        precondition(Clipboard.write(restored.clips[0], to: board))
+        precondition(board.pasteboardItems?.compactMap { $0.string(forType: .string) } == rows.map(\.0))
+        precondition(board.pasteboardItems?.last?.string(forType: .URL) == url)
+        put([("普通内容", nil), ("123456", nil)])
+        precondition(Clipboard.read(board, app: "", name: "test")!.containsSensitiveText)
+        var oversize = Clip.plain("正文", from: "test")
+        oversize.pasteFormatsCapturedTogether = true
+        oversize.html = Data(repeating: 0, count: 2 * 1024 * 1024 + 1)
+        precondition(Clipboard.write(oversize, to: board))
+        var warning = ""
+        let fallback = Clipboard.read(board, app: "", name: "test", partial: { warning = $0 })
+        precondition(fallback?.formatLimited == true && !warning.isEmpty && fallback?.content == "正文")
+        print("Grouped copy, URL labels, format limits, sensitive parts and portable restore passed")
+
+        let model = Controller(archive: archive)
+        model.pasteboard = board
+        let before = board.changeCount
+        model.record()
+        precondition(model.firstRecordingPrompt && model.demo && !model.recording && board.changeCount == before)
+        try model.startFirstRecording(.favorites, resume: false, direct: false)
+        precondition(model.prefs.storage == .favorites && model.recording && model.history.clips.isEmpty)
+        model.setCapture(.link, enabled: false)
+        precondition(!model.prefs.accepts(link) && !model.prefs.accepts(grouped))
+        precondition(Clipboard.write(link, to: board))
+        model.poll()
+        precondition(model.history.clips.isEmpty)
+        model.setCapture(.picture, enabled: false)
+        precondition(!model.canRecordScreenshot(from: "test"))
+        precondition(Clipboard.write(Clip.plain("regular", from: "test"), to: board))
+        model.poll()
+        precondition(model.history.clips.first?.content == "regular")
+        model.favorite(model.history.clips[0])
+        precondition(model.writer.flush())
+        model.record()
+        let paused = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(model.prefs))
+        let next = Controller(archive: archive)
+        next.pasteboard = board
+        next.restore(paused)
+        next.restoreRecording()
+        precondition(!next.prefs.shouldResume && !next.recording && !next.prefs.records(.link))
+        precondition(next.history.clips.first?.star == true)
+        next.record()
+        precondition(next.recording && !next.prefs.shouldResume)
+        next.record()
+        next.clearHistory()
+        model.feedback.hideMessage()
+        next.feedback.hideMessage()
+        print("First-use consent, scoped archive, type controls and pause across restart passed")
+    }
+
     static func formats(_ board: NSPasteboard) throws -> Clip {
         let rep = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 2, pixelsHigh: 2, bitsPerSample: 8,
             samplesPerPixel: 4, hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0)!
@@ -187,6 +361,22 @@ import CryptoKit
             let read = Clipboard.read(board, app: "", name: "Test")
             precondition(read?.identity == mixed.identity && read?.imageFirst == order)
         }
+        let richItem = NSPasteboardItem()
+        let imageItem = NSPasteboardItem()
+        let textItem = NSPasteboardItem()
+        precondition(richItem.setData(html, forType: .html) && imageItem.setData(png, forType: .png))
+        precondition(textItem.setString("第二段", forType: .string))
+        board.clearContents()
+        precondition(board.writeObjects([richItem, imageItem, textItem]))
+        let group = Clipboard.read(board, app: "", name: "test")!
+        precondition(group.parts?.count == 3 && Clipboard.write(group, to: board))
+        let output = board.pasteboardItems!
+        precondition(output[0].data(forType: .html) == html && output[1].data(forType: .png) == png)
+        precondition(output[2].string(forType: .string) == "第二段" && output[2].data(forType: .html) == nil)
+        var preferences = Preferences()
+        preferences.ignoredKinds = [.picture]
+        precondition(!preferences.accepts(group) && !preferences.accepts(mixed))
+        precondition(Clipboard.write(mixed, to: board))
         let backup = try PortableBackup.encode(LibrarySnapshot(clips: [mixed], groups: []), password: "fixture-12345")
         let decoded = try PortableBackup.decode(backup, password: "fixture-12345")
         precondition(decoded.clips.first?.identity == mixed.identity)

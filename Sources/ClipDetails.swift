@@ -81,6 +81,9 @@ struct ClipDetails: View {
                     row("类型", clip.kind.rawValue)
                     if let expiry = clip.expiresAt { row("到期删除", expiry.formatted(date: .abbreviated, time: .shortened)) }
                     row("历史占用", Self.bytes(clip.size))
+                    if let parts = clip.parts { row("组合内容", "\(parts.count) 项，按原顺序复制") }
+                    if clip.formatLimited == true { row("格式限制", "部分格式超过 2 MiB 或无法读取，已保留可用内容") }
+                    if let label = clip.linkLabel { row("原始文字", label) }
                     if let memo = clip.memo { row("备注", memo) }
                     let names = model.groups.filter { clip.groupIDs?.contains($0.id) == true }.map(\.name)
                     if !names.isEmpty { row("分组", names.joined(separator: "、")) }

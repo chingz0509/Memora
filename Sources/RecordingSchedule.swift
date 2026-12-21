@@ -1,6 +1,10 @@
 import SwiftUI
 
 @MainActor extension Controller {
+    var pauseMessage: String {
+        prefs.shouldResume ? "已暂停记录。退出后再次启动会继续记录。" : "已暂停记录。下次启动不会自动记录。"
+    }
+
     var pauseHint: String? {
         prefs.pauseUntil.map { "暂停至 " + $0.formatted(date: .omitted, time: .shortened) }
     }
@@ -12,7 +16,7 @@ import SwiftUI
             refreshStatus()
         } else {
             cancelResume()
-            setRecording(true)
+            if prefs.shouldResume { setRecording(true) }
         }
     }
 
@@ -49,7 +53,7 @@ import SwiftUI
     func remainPaused() {
         guard prefs.pauseUntil != nil else { return }
         cancelResume()
-        note = "已暂停记录。退出后再次启动会继续记录。"
+        note = pauseMessage
         refreshStatus()
     }
 }

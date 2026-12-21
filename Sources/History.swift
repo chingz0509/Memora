@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import Vision
 
 enum Kind: String, CaseIterable, Codable {
     case text = "文本", link = "链接", picture = "图片", files = "文件", color = "颜色"
@@ -23,10 +24,25 @@ struct ClipGroup: Identifiable, Codable, Equatable {
     var name: String
 }
 
+// Each part represents one pasteboard item. Never borrow a format from a neighboring item.
+struct PastePart: Codable {
+    var text: String?
+    var url: String?
+    var title: String?
+    var rtf: Data?
+    var html: Data?
+    var image: Data?
+
+    var kind: Kind { Clip.plain(url ?? text ?? "", from: "").kind }
+    var textBytes: Int { (text?.utf8.count ?? 0) + (url?.utf8.count ?? 0) + (title?.utf8.count ?? 0) }
+    var richBytes: Int { (rtf?.count ?? 0) + (html?.count ?? 0) }
+    var bytes: Int { textBytes + richBytes + (image?.count ?? 0) }
+}
+
 struct Clip: Identifiable, Codable {
     // Derived text and transient UI images never belong to the archive.
     enum CodingKeys: String, CodingKey {
-        case companionImage, imageFirst, pasteFormatsCapturedTogether, expiresAt, usedAt, pinnedAt, favoriteAt, favoriteRank, memo, siteIcon
+        case parts, linkLabel, formatLimited, companionImage, imageFirst, pasteFormatsCapturedTogether, expiresAt, usedAt, pinnedAt, favoriteAt, favoriteRank, memo, siteIcon
         case id, kind, content, image, files, source, time, star, work, title, unprotectedAt, groupIDs, rtf, html
     }
     fileprivate(set) var id = UUID()
@@ -48,36 +64,55 @@ struct Clip: Identifiable, Codable {
     var pinnedAt: Date?
     var favoriteAt: Date?
     var favoriteRank: Int?
-    var memo: String?
+    var memo: String? { didSet { refreshExtraSearch() } }
+    var parts: [PastePart]?
+    var linkLabel: String?
+    var formatLimited: Bool?
     var companionImage: Data?
     // nil means two representations of one pasteboard item.
     var imageFirst: Bool?
     var pasteFormatsCapturedTogether: Bool?
-    var hasFormatting: Bool { rtf != nil || html != nil || companionImage != nil }
-    var canPasteRichText: Bool { hasFormatting && pasteFormatsCapturedTogether == true }
+    var hasFormatting: Bool { (parts != nil && image == nil) || linkLabel != nil || rtf != nil || html != nil || companionImage != nil }
+    var canPasteRichText: Bool { hasFormatting && (pasteFormatsCapturedTogether == true || parts != nil || linkLabel != nil) }
     var protected: Bool { pinnedAt != nil || star || work || groupIDs?.isEmpty == false }
     var sourceIcon: NSImage?
     var linkPreview: NSImage?
-    var title: String?
+    var title: String? { didSet { refreshExtraSearch() } }
     var siteIcon: Data?
     enum Recognition: Equatable {
-        case pending, finished(String), failed
+        case pending, finished(String, lines: [VNRecognizedText] = []), failed
     }
-    var recognition: Recognition = .pending
+    var recognition: Recognition = .pending { didSet { refreshExtraSearch() } }
+    private(set) var extraSearch: SearchIndex?
+    mutating func refreshExtraSearch() {
+        let values = [memo, title, recognizedText].compactMap { $0 }
+        extraSearch = values.isEmpty ? nil : SearchIndex(values.map { String($0.prefix(512)) }.joined(separator: "\n"))
+    }
     var recognizedText: String? {
-        guard case let .finished(text) = recognition, !text.isEmpty else { return nil }
+        guard case let .finished(text, _) = recognition, !text.isEmpty else { return nil }
         return text
     }
     var size: Int {
         let memoSize = (memo?.utf8.count ?? 0) + (title?.utf8.count ?? 0) + (siteIcon?.count ?? 0)
         let formats = (rtf?.count ?? 0) + (html?.count ?? 0) + (companionImage?.count ?? 0)
         let paths = files.reduce(0) { $0 + $1.absoluteString.utf8.count }
-        return (image?.count ?? 0) + content.utf8.count + formats + paths + memoSize
+        let extra = (linkLabel?.utf8.count ?? 0) + (parts?.reduce(0) { $0 + $1.bytes } ?? 0)
+        return (image?.count ?? 0) + content.utf8.count + formats + paths + memoSize + extra
     }
     var identity: Data {
         var hash = SHA256()
         hash.update(data: Data(kind.rawValue.utf8))
-        if let image { hash.update(data: image) }
+        if let parts {
+            hash.update(data: Data([0xfe]))
+            for part in parts {
+                let fields: [Data?] = [part.text.map { Data($0.utf8) }, part.url.map { Data($0.utf8) },
+                                       part.title.map { Data($0.utf8) }, part.rtf, part.html, part.image]
+                for field in fields {
+                    if let field { hash.update(data: Data([1]) + Data(SHA256.hash(data: field))) }
+                    else { hash.update(data: Data([0])) }
+                }
+            }
+        } else if let image { hash.update(data: image) }
         else if !files.isEmpty {
             for url in files { hash.update(data: Data((url.absoluteString + "\0").utf8)) }
         } else {
@@ -85,6 +120,7 @@ struct Clip: Identifiable, Codable {
             // A plain copy must never inherit hidden markup from an earlier copy.
             if hasFormatting {
                 hash.update(data: Data([0xff]))
+                if let linkLabel { hash.update(data: Data([4]) + Data(SHA256.hash(data: Data(linkLabel.utf8)))) }
                 if let rtf { hash.update(data: Data([1])); hash.update(data: Data(SHA256.hash(data: rtf))) }
                 if let companionImage {
                     hash.update(data: Data([3, imageFirst.map { $0 ? 1 : 2 } ?? 0]))
@@ -95,6 +131,18 @@ struct Clip: Identifiable, Codable {
         }
         return Data(hash.finalize())
     }
+    var validPayload: Bool {
+        guard (linkLabel?.utf8.count ?? 0) <= 524288, linkLabel == nil || kind == .link else { return false }
+        guard let parts else { return true }
+        return (2...100).contains(parts.count) && files.isEmpty && rtf == nil && html == nil &&
+            companionImage == nil && parts.allSatisfy { part in
+                (part.text != nil || part.image != nil) &&
+                (part.url.map { Clip.plain($0, from: "").kind == .link } ?? true)
+            } && parts.reduce(0, { $0 + $1.textBytes }) <= 524288 &&
+            parts.reduce(0, { $0 + $1.richBytes }) <= 2 * 1024 * 1024 &&
+            parts.reduce(0, { $0 + ($1.image?.count ?? 0) }) <= 16 * 1024 * 1024
+    }
+
     func withFreshID() -> Clip {
         var copy = self
         copy.id = UUID()
@@ -114,7 +162,73 @@ struct Clip: Identifiable, Codable {
 }
 
 // Keep the searchable representation in memory only. Share original storage when unchanged.
-enum SearchIndex {
+struct SearchIndex {
+    // Exact matches always search the full value. Bound the more expensive
+    // phonetic and loose matching to the piece users can reasonably scan.
+    let folded: String
+    let sample: String
+    let syllables: String
+    let initials: String
+
+    init(_ value: String) {
+        folded = Self.fold(value)
+        sample = String(folded.prefix(512))
+        guard sample.unicodeScalars.contains(where: { $0.properties.isIdeographic }) else {
+            syllables = ""; initials = ""; return
+        }
+        var full = "", short = ""
+        for scalar in sample.unicodeScalars {
+            guard scalar.properties.isIdeographic else {
+                if full.last != " " { full.append(" "); short.append(" ") }
+                continue
+            }
+            let reading = Self.reading(scalar)
+            full += reading
+            if let first = reading.first { short.append(first) }
+        }
+        syllables = full
+        initials = short
+    }
+
+    // Reuse only single-character readings, never snippets or clipboard entries.
+    private static let readings: NSCache<NSNumber, NSString> = {
+        let cache = NSCache<NSNumber, NSString>()
+        cache.countLimit = 4096
+        return cache
+    }()
+
+    private static func reading(_ scalar: Unicode.Scalar) -> String {
+        let key = NSNumber(value: scalar.value)
+        if let cached = readings.object(forKey: key) { return cached as String }
+        let latin = String(scalar).applyingTransform(.mandarinToLatin, reverse: false) ?? ""
+        let reading = latin.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil)
+        readings.setObject(reading as NSString, forKey: key)
+        return reading
+    }
+
+    func approximate(_ term: String) -> Int? {
+        guard (2...64).contains(term.count) else { return nil }
+        if term.utf8.allSatisfy({ (97...122).contains($0) }) {
+            if initials.contains(term) { return 4 }
+            if syllables.contains(term) { return 3 }
+        }
+        // Ordered, nearby characters. Don't match scattered letters across paragraphs.
+        guard term.count >= 3 || term.unicodeScalars.allSatisfy({ $0.properties.isIdeographic }) else { return nil }
+        let needle = Array(term)
+        var matched = 0, gaps = 0
+        for ch in sample {
+            if ch.isNewline { matched = 0; gaps = 0; continue }
+            if ch == needle[matched] {
+                matched += 1
+                if matched == needle.count { return 2 }
+            } else if matched > 0 {
+                gaps += 1
+                if gaps > 3 { matched = ch == needle[0] ? 1 : 0; gaps = 0 }
+            }
+        }
+        return nil
+    }
+
     static func fold(_ text: String) -> String {
         let folded = text.folding(options: .caseInsensitive, locale: nil).precomposedStringWithCanonicalMapping
         return text.utf8.elementsEqual(folded.utf8) ? text : folded
@@ -132,7 +246,7 @@ enum SearchIndex {
 
 struct History {
     var clips: [Clip] = []
-    private var index: [UUID: String] = [:]
+    private var index: [UUID: SearchIndex] = [:]
     private var keys: [UUID:Data] = [:]
     var limit = 100
     var budget: Int
@@ -221,9 +335,10 @@ struct History {
             guard reserved.count < limit, reserved.reduce(fresh.size, { $0 + $1.size }) <= budget else { return false }
         }
         if let old { remove(old.id) }
+        fresh.refreshExtraSearch()
         clips.insert(fresh, at: 0)
         keys[fresh.id] = key
-        index[fresh.id] = SearchIndex.fold(fresh.content)
+        index[fresh.id] = SearchIndex(fresh.content)
         trim(promoteUsed: promoteUsed, keeping: fresh.id)
         return true
     }
@@ -235,7 +350,7 @@ struct History {
               regular.count <= limit, regular.reduce(0, { $0 + $1.size }) <= budget else { return false }
         var nextKeys: [UUID:Data] = [:]
         var identities = Set<Data>()
-        var nextIndex: [UUID:String] = [:]
+        var nextIndex: [UUID:SearchIndex] = [:]
         for item in items {
             let key = item.identity
             guard nextKeys[item.id] == nil, identities.insert(key).inserted else { return false }
@@ -243,10 +358,11 @@ struct History {
             if keys[item.id] == key, let cached = index[item.id] {
                 nextIndex[item.id] = cached
             } else {
-                nextIndex[item.id] = SearchIndex.fold(item.content)
+                nextIndex[item.id] = SearchIndex(item.content)
             }
         }
         clips = items
+        for i in clips.indices where clips[i].extraSearch == nil { clips[i].refreshExtraSearch() }
         keys = nextKeys
         index = nextIndex
         return true
@@ -265,7 +381,7 @@ struct History {
         guard !keys.values.contains(key), fitsChange(from: clips[i], to: item) else { return false }
         clips[i] = item
         keys[id] = key
-        self.index[id] = SearchIndex.fold(item.content)
+        self.index[id] = SearchIndex(item.content)
         return true
     }
 
@@ -311,14 +427,18 @@ struct History {
         clips[i] = item
         return true
     }
-    func search(_ q: String, tab: ShelfTab, kind: Kind? = nil, groups: [ClipGroup] = [], source: String? = nil, interval: Range<Date>? = nil) -> [Clip] {
+    func search(_ q: String, tab: ShelfTab, kind: Kind? = nil, groups: [ClipGroup] = [], source: String? = nil,
+                interval: Range<Date>? = nil, order: (([Clip]) -> [Clip])? = nil) -> [Clip] {
         let terms = q.split(whereSeparator: \.isWhitespace).map(String.init)
-        if terms.isEmpty && tab == .history && kind == nil && source == nil && interval == nil { return clips }
+        if terms.isEmpty && tab == .history && kind == nil && source == nil && interval == nil {
+            return order?(clips) ?? clips
+        }
         let folded = terms.map(SearchIndex.fold)
         let groupMatches = terms.map { term in
             Set(groups.lazy.filter { $0.name.localizedCaseInsensitiveContains(term) }.map(\.id))
         }
-        return clips.filter { item in
+        var scores = [UUID: Int]()
+        let matches = clips.filter { item in
             if let source, item.source != source { return false }
             if let interval, !interval.contains(item.time) { return false }
             if let kind, item.kind != kind { return false }
@@ -326,20 +446,32 @@ struct History {
             if tab == .favorites && !item.star { return false }
             if tab == .work && !item.work { return false }
             if case let .group(id) = tab, item.groupIDs?.contains(id) != true { return false }
-            return terms.indices.allSatisfy { i in
-                let term = terms[i]
-                if let ids = item.groupIDs, !ids.isDisjoint(with: groupMatches[i]) { return true }
-                if item.pinnedAt != nil && "置顶".contains(term) || item.star && "收藏".contains(term) || item.work && "工作".contains(term) ||
-                    item.canPasteRichText && "富文本".contains(term) { return true }
-                if let indexed = index[item.id] {
-                    if SearchIndex.contains(indexed, term: folded[i]) { return true }
-                } else if item.content.localizedCaseInsensitiveContains(term) { return true }
-                if item.memo?.localizedCaseInsensitiveContains(term) == true ||
-                    item.source.localizedCaseInsensitiveContains(term) || item.kind.rawValue.localizedCaseInsensitiveContains(term) ||
-                    item.title?.localizedCaseInsensitiveContains(term) == true ||
-                    item.recognizedText?.localizedCaseInsensitiveContains(term) == true { return true }
-                return item.files.contains { $0.path.localizedCaseInsensitiveContains(term) }
+            guard !terms.isEmpty else { return true }
+            let indexed = index[item.id] ?? SearchIndex(item.content)
+            var score = 0
+            for i in terms.indices {
+                let term = terms[i], key = folded[i]
+                if indexed.folded == key { score += 12 }
+                else if SearchIndex.contains(indexed.folded, term: key) { score += 10 }
+                else if [item.memo, item.title, item.linkLabel, item.recognizedText].contains(where: {
+                    $0?.localizedCaseInsensitiveContains(term) == true
+                }) || item.parts?.contains(where: {
+                    $0.url?.localizedCaseInsensitiveContains(term) == true || $0.title?.localizedCaseInsensitiveContains(term) == true
+                }) == true { score += 9 }
+                else if item.files.contains(where: { $0.path.localizedCaseInsensitiveContains(term) }) { score += 8 }
+                else if item.source.localizedCaseInsensitiveContains(term) ||
+                    item.groupIDs?.isDisjoint(with: groupMatches[i]) == false ||
+                    item.kind.rawValue == term || (item.pinnedAt != nil && term == "置顶") ||
+                    (item.star && term == "收藏") || (item.work && term == "工作") ||
+                    (item.canPasteRichText && term == "富文本") { score += 6 }
+                else if let loose = indexed.approximate(key) ?? item.extraSearch?.approximate(key) { score += loose }
+                else { return false }
             }
+            scores[item.id] = score
+            return true
         }
+        let ordered = order?(matches) ?? matches
+        guard !terms.isEmpty else { return ordered }
+        return ordered.sorted { scores[$0.id, default: 0] > scores[$1.id, default: 0] }
     }
 }

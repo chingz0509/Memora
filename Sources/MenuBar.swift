@@ -53,6 +53,10 @@ import AppKit
     }
 
     @objc private func newDraftFromMenuBar() {
+        if interfaceLocked {
+            requestAccess { [weak self] in self?.newDraftFromMenuBar() }
+            return
+        }
         show()
         if panel.attachedSheet == nil, settingsWindow?.attachedSheet == nil { newDraft() }
     }

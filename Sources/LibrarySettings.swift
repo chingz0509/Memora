@@ -1,4 +1,5 @@
 import SwiftUI
+import ServiceManagement
 
 struct FirstRecordingSheet: View {
     @ObservedObject var model: Controller
@@ -6,9 +7,20 @@ struct FirstRecordingSheet: View {
     private typealias Flag = State<Bool>
     @Choice private var scope: StorageScope = .all
     @Flag private var failure = false
+    @Flag private var resume: Bool
+    @Flag private var direct: Bool
+    @Flag private var login = false
+
+    init(model: Controller) {
+        self.model = model
+        _scope = Choice(initialValue: model.prefs.storage)
+        _resume = Flag(initialValue: model.prefs.resume != false)
+        _direct = Flag(initialValue: model.prefs.directPaste)
+    }
 
     private func choiceDetail(_ choice: StorageScope) -> String {
         switch choice {
+        case .session: return choice.hint
         case .favorites: return "下次打开时，只有收藏的记录还在。"
         case .all:
             let days = model.prefs.days
@@ -40,10 +52,17 @@ struct FirstRecordingSheet: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(scope == option ? .isSelected : [])
-                    if option == .all { Divider().padding(.leading, 35) }
+                    if option != .session { Divider().padding(.leading, 35) }
                 }
             }
             .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
+            Toggle("下次启动时自动记录", isOn: $resume)
+            Toggle("按回车或双击直接粘贴", isOn: $direct)
+            #if !PREVIEW && !LAUNCH_TESTS
+            if SMAppService.mainApp.status != .enabled {
+                Toggle("登录 Mac 时启动 Memora", isOn: $login)
+            }
+            #endif
             if failure {
                 Text("暂时无法保存到这台 Mac。请检查钥匙串和磁盘，再试一次。")
                     .foregroundStyle(.red)
@@ -53,7 +72,17 @@ struct FirstRecordingSheet: View {
                 Spacer()
                 Button("取消") { model.firstRecordingPrompt = false }.keyboardShortcut(.cancelAction)
                 Button("开启记录") {
-                    do { try model.startFirstRecording(scope) }
+                    do {
+                        try model.startFirstRecording(scope, resume: resume, direct: direct)
+                        #if !PREVIEW && !LAUNCH_TESTS
+                        if login {
+                            do {
+                                try SMAppService.mainApp.register()
+                                if SMAppService.mainApp.status == .requiresApproval { model.note = "请在系统设置中批准登录项。" }
+                            } catch { model.note = "添加登录项失败，请在通用设置中重试。" }
+                        }
+                        #endif
+                    }
                     catch { failure = true }
                 }.keyboardShortcut(.defaultAction)
             }

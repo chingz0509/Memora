@@ -7,11 +7,13 @@ import IOKit.hidsystem
         guard Clipboard.write(clip, to: pasteboard, plainOnly: plainOnly) else { return false }
         pendingPaste = nil
         lastChange = pasteboard.changeCount
+        scheduleAutoClear(lastChange)
         return true
     }
 
     func clearClipboardContents(ifUnchanged expected: Int) -> Bool {
         guard pasteboard.changeCount == expected else { return false }
+        cancelAutoClear()
         lastChange = pasteboard.clearContents()
         pendingPaste = nil
         return true
@@ -24,6 +26,9 @@ import IOKit.hidsystem
             reportPasteFailure("请从要粘贴的应用打开 Memora")
             return false
         }
+        #if PREVIEW
+        guard pasteTestTargets.contains(target) else { return false }
+        #endif
         guard CGPreflightPostEventAccess() else {
             requestPastePermission()
             return false
@@ -33,7 +38,11 @@ import IOKit.hidsystem
         let queueSession = sequenceSession
         if keepOpen {
             endSelection()
-            panel.resignKey()
+            cancelPanelPresentation()
+            if panel.isKeyWindow {
+                panel.orderOut(nil)
+                panel.orderFrontRegardless()
+            }
         } else {
             dismiss(restoringFocus: false)
         }

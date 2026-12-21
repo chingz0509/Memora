@@ -20,87 +20,114 @@ enum Clipboard {
             .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static let textTypes: Set<NSPasteboard.PasteboardType> = [.string, .URL, .rtf, .html]
-    private static let imageLimit = 16 * 1024 * 1024
-
     static func allowsReading(_ board: NSPasteboard, app: String) -> Bool {
         let types = (board.pasteboardItems ?? []).flatMap(\.types) + (board.types ?? [])
         return !types.isEmpty && allowed(types: types.map(\.rawValue), app: app)
     }
 
-    static func read(_ board: NSPasteboard, app: String, name: String, partial: (String) -> Void = { _ in },
-                     rejected: (String) -> Void = { _ in }) -> Clip? {
-        guard allowsReading(board, app: app) else { return nil }
-        if board.types?.contains(.fileURL) == true {
-            guard let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL],
-                  !urls.isEmpty else { return nil }
+    static func read(_ board: NSPasteboard, app: String, name: String, partial: (String) -> Void = { _ in }, rejected: (String) -> Void = { _ in }) -> Clip? {
+        guard allowsReading(board, app: app), let entries = board.pasteboardItems, !entries.isEmpty else { return nil }
+        let types = entries.flatMap(\.types)
+        if types.contains(.fileURL) {
+            guard entries.allSatisfy({ $0.types.contains(.fileURL) }) else {
+                rejected("暂不支持文件和其他项目混合复制"); return nil
+            }
+            guard let urls = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly:true]) as? [URL],
+                  !urls.isEmpty, urls.count == entries.count else { rejected("部分文件无法读取"); return nil }
             guard urls.count <= 100 else { rejected("一次最多记录 100 个文件"); return nil }
             return Clip(kind: .files, content: urls.map(\.lastPathComponent).joined(separator: "\n"), files: urls, source: name)
         }
 
-        let entries = board.pasteboardItems ?? []
-        for (index, entry) in entries.enumerated() where !textTypes.isDisjoint(with: entry.types) {
-            guard var clip = readText(entry, source: name) else { continue }
-            guard clip.content.utf8.count <= 524_288 else { rejected("文本超过 512 KiB"); return nil }
-            var imageEntry = entry
-            if !hasImage(entry), entries.count == 2, textTypes.isDisjoint(with: entries[1 - index].types) {
-                imageEntry = entries[1 - index]
+        guard entries.count <= 100 else { rejected("一次最多记录 100 项"); return nil }
+        var richLeft = 2 * 1024 * 1024
+        var imageLeft = 16 * 1024 * 1024
+        var textLeft = 524288
+        var limited = false
+        var parts: [PastePart] = []
+        var dimensions = ""
+        for entry in entries {
+            func payload(_ type: NSPasteboard.PasteboardType) -> Data? {
+                guard entry.types.contains(type) else { return nil }
+                guard let data = entry.data(forType: type), !data.isEmpty, data.count <= richLeft else {
+                    limited = true
+                    return nil
+                }
+                richLeft -= data.count
+                return data
             }
-            if hasImage(imageEntry) {
-                if let data = imageData(imageEntry), data.count <= imageLimit, let rep = NSBitmapImageRep(data: data),
-                   Double(rep.pixelsWide) * Double(rep.pixelsHigh) <= 24_000_000 {
-                    clip.companionImage = data
-                    if imageEntry !== entry { clip.imageFirst = index == 1 }
-                } else {
+            let rtf = payload(.rtf)
+            let html = payload(.html)
+            let address = entry.string(forType: .URL)
+            let original = entry.string(forType: .string) ?? address
+            let text = original ?? rtf.flatMap { NSAttributedString(rtf: $0, documentAttributes: nil)?.string } ?? html.flatMap(htmlText)
+            if let text, text.utf8.count > textLeft { rejected("文本超过 512 KiB"); return nil }
+            var part = PastePart(text: text, rtf: rtf, html: html)
+            if let address, address.utf8.count > 524288 { rejected("网址超过 512 KiB"); return nil }
+            if let address, Clip.plain(address, from: name).kind == .link {
+                part.url = address
+            } else if let text, Clip.plain(text, from: name).kind == .link {
+                part.url = text.trimmingCharacters(in: .whitespacesAndNewlines)
+            }
+            if part.url != nil {
+                let titles = NSPasteboard.PasteboardType("WebURLsWithTitlesPboardType")
+                let names = entry.types.contains(titles) ? entry.propertyList(forType: titles) as? [[String]] : nil
+                let browserTitle = names.flatMap { lists in
+                    lists.count == 2 ? zip(lists[0], lists[1]).first(where: { $0.0 == part.url })?.1 : nil
+                }
+                let title = entry.string(forType: .init("public.url-name")) ?? browserTitle
+                if let title, !title.isEmpty { part.title = String(title.prefix(256)) }
+            }
+            textLeft -= part.textBytes
+            guard textLeft >= 0 else { rejected("文本和链接合计超过 512 KiB"); return nil }
+            if entry.types.contains(.png) || entry.types.contains(.tiff) {
+                if let data = entry.data(forType: .png) ?? entry.data(forType: .tiff), data.count <= imageLeft,
+                   let rep = NSBitmapImageRep(data: data), Double(rep.pixelsWide) * Double(rep.pixelsHigh) <= 24_000_000 {
+                    if dimensions.isEmpty { dimensions = "\(rep.pixelsWide) × \(rep.pixelsHigh)" }
+                    part.image = data
+                    imageLeft -= data.count
+                } else if text != nil {
                     partial("附带图片过大或无法读取，仅收录文字部分")
+                } else {
+                    rejected("图片无法读取、合计超过 16 MiB 或单张超过 2400 万像素"); return nil
                 }
             }
-            if clip.hasFormatting { clip.pasteFormatsCapturedTogether = true }
-            return clip
-        }
-
-        guard let entry = entries.first(where: hasImage), let data = imageData(entry) else { return nil }
-        guard data.count <= imageLimit else { rejected("图片超过 16 MiB"); return nil }
-        guard let rep = NSBitmapImageRep(data: data) else { rejected("无法读取图片"); return nil }
-        guard Double(rep.pixelsWide) * Double(rep.pixelsHigh) <= 24_000_000 else {
-            rejected("图片超过 2400 万像素"); return nil
-        }
-        return Clip(kind: .picture, content: "\(rep.pixelsWide) × \(rep.pixelsHigh)", image: data, source: name)
-    }
-
-    private static func readText(_ entry: NSPasteboardItem, source: String) -> Clip? {
-        func payload(_ type: NSPasteboard.PasteboardType, remaining: Int) -> Data? {
-            guard let data = entry.data(forType: type), !data.isEmpty, data.count <= remaining else { return nil }
-            return data
-        }
-        let maxRich = 2 * 1024 * 1024
-        let rtf = payload(.rtf, remaining: maxRich)
-        let html = payload(.html, remaining: maxRich - (rtf?.count ?? 0))
-        guard let text = entry.string(forType: .string) ?? entry.string(forType: .URL)
-            ?? rtf.flatMap({ NSAttributedString(rtf: $0, documentAttributes: nil)?.string }) ?? html.flatMap(htmlText),
-              !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
-        var clip = Clip.plain(text, from: source)
-        clip.rtf = rtf
-        clip.html = html
-        if clip.kind == .link {
-            let url = text.trimmingCharacters(in: .whitespacesAndNewlines)
-            let browserTitles = NSPasteboard.PasteboardType("WebURLsWithTitlesPboardType")
-            let names = entry.types.contains(browserTitles) ? entry.propertyList(forType: browserTitles) as? [[String]] : nil
-            let browserTitle = names.flatMap { lists in
-                lists.count == 2 ? zip(lists[0], lists[1]).first(where: { $0.0 == url })?.1 : nil
+            if text == nil && part.image == nil {
+                if limited { rejected("格式超限且无可用文字") }
+                else if entries.count > 1 { rejected("组合中有无法读取的项目") }
+                return nil
             }
-            let title = entry.string(forType: .init("public.url-name")) ?? browserTitle
-            if let title, !title.isEmpty { clip.title = String(title.prefix(256)) }
+            parts.append(part)
+        }
+        let texts = parts.compactMap(\.text)
+        let pictures = parts.compactMap(\.image)
+        var clip: Clip
+        if texts.count == 1, pictures.count <= 1, let part = parts.first(where: { $0.text != nil }), let raw = part.text {
+            let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+            if trimmed.isEmpty && part.url == nil {
+                guard let image = pictures.first else { return nil }
+                return Clip(kind: .picture, content: dimensions, image: image, source: name)
+            }
+            let label = part.url.flatMap { $0 == trimmed ? nil : raw }
+            clip = Clip.plain(label == nil ? raw : (part.url ?? raw), from: name)
+            clip.linkLabel = label
+            clip.title = part.title ?? label.map { String($0.prefix(256)) }
+            clip.rtf = part.rtf
+            clip.html = part.html
+            clip.companionImage = pictures.first
+            if parts.count == 2 { clip.imageFirst = parts[0].image != nil }
+        } else if texts.isEmpty, let image = pictures.first {
+            clip = Clip(kind: .picture, content: dimensions, image: image, source: name)
+            if parts.count > 1 { clip.parts = parts }
+        } else {
+            clip = Clip(kind: .text, content: texts.joined(separator: "\n"), source: name)
+            clip.parts = parts
+        }
+        if clip.hasFormatting { clip.pasteFormatsCapturedTogether = true }
+        if limited {
+            clip.formatLimited = true
+            partial("部分格式超过 2 MiB 或无法读取，已保留可用内容")
         }
         return clip
-    }
-
-    private static func hasImage(_ item: NSPasteboardItem) -> Bool {
-        item.types.contains(.png) || item.types.contains(.tiff)
-    }
-
-    private static func imageData(_ item: NSPasteboardItem) -> Data? {
-        item.data(forType: .png) ?? item.data(forType: .tiff)
     }
 
     private static func putImage(_ data: Data, in item: NSPasteboardItem) -> Bool {
@@ -113,12 +140,19 @@ enum Clipboard {
             board.clearContents()
             return board.writeObjects(clip.files as [NSURL])
         }
+        if let parts = clip.parts, !plainOnly || clip.image != nil {
+            guard clip.validPayload else { return false }
+            let entries = parts.compactMap { $0.pasteboardItem() }
+            guard entries.count == parts.count else { return false }
+            board.clearContents()
+            return board.writeObjects(entries)
+        }
         let item = NSPasteboardItem()
         var entries = [item]
         if let image = clip.image {
             guard putImage(image, in: item) else { return false }
         } else {
-            guard item.setString(clip.content, forType: .string) else { return false }
+            guard item.setString(clip.linkLabel ?? clip.content, forType: .string) else { return false }
             if !plainOnly {
                 if clip.kind == .link {
                     item.setString(clip.content.trimmingCharacters(in: .whitespacesAndNewlines), forType: .URL)
@@ -137,5 +171,18 @@ enum Clipboard {
         }
         board.clearContents()
         return board.writeObjects(entries)
+    }
+}
+
+private extension PastePart {
+    func pasteboardItem() -> NSPasteboardItem? {
+        let item = NSPasteboardItem()
+        if let text, !item.setString(text, forType: .string) { return nil }
+        if let url, !item.setString(url, forType: .URL) { return nil }
+        if let title, !item.setString(title, forType: .init("public.url-name")) { return nil }
+        if let rtf, !item.setData(rtf, forType: .rtf) { return nil }
+        if let html, !item.setData(html, forType: .html) { return nil }
+        if let image, !item.setData(image, forType: image.starts(with: [137,80,78,71]) ? .png : .tiff) { return nil }
+        return item
     }
 }

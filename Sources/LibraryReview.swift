@@ -43,11 +43,11 @@ struct LibraryReview: Equatable {
             "将删除 \(records.count) 条记录（含 \(favorites) 条收藏、\(records.filter { $0.pinned != nil }.count) 条置顶）和 \(groups.count) 个分组。"
         if draft != nil { message += "未保存的草稿也将丢弃。" }
         if undo != nil { message += "删除撤销也会失效。" }
-        return message + "本机存档会一并删除，无法撤销。系统剪贴板、原文件和导出的备份不受影响。"
+        return message + (scope == .session ? "" : "本机存档会一并删除。") + "无法撤销。系统剪贴板、原文件和导出的备份不受影响。"
     }
 
     func impact(_ target: StorageScope) -> String {
-        let persisted = target == .favorites ? favorites : records.count
+        let persisted = target == .session ? 0 : target == .favorites ? favorites : records.count
         var message = "切换后加密保存 \(persisted) 条，仅本次可用 \(records.count - persisted) 条。"
         if target == .all { message += "现有普通记录从切换时起算保留期，手动到期时间不变。" }
         if undo != nil { message += "之前的删除将无法撤销。" }
@@ -60,11 +60,13 @@ struct StorageScopeChange: Identifiable {
     let target: StorageScope
     let review: LibraryReview
 
-    var destructive: Bool { target == .favorites }
+    var destructive: Bool { target == .session || (target == .favorites && review.scope == .all) }
     var title: String { "切换为「\(target.rawValue)」？" }
     var message: String {
         let warning: String
-        if destructive {
+        if target == .session {
+            warning = "将删除本机存档。退出时会清空历史、收藏和分组。"
+        } else if destructive {
             warning = "未收藏的记录将从本机存档移除，退出前仍可使用。"
         } else {
             warning = "当前记录和之后复制的内容都会按这个范围保存。"
