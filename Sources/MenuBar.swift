@@ -1,7 +1,32 @@
 import AppKit
 
-@MainActor extension Controller {
-    func menuBarMenu() -> NSMenu {
+@MainActor extension Controller: NSMenuDelegate {
+    @objc func handleMenuBarClick(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp ||
+            (event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true) {
+            let menu = menuBarMenu()
+            menu.delegate = self
+            status.menu = menu
+            sender.performClick(nil)
+            return
+        }
+
+        // Finish tracking the menu bar button before requesting keyboard focus.
+        let origin = targetApp
+        cancelPanelPresentation()
+        let id = presentationID
+        DispatchQueue.main.async { [weak self] in
+            guard let self, id == self.presentationID else { return }
+            self.toggle(from: origin)
+        }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        if status?.menu === menu { status.menu = nil }
+    }
+
+    private func menuBarMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
 
