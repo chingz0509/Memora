@@ -5,7 +5,6 @@ struct PartialFiles: Identifiable {
     let original: Clip
     let available: [URL]
     let reveal: Bool
-    let queueSession: UUID?
 }
 
 extension Clip {
@@ -55,13 +54,11 @@ extension Clip {
                       : "已取消所选记录的置顶"
     }
 
-    func offerAvailableFiles(_ item: Clip, reveal: Bool, queueSession: UUID? = nil) -> Bool {
+    func offerAvailableFiles(_ item: Clip, reveal: Bool) -> Bool {
         let available = item.availableFiles
         guard available.count < item.files.count else { return false }
         if available.isEmpty { note = "操作失败，找不到原文件，请重新定位或复制路径" }
-        else if panel?.isVisible == true || queueSession == nil {
-            partialFiles = PartialFiles(original: item, available: available, reveal: reveal, queueSession: queueSession)
-        }
+        else { partialFiles = PartialFiles(original: item, available: available, reveal: reveal) }
         return true
     }
     func confirmPartial(_ request: PartialFiles) {
@@ -75,10 +72,7 @@ extension Clip {
         subset.files = request.available
         subset.content = subset.files.map(\.lastPathComponent).joined(separator: "\n")
         if request.reveal { accessFiles(subset, reveal: true) }
-        else if let session = request.queueSession {
-            guard sequenceSession == session, sequenceIDs.first == subset.id else { return }
-            if choose(subset, copyOnly: true, sequenceID: subset.id) { skipSequence() }
-        } else { choose(subset, copyOnly: true) }
+        else { choose(subset, copyOnly: true) }
     }
 }
 
@@ -118,7 +112,7 @@ struct ClipDragHandle: NSViewRepresentable {
         weak var model: Controller?
         override func mouseDown(with event: NSEvent) {}
         override func mouseDragged(with event: NSEvent) {
-            guard let clip, let model, !model.demo, !model.locked, !model.interfaceLocked, !clip.expired, !model.selecting else { return }
+            guard let clip, let model, !model.demo, !model.locked, !clip.expired, !model.selecting else { return }
             let writers: [NSPasteboardWriting]
             if !clip.files.isEmpty {
                 guard clip.availableFiles.count == clip.files.count else {

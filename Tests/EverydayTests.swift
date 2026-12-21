@@ -25,14 +25,14 @@ import CryptoKit
         cleanupPlans(model)
         capacity()
         model.feedback.hideMessage()
-        print("Quick paste, drafting, link metadata, mixed formats, pause, cleanup, drops, storage review and restore totals passed")
+        print("Drafting, link metadata, mixed formats, pause, cleanup, drops, storage review and restore totals passed")
     }
 
     @MainActor static func firstRecording(in folder: URL, key: SymmetricKey, board: NSPasteboard) throws {
         let previous = Clip.plain("already on the clipboard", from: "Test")
         precondition(Clipboard.write(previous, to: board))
         let revision = board.changeCount
-        for scope in StorageScope.savedScopes {
+        for scope in StorageScope.allCases {
             var keyAvailable = false
             let archive = Archive(url: folder.appendingPathComponent(scope.id)) { _ in
                 guard keyAvailable else { throw VaultError.unavailable }
@@ -83,7 +83,6 @@ import CryptoKit
     }
 
     @MainActor static func sequence(_ model: Controller, board: NSPasteboard) {
-        model.setStorage(.session)
         model.clearHistory()
         let a = Clip.plain("Field A", from: "Test")
         let b = Clip.plain("Field B", from: "Test")
@@ -118,24 +117,15 @@ import CryptoKit
         model.moveSequenceItem(d.id, to: b.id)
         model.moveSequenceItem(a.id, to: d.id)
         precondition(model.sequenceIDs == [d.id, a.id, b.id, c.id] && board.changeCount == revision)
-        model.advanceSequence(manual: true)
-        precondition(board.string(forType: .string) == d.content && model.sequenceIDs == [a.id, b.id, c.id])
-        let afterCopy = board.changeCount
+        model.advanceSequence()
+        precondition(board.changeCount == revision && model.sequenceIDs == [d.id, a.id, b.id, c.id])
         model.skipSequence()
-        precondition(board.changeCount == afterCopy && model.sequenceIDs == [b.id, c.id])
+        precondition(board.changeCount == revision && model.sequenceIDs == [a.id, b.id, c.id])
         model.stopSequence()
         model.advanceSequence()
-        precondition(model.sequenceSession == nil && model.sequenceIDs.isEmpty && board.changeCount == afterCopy &&
+        precondition(model.sequenceSession == nil && model.sequenceIDs.isEmpty && board.changeCount == revision &&
                      model.history.clips.count == 4)
-        model.appendToSequence([a.id, b.id, c.id, d.id])
-        model.moveSequenceItem(d.id, to: a.id)
-        for expected in [d, a, b, c] {
-            model.advanceSequence(manual: true)
-            let field = NSTextView(frame: .zero)
-            precondition(field.readSelection(from: board) && field.string == expected.content)
-        }
-        precondition(model.sequenceIDs.isEmpty && model.sequenceSession == nil)
-        print("Independent queue, append, reorder, four AppKit paste targets, skip and end passed")
+        print("Queue append, reorder, skip and end passed. Direct paste without a target left the queue and clipboard intact.")
     }
 
     @MainActor static func clipboardItemBoundaries(_ model: Controller, board: NSPasteboard) {
@@ -208,32 +198,11 @@ import CryptoKit
         model.insertClip(first)
         model.togglePin(first)
         model.insertClip(mixed)
-        model.prefs.quickPaste = true
-        let revision = board.changeCount
-        model.performQuickPaste(.plain, revision: revision, target: nil)
+        precondition(model.choose(mixed, copyOnly: true, plainOnly: true))
         precondition(board.string(forType: .string) == mixed.content && board.data(forType: .html) == nil && board.data(forType: .png) == nil)
-        let changed = board.changeCount
-        if !CGPreflightPostEventAccess() {
-            model.pasteIfSafe(to: .current, change: changed)
-            precondition(model.needsPasteAccess && model.pendingPaste == nil && board.changeCount == changed)
-            precondition(model.feedback.message?.contains("⌘V") == true)
-            precondition(model.prefs.pasteAccessConfirmationPending == true)
-            model.updatePasteAccess(false, systemTrusted: true)
-            precondition(model.pasteAccess == .awaitingSystem && !model.hasPasteAccess)
-            precondition(model.prefs.pasteAccessConfirmationPending == true)
-            model.needsPasteAccess = false
-            model.updatePasteAccess(true)
-            precondition(model.hasPasteAccess && model.prefs.pasteAccessConfirmationPending == nil)
-            precondition(model.feedback.message == "可以直接粘贴了")
-            model.feedback.hideMessage()
-            model.updatePasteAccess(true)
-            precondition(model.feedback.message == nil && board.changeCount == changed)
-        }
-        model.performQuickPaste(.previous, revision: revision, target: nil)
-        precondition(board.changeCount == changed)
-        precondition(Clipboard.write(mixed, to: board))
-        model.performQuickPaste(.previous, revision: board.changeCount, target: nil)
-        precondition(board.string(forType: .string) == first.content)
+        let revision = board.changeCount
+        precondition(!model.choose(first))
+        precondition(board.changeCount == revision && model.pendingPaste == nil)
         model.newDraft()
         model.draft = "new card"
         model.cancelDraft()
@@ -302,22 +271,22 @@ import CryptoKit
     }
 
     @MainActor static func storage(_ model: Controller, _ archive: Archive) throws {
-        var old = Clip.plain("old", from: "App")
-        old.time = Date().addingTimeInterval(-100 * 86400)
+        model.clearHistory()
+        let old = Clip.plain("old", from: "App")
         model.insertClip(old)
-        let stale = model.reviewLibrary()
+        let stale = model.planStorageChange(to: .favorites)!
         model.prepareClear()
         let b = Clip.plain("new", from: "test")
         model.insertClip(b)
         model.confirmClearHistory()
-        model.setStorage(.all, reviewed: stale)
-        precondition(model.history.clips.count == 2 && model.prefs.storage == .session)
-        model.setStorage(.all, reviewed: model.reviewLibrary())
+        model.setStorage(stale.target, reviewed: stale.review)
+        precondition(model.history.clips.count == 2 && model.prefs.storage == .all)
+        precondition(model.writer.flush())
         let saved = try archive.load()
-        precondition(saved.count == 2 && saved.last?.unprotectedAt != nil && saved.last?.time == old.time)
-        let temporary = model.planStorageChange(to: .session)!
-        precondition(temporary.destructive && temporary.review.records.count == 2)
-        model.setStorage(temporary.target, reviewed: temporary.review)
+        precondition(saved.count == 2)
+        let favorites = model.planStorageChange(to: .favorites)!
+        precondition(favorites.destructive && favorites.review.records.count == 2)
+        model.setStorage(favorites.target, reviewed: favorites.review)
         let remainingArchive = try archive.load()
         precondition(remainingArchive.isEmpty && model.history.clips.count == 2)
         let c = Clip.plain("third", from: "App")
@@ -335,7 +304,9 @@ import CryptoKit
         let extra = Clip.plain("other", from: "app")
         try model.mergeLibrary(LibrarySnapshot(clips: [extra, expired, c], groups: [group]))
         precondition(model.recoverySummary.contains("新增 1 条，合并 1 条，跳过已到期 1 条"))
-        precondition(model.recoverySummary.contains("仅本次可用 2 条"))
+        precondition(model.recoverySummary.contains("保存 1 条，仅本次可用 1 条"))
+        let restored = try archive.load()
+        precondition(restored.contains { $0.id == c.id } && !restored.contains { $0.id == extra.id })
         model.prepareClear()
         model.confirmClearHistory()
         precondition(model.history.clips.isEmpty && model.groups.isEmpty)

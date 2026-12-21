@@ -1,10 +1,6 @@
 import SwiftUI
 
 @MainActor extension Controller {
-    var shouldRevealAtLaunch: Bool {
-        demo || locked || prefs.silentLaunch != true
-    }
-
     var pauseHint: String? {
         prefs.pauseUntil.map { "暂停至 " + $0.formatted(date: .omitted, time: .shortened) }
     }

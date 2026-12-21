@@ -87,8 +87,7 @@ import CryptoKit
         precondition(model.writer.flush())
         let kept = try archive.load()
         precondition(kept.map(\.id) == [a.id,b.id])
-        model.setStorage(.session)
-        precondition(!FileManager.default.fileExists(atPath: url.path) && model.groups.count == 1)
+        precondition(model.groups.count == 1)
         model.clearHistory()
         precondition(model.groups.isEmpty)
         print("Favorites-only archive excludes Work and group-only clips, unstar, scope changes and regular cleanup passed")
@@ -106,13 +105,13 @@ import CryptoKit
         precondition(captured.size == rtf.count + html.count + 5)
         precondition(captured.identity != Clip.plain("Style", from: "test").identity)
         model.insertClip(captured)
-        model.setStorage(.all)
+        precondition(model.writer.flush())
         let recovered = try archive.load().first!
         precondition(recovered.rtf == rtf && recovered.html == html)
         model.prefs.plainByDefault = true
-        model.choose(recovered)
+        model.choose(recovered, copyOnly: true)
         precondition(board.string(forType: .string) == "Style" && board.data(forType: .rtf) == nil && board.data(forType: .html) == nil)
-        model.choose(recovered, plainOnly: false)
+        model.choose(recovered, copyOnly: true, plainOnly: false)
         precondition(board.data(forType: .rtf) == rtf && board.data(forType: .html) == html)
         board.clearContents()
         precondition(board.setData(rtf, forType: .rtf))
@@ -124,7 +123,6 @@ import CryptoKit
         let fallback = Clipboard.read(board, app: "test", name: "test")!
         precondition(!fallback.hasFormatting && fallback.content == "fallback")
         model.clearHistory()
-        model.setStorage(.session)
         print("RTF, HTML, RTF-only text, format limits, plain override and rich archive round trip passed")
 
         let path = Clip(kind: .files, content: "file", files: [URL(fileURLWithPath: "/mock.txt")])
@@ -246,7 +244,6 @@ import CryptoKit
         model.delete(model.visible[0])
         precondition(model.selected?.id == target && model.deletion == nil && model.history.clips.count == 3)
         model.clearHistory()
-        model.setStorage(.session)
         print("Search fields, duplicate selection, merge preferences, batch stars, scoped unstar and protected deletion passed")
     }
 }

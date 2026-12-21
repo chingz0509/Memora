@@ -24,7 +24,7 @@ struct DraftContext {
     }
 
     func newDraft() {
-        guard !demo, !locked, !interfaceLocked, draft == nil else { return }
+        guard !demo, !locked, draft == nil else { return }
         closePreview()
         endSelection()
         note = ""
@@ -45,7 +45,7 @@ struct DraftContext {
             let earliest = history.clips.lazy.filter { context.ids.contains($0.id) }.compactMap(\.expiresAt).min()
             if let earliest, earliest < (context.expiry ?? .distantFuture) { draftContext?.expiry = earliest }
         }
-        guard let expiry = draftContext?.expiry, expiry <= Date() else { return !interfaceLocked && !locked }
+        guard let expiry = draftContext?.expiry, expiry <= Date() else { return !locked }
         draft = nil
         note = "原记录已到期，草稿已清除"
         focus += 1
@@ -107,7 +107,6 @@ struct DraftContext {
         refreshResults(keeping: item.id)
         let action = replacing ? "已更新原记录" : "已另存"
         switch prefs.storage {
-        case .session: note = action + "，退出后清空，包括收藏"
         case .favorites: note = action + (item.star ? "，收藏将在退出后保留" : "，加星后才会在退出时保留")
         case .all: note = replacing ? action : "已另存为新记录"
         }

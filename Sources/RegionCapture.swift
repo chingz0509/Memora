@@ -137,7 +137,6 @@ import SwiftUI
         let count = pasteboard.changeCount
         guard count != previous else { return nil }
         lastChange = count
-        scheduleAutoClear(count)
         guard allowed, recording, !demo else { return "截图已复制 · 未记录" }
         if consumeSkip() { return "截图已复制 · 已跳过记录" }
         guard let clip = Clipboard.read(pasteboard, app: "", name: "区域截图"), clip.kind == .picture,

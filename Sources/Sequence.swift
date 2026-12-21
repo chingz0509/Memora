@@ -5,7 +5,7 @@ import Carbon.HIToolbox
     static let nextKey = (kVK_ANSI_V, controlKey | optionKey | cmdKey)
 
     func openSequence() {
-        guard !locked, !interfaceLocked, sequenceSession == nil else { return }
+        guard !locked, sequenceSession == nil else { return }
         sequenceSession = UUID()
         sequenceTarget = destination
     }
@@ -29,7 +29,7 @@ import Carbon.HIToolbox
     }
 
     func appendToSequence(_ ids: [UUID]) {
-        guard !locked, !interfaceLocked, pendingPaste == nil else { return }
+        guard !locked, pendingPaste == nil else { return }
         let available = Set(history.clips.lazy.filter { !$0.expired }.map(\.id))
         var seen = Set(sequenceIDs)
         let added = ids.filter { available.contains($0) && seen.insert($0).inserted }
@@ -62,11 +62,10 @@ import Carbon.HIToolbox
     }
 
     var canEditSequenceOrder: Bool {
-        sequenceSession != nil && pendingPaste == nil && !interfaceLocked && !locked && !selecting && draft == nil
+        sequenceSession != nil && pendingPaste == nil && !locked && !selecting && draft == nil
     }
 
     func stopSequence() {
-        if sequenceSession != nil, partialFiles?.queueSession == sequenceSession { partialFiles = nil }
         releaseSequenceShortcut()
         sequenceIDs = []
         sequenceSession = nil
@@ -85,15 +84,7 @@ import Carbon.HIToolbox
         if sequenceIDs.isEmpty { stopSequence() }
     }
 
-    func advanceSequence(manual: Bool = false) {
-        if interfaceLocked, let session = sequenceSession, let id = sequenceIDs.first {
-            requestAccess { [weak self] in
-                guard let self else { return }
-                defer { self.lockIfHidden() }
-                if self.sequenceSession == session, self.sequenceIDs.first == id { self.advanceSequence(manual: manual) }
-            }
-            return
-        }
+    func advanceSequence() {
         guard !locked, let id = sequenceIDs.first else { return }
         if let reason = sequenceBlocker {
             sequenceFeedback(reason)
@@ -108,27 +99,7 @@ import Carbon.HIToolbox
             note = sequenceIDs.isEmpty ? "示例已完成。开启记录后，就能用自己的内容。" : "已试用「" + item.sequenceTitle + "」。"
             return
         }
-        let copyOnly = manual || !sequenceUsesDirectPaste
-        if !copyOnly, let target = sequenceTarget,
-           target.isTerminated || (targetApp?.processIdentifier != target.processIdentifier
-               && !(ownsForeground && panel.isKeyWindow && destination?.processIdentifier == target.processIdentifier)) {
-            sequenceFeedback("目标应用已变化，请返回原应用或在面板中手动复制")
-            return
-        }
-        if !copyOnly { destination = sequenceTarget }
-        guard choose(item, copyOnly: copyOnly, sequenceID: id) else {
-            sequenceFeedback("复制失败，请在面板中重新定位文件或跳过")
-            return
-        }
-        guard copyOnly else { return }
-        skipSequence()
-        let remaining = sequenceIDs.count
-        let hint = remaining == 0 ? "已复制最后一条" : "已复制，还有 \(remaining) 条"
-        feedback.display(hint + " · 按 ⌘V 粘贴" + (remaining > 0 && sequenceShortcut ? " · ⌃⌥⌘V 取下一条" : ""))
-    }
-
-    var sequenceUsesDirectPaste: Bool {
-        !demo && sequenceTarget != nil
+        choose(item, sequenceID: id)
     }
 
     private var sequenceBlocker: String? {
@@ -154,8 +125,7 @@ struct SequenceControls: View {
     @GestureState private var displacement: CGFloat = 0
 
     private var paused: Bool { model.selecting || model.pendingPaste != nil }
-    private var direct: Bool { model.sequenceUsesDirectPaste }
-    private var actionTitle: String { model.demo ? "试用下一条" : direct ? "粘贴下一条" : "复制下一条" }
+    private var actionTitle: String { model.demo ? "试用下一条" : "粘贴下一条" }
 
     var body: some View {
         HStack(spacing: 8) {
@@ -175,12 +145,7 @@ struct SequenceControls: View {
                 .accessibilityLabel("跳过").help("跳过下一条")
                 Button(actionTitle) { model.advanceSequence() }
                     .buttonStyle(.borderedProminent).disabled(paused).fixedSize()
-                    .help(direct ? (model.sequenceShortcut ? "⌃⌥⌘V 粘贴下一条" : actionTitle) : "复制后，用 ⌘V 粘贴")
-                    .contextMenu {
-                        if direct {
-                            Button("仅复制") { model.advanceSequence(manual: true) }.disabled(paused)
-                        }
-                    }
+                    .help(model.sequenceShortcut ? "⌃⌥⌘V 粘贴下一条" : actionTitle)
             }
             Button(action: model.stopSequence) {
                 Image(systemName: "xmark").frame(minWidth: 24, minHeight: 24)

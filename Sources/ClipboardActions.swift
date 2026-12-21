@@ -2,111 +2,119 @@ import AppKit
 import Carbon.HIToolbox
 import IOKit.hidsystem
 
-enum PasteAccess {
-    case unavailable, awaitingSystem, ready
-}
-
 @MainActor extension Controller {
     func writeClipToClipboard(_ clip: Clip, plainOnly: Bool) -> Bool {
         guard Clipboard.write(clip, to: pasteboard, plainOnly: plainOnly) else { return false }
         pendingPaste = nil
         lastChange = pasteboard.changeCount
-        scheduleAutoClear(lastChange)
         return true
     }
 
     func clearClipboardContents(ifUnchanged expected: Int) -> Bool {
         guard pasteboard.changeCount == expected else { return false }
-        cancelAutoClear()
         lastChange = pasteboard.clearContents()
         pendingPaste = nil
         return true
     }
 
-    var hasPasteAccess: Bool { pasteAccess == .ready }
+    func paste(_ clip: Clip, plainOnly: Bool, to target: NSRunningApplication?, sequenceID: UUID?) -> Bool {
+        guard pendingPaste == nil else { return false }
+        guard let target, !target.isTerminated,
+              ownsForeground || targetApp?.processIdentifier == target.processIdentifier else {
+            reportPasteFailure("请从要粘贴的应用打开 Memora")
+            return false
+        }
+        guard CGPreflightPostEventAccess() else {
+            requestPastePermission()
+            return false
+        }
 
-    @discardableResult
-    func refreshPasteAccess() -> Bool {
-        let allowed = CGPreflightPostEventAccess()
-        updatePasteAccess(allowed, systemTrusted: !allowed && AXIsProcessTrusted())
-        return allowed
+        let revision = pasteboard.changeCount
+        let queueSession = sequenceSession
+        if keepOpen {
+            endSelection()
+            panel.resignKey()
+        } else {
+            dismiss(restoringFocus: false)
+        }
+        restoreFocus(to: target)
+        let presentation = presentationID
+        let attempt = UUID()
+        pendingPaste = attempt
+        Task { @MainActor [weak self] in
+            let deadline = ProcessInfo.processInfo.systemUptime + 0.6
+            while let self, self.pendingPaste == attempt {
+                guard self.presentationID == presentation, !target.isTerminated, !self.screenshot.active,
+                      sequenceID == nil || (self.sequenceSession == queueSession && self.sequenceIDs.first == sequenceID) else {
+                    self.pendingPaste = nil
+                    return
+                }
+                if self.targetApp?.processIdentifier == target.processIdentifier {
+                    self.pendingPaste = nil
+                    guard self.pasteboard.changeCount == revision else {
+                        self.reportPasteFailure("剪贴板已变化，已取消粘贴")
+                        return
+                    }
+                    guard CGPreflightPostEventAccess() else { self.requestPastePermission(); return }
+                    guard !clip.expired, let keys = Self.pasteEvents(),
+                          self.writeClipToClipboard(clip, plainOnly: plainOnly) else {
+                        self.reportPasteFailure("无法粘贴这条记录")
+                        return
+                    }
+                    keys.forEach { $0.postToPid(target.processIdentifier) }
+                    self.recordUse(clip.id)
+                    if sequenceID != nil { self.skipSequence() }
+                    return
+                }
+                guard self.ownsForeground, ProcessInfo.processInfo.systemUptime < deadline else {
+                    self.pendingPaste = nil
+                    self.reportPasteFailure("未能返回目标应用，请重试")
+                    return
+                }
+                try? await Task.sleep(nanoseconds: 20_000_000)
+            }
+        }
+        return true
     }
 
-    func updatePasteAccess(_ allowed: Bool, systemTrusted: Bool = false) {
-        let status: PasteAccess = allowed ? .ready : systemTrusted ? .awaitingSystem : .unavailable
-        if pasteAccess != status { pasteAccess = status }
-        guard allowed, needsPasteAccess || prefs.pasteAccessConfirmationPending == true else { return }
-        needsPasteAccess = false
-        prefs.pasteAccessConfirmationPending = nil
-        feedback.display("可以直接粘贴了")
+    private static func pasteEvents() -> [CGEvent]? {
+        guard let source = CGEventSource(stateID: .combinedSessionState),
+              let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
+              let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
+            return nil
+        }
+        for key in [down, up] {
+            key.flags = CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | UInt64(NX_DEVICELCMDKEYMASK))
+        }
+        return [down, up]
     }
 
-    func requestPasteAccess() {
-        #if !PREVIEW
-        if refreshPasteAccess() { return }
-        let previouslyRequested = prefs.pasteAccessRequested == true
-        prefs.pasteAccessRequested = true
-        prefs.pasteAccessConfirmationPending = true
-        needsPasteAccess = true
-        _ = CGRequestPostEventAccess()
-        if !refreshPasteAccess(), previouslyRequested,
-           let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") {
+    func reportPasteFailure(_ message: String) {
+        if panel?.isVisible == true { note = message }
+        else { feedback.display(message, success: false) }
+    }
+
+    private func requestPastePermission() {
+        #if PREVIEW
+        reportPasteFailure("直接粘贴需要系统授权")
+        #else
+        let approved = AXIsProcessTrusted()
+        let alert = NSAlert()
+        alert.messageText = approved ? "请重新打开 Memora" : "允许 Memora 直接粘贴"
+        alert.informativeText = approved ? "重开后，系统授权才会生效。" : "在系统设置中允许 Memora 粘贴到其他应用。"
+        alert.addButton(withTitle: approved ? "好" : "打开系统设置")
+        if !approved { alert.addButton(withTitle: "取消") }
+        let finish: (NSApplication.ModalResponse) -> Void = { response in
+            guard !approved, response == .alertFirstButtonReturn, !CGRequestPostEventAccess(),
+                  let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
             NSWorkspace.shared.open(url)
         }
+        if let panel, panel.isVisible {
+            guard panel.attachedSheet == nil else { return }
+            alert.beginSheetModal(for: panel, completionHandler: finish)
+        } else {
+            finish(alert.runModal())
+        }
         #endif
-    }
-
-    private func handleMissingPasteAccess(forSequence: Bool) {
-        needsPasteAccess = true
-        if prefs.pasteAccessConfirmationPending != true { prefs.pasteAccessConfirmationPending = true }
-        feedback.display(forSequence ? "已复制，请按 ⌘V，再跳过本条" : "已复制，按 ⌘V 粘贴")
-        if prefs.pasteAccessRequested != true { requestPasteAccess() }
-    }
-
-    func pasteIfSafe(to target: NSRunningApplication?, change: Int, sequenceID: UUID? = nil) {
-        guard let target, !target.isTerminated else {
-            feedback.display("已复制，请在目标应用按 ⌘V")
-            return
-        }
-        guard refreshPasteAccess() else {
-            handleMissingPasteAccess(forSequence: sequenceID != nil)
-            return
-        }
-        let queueSession = sequenceSession
-        let presentation = presentationID
-        pendingPaste = change
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.12) { [weak self] in
-            guard let self, self.pendingPaste == change else { return }
-            self.pendingPaste = nil
-            if let sequenceID, self.sequenceSession != queueSession || self.sequenceIDs.first != sequenceID { return }
-            guard self.pasteboard.changeCount == change else {
-                self.feedback.display("剪贴板已变化，已取消粘贴", success: false)
-                return
-            }
-            guard self.presentationID == presentation,
-                  (!self.panel.isVisible || (self.keepOpen && !self.panel.isKeyWindow)),
-                  !target.isTerminated, !self.screenshot.active,
-                  self.targetApp?.processIdentifier == target.processIdentifier else {
-                self.feedback.display(sequenceID == nil ? "已复制，在目标应用按 ⌘V" : "目标已变化，顺序已暂停", success: false)
-                return
-            }
-            guard self.refreshPasteAccess() else {
-                self.handleMissingPasteAccess(forSequence: sequenceID != nil)
-                return
-            }
-            guard let source = CGEventSource(stateID: .combinedSessionState),
-                  let down = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true),
-                  let up = CGEvent(keyboardEventSource: source, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: false) else {
-                self.feedback.display(sequenceID == nil ? "已复制，按 ⌘V 粘贴" : "已复制，请按 ⌘V，再跳过本条", success: false)
-                return
-            }
-            let command = CGEventFlags(rawValue: CGEventFlags.maskCommand.rawValue | UInt64(NX_DEVICELCMDKEYMASK))
-            down.flags = command
-            up.flags = command
-            down.post(tap: .cgSessionEventTap)
-            up.post(tap: .cgSessionEventTap)
-            if sequenceID != nil { self.skipSequence() }
-            self.feedback.display("已发送粘贴指令" + (self.sequenceIDs.isEmpty ? "" : " · 还剩 \(self.sequenceIDs.count) 条" + (self.sequenceShortcut ? " · ⌃⌥⌘V 继续" : " · 打开面板继续")))
-        }
     }
 }

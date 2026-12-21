@@ -1,5 +1,4 @@
 import SwiftUI
-import LocalAuthentication
 import Carbon.HIToolbox
 
 final class Tray: NSPanel {
@@ -18,9 +17,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         case 1: controller.toggle(from: controller.externalTarget(origin))
         case 2: controller.captureRegion()
         case 3: controller.advanceSequence()
-        case 4: controller.quickPause()
-        case 5: controller.toggleSkip()
-        case 6, 7: if let mode = QuickPaste(rawValue: action) { controller.quickPaste(mode) }
         default: break
         }
     }
@@ -28,18 +24,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
 }
 
 @MainActor final class Controller: NSObject, ObservableObject, NSApplicationDelegate, NSWindowDelegate {
-    @Published var interfaceLocked = false
-    @Published var authContext: LAContext?
-    #if PREVIEW
-    var simulatedAuthentication = false
-    #endif
     @Published var skipNext = false { didSet { refreshStatus() } }
-    @Published var privacyKeyWarning = ""
     @Published var expiryTarget: Clip?
-    var pauseKeyRef: EventHotKeyRef?
-    var skipKeyRef: EventHotKeyRef?
-    var clearTimer: Timer?
-    var clearRevision: Int?
     var outsidePanelClickMonitor: Any?
     @Published var keepOpen = false
     @Published var partialFiles: PartialFiles?
@@ -128,19 +114,15 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     private var fastPollingUntil: TimeInterval = 0
     @Published var capacityWarning = ""
     @Published var accessDenied = false
-    @Published var recordingKey: Bool?
+    @Published var recordingKey: ShortcutAction?
     @Published var keyHint = ""
-    var quickKeys: [QuickPaste:EventHotKeyRef] = [:]
-    @Published var quickWarning = ""
     var hotKey: EventHotKeyRef?
     var captureHotKey: EventHotKeyRef?
     @Published var captureKeyAvailable = false
     @Published var needsCapturePermission = false
     let screenshot = RegionCapture()
     let feedback = ActionFeedback()
-    @Published var pendingPaste: Int?
-    @Published var pasteAccess = PasteAccess.unavailable
-    @Published var needsPasteAccess = false
+    @Published var pendingPaste: UUID?
     var systemShots: SystemShotMonitor?
     @Published var screenshotFolder: URL?
     @Published var screenshotWarning = ""
@@ -208,7 +190,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         monitor = NSEvent.addLocalMonitorForEvents(matching:.keyDown) { [weak self] event in
                 if let self, let capture = self.recordingKey, let window = self.settingsWindow,
                    window.isKeyWindow, event.window === window, window.attachedSheet == nil {
-                    self.captureCombination(event, forCapture: capture)
+                    self.captureCombination(event, for: capture)
                     return nil
                 }
                 guard let self, self.panel.isKeyWindow, self.panel.attachedSheet == nil,
@@ -305,15 +287,16 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                           self.previewing || self.query.isEmpty || self.navigating else { return event }
                     if !event.isARepeat { self.togglePreview() }
                 case 36,76:
+                    if event.isARepeat { return nil }
                     if let item = self.selected {
                         if self.sequenceSession != nil && !self.previewing {
-                            if !event.isARepeat { self.toggleSequenceItem(item) }
+                            self.toggleSequenceItem(item)
                         } else {
                             self.choose(item, plainOnly: mods.contains(.shift) ? true : mods.contains(.option) ? false : nil)
                         }
                     }
                 case 123,124,125,126:
-                    if !self.previewing && !self.query.isEmpty && (event.keyCode == 123 || event.keyCode == 124) {
+                    if !self.previewing && !self.navigating && !self.query.isEmpty && (event.keyCode == 123 || event.keyCode == 124) {
                         self.navigating = false
                         return event
                     }
@@ -323,9 +306,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
                 }
                 return nil
         }
-        observePrivacy()
         loadState()
-        refreshPasteAccess()
         #if !PREVIEW
         updates.checkIfDue()
         updateTimer = Timer.scheduledTimer(withTimeInterval: 3600, repeats: true) { [weak self] _ in
@@ -335,19 +316,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         expiry = Timer.scheduledTimer(withTimeInterval: 60, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pruneHistory() }
         }
-        if shouldRevealAtLaunch && !interfaceLocked {
-            // Let Launch Services finish opening (or hiding) the app first.
-            let launchID = presentationID
-            DispatchQueue.main.async { [weak self] in
-                guard let self, self.presentationID == launchID, !self.interfaceLocked else { return }
-                self.show()
-            }
-        } else if !shortcutWarning.isEmpty {
-            feedback.display(shortcutWarning + "，请点菜单栏 M 图标", success: false)
+        let launchID = presentationID
+        DispatchQueue.main.async { [weak self] in
+            guard let self, self.presentationID == launchID else { return }
+            self.show()
         }
-    }
-    func applicationDidBecomeActive(_ notification: Notification) {
-        refreshPasteAccess()
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
@@ -361,7 +334,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             if alert.runModal() != .alertSecondButtonReturn { return .terminateCancel }
         }
         screenshot.cancel()
-        guard !demo, prefs.storage != .session, !writer.flush() || (locked && !history.clips.isEmpty) else { return .terminateNow }
+        guard !demo, !writer.flush() || (locked && !history.clips.isEmpty) else { return .terminateNow }
         let alert = NSAlert()
         alert.messageText = "部分记录未能保存"
         alert.informativeText = "退出可能丢失更改。请检查钥匙串和磁盘空间。"
@@ -389,8 +362,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             EventHotKeyID(signature: 0x4D454D4F, id: 1), GetApplicationEventTarget(),
             UInt32(kEventHotKeyExclusive), &hotKey) == noErr && hotKey != nil
         reportPanelKey(registered)
-        guard !demo else { return }
-        installRecordingKeys()
         #endif
     }
 
@@ -406,17 +377,11 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if shortcut { note = prefs.hotkey.0 + " 现在可用" }
     }
 
-    func installRecordingKeys() {
-        guard !demo else { return }
-        installCaptureKey()
-        installPrivacyKeys()
-        installQuickKeys()
-    }
     func installCaptureKey() {
         if let old = captureHotKey { UnregisterEventHotKey(old); captureHotKey = nil }
         captureKeyAvailable = false
         let key = prefs.captureKey
-        guard !demo, installedHandler, key.2 != 0 else { return }
+        guard !demo, installedHandler else { return }
         captureKeyAvailable = RegisterEventHotKey(UInt32(key.1), UInt32(key.2),
             EventHotKeyID(signature: 0x4D454D4F, id: 2), GetApplicationEventTarget(), 0, &captureHotKey) == noErr
     }
@@ -497,7 +462,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             return
         }
         guard Clipboard.allowsReading(pb, app: app?.bundleIdentifier ?? "") else { return }
-        scheduleAutoClear(count)
         if consumeSkip() { return }
         var partial: String?
         guard var clip = Clipboard.read(pb, app:app?.bundleIdentifier ?? "", name:app?.localizedName ?? "其他应用",
@@ -507,10 +471,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             self.feedback.display(self.capacityWarning, success: false)
         }),
               recording, lastChange == count, pb.changeCount == count else {return}
-        if prefs.filterSensitive == true, clip.editableText.map(SensitiveText.matches) == true {
-            feedback.display("已跳过可能敏感的文字")
-            return
-        }
         clip.sourceIcon = app?.icon
         if insertClip(clip), let partial { feedback.display(partial, success: false) }
     }
@@ -547,7 +507,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         cancelPanelPresentation()
         stopMonitoringPanelClicks()
         panel.orderOut(nil)
-        lockIfHidden()
         endSelection()
         closePreview()
         if restoringFocus && wasKey { restoreFocus(to: destination) }
@@ -574,9 +533,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         shelfFrame = panel.frame
         var frame = shelfFrame
         frame.size.height = min(620, screen.visibleFrame.height - 32)
-        if shelfFrame.midY > screen.visibleFrame.midY {
-            frame.origin.y = shelfFrame.maxY - frame.height
-        }
         frame.origin.y = min(max(frame.minY, screen.visibleFrame.minY + 8), screen.visibleFrame.maxY - frame.height - 8)
         previewing = true
         panel.setFrame(frame, display: true)
@@ -589,25 +545,28 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         focus += 1
     }
     @discardableResult func choose(_ clip: Clip, copyOnly: Bool = false, plainOnly: Bool? = nil, sequenceID: UUID? = nil) -> Bool {
-        guard !interfaceLocked, !clip.expired else { return false }
+        guard !locked, !clip.expired else { return false }
         if demo { note = "示例不会写入剪贴板。点「开启记录」开始使用。"; return false }
-        if !clip.files.isEmpty, offerAvailableFiles(clip, reveal: false,
-                                                   queueSession: sequenceID == nil ? nil : sequenceSession) { return false }
-        // Save any pending external copy before replacing the pasteboard.
+        let plain = plainOnly ?? prefs.plainByDefault ?? false
+        if !copyOnly {
+            guard clip.files.isEmpty || clip.availableFiles == clip.files else {
+                reportPasteFailure("找不到原文件")
+                return false
+            }
+            poll()
+            let target = sequenceID == nil ? destination : sequenceTarget
+            return paste(clip, plainOnly: plain, to: target, sequenceID: sequenceID)
+        }
+        if !clip.files.isEmpty, offerAvailableFiles(clip, reveal: false) { return false }
         poll()
-        guard writeClipToClipboard(clip, plainOnly: plainOnly ?? prefs.plainByDefault ?? false) else {
+        guard writeClipToClipboard(clip, plainOnly: plain) else {
             note = clip.files.isEmpty ? "复制失败，请重试" : "复制失败，请检查原文件是否还在"
             return false
         }
         recordUse(clip.id)
-        let target = keepOpen && sequenceID == nil ? targetApp ?? destination : destination
-        if keepOpen {
-            endSelection()
-            panel.resignKey()
-            restoreFocus(to: target)
-        } else { dismiss() }
-        if copyOnly { feedback.display("已复制") }
-        else { pasteIfSafe(to: target, change: lastChange, sequenceID: sequenceID) }
+        if keepOpen { endSelection() }
+        else { dismiss() }
+        feedback.display("已复制")
         return true
     }
     func toggleWork(_ item: Clip) {
@@ -636,7 +595,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             }
             if !updated.protected {
                 capacityWarning = ""
-                if prefs.persist && prefs.days > 0 && updated.expiresAt == nil { note = "已移回普通记录，保留期从现在起算（\(prefs.days) 天）" }
+                if prefs.storage == .all && prefs.days > 0 && updated.expiresAt == nil { note = "已移回普通记录，保留期从现在起算（\(prefs.days) 天）" }
             }
         }
         pruneHistory()

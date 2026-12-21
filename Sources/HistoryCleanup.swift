@@ -36,7 +36,7 @@ struct HistoryCleanupPlan {
     }
 
     func planLimits(_ limits: HistoryLimits) -> HistoryCleanupPlan? {
-        guard !interfaceLocked, !locked, [50, 100, 200, 500].contains(limits.count),
+        guard !locked, [50, 100, 200, 500].contains(limits.count),
               [32, 64, 128, 256].contains(limits.capacityMiB), (0...3650).contains(limits.days) else { return nil }
         poll()
         let from = HistoryLimits(prefs)
@@ -51,7 +51,7 @@ struct HistoryCleanupPlan {
     }
 
     func applyCleanup(_ plan: HistoryCleanupPlan) {
-        guard !interfaceLocked, !locked else { return }
+        guard !locked else { return }
         poll()
         if let change = plan.limitChange {
             guard HistoryLimits(prefs) == change.from, reviewLibrary() == change.review,

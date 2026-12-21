@@ -1,12 +1,25 @@
 import AppKit
 
 @MainActor extension Controller {
+    static let shelfHeight: CGFloat = 264
+
+    static func panelFrame(in rect: NSRect) -> NSRect {
+        let inset = min(16, rect.width / 2, rect.height / 2)
+        return NSRect(x: rect.minX + inset, y: rect.minY + inset,
+                      width: max(1, rect.width - inset * 2),
+                      height: max(1, min(shelfHeight, rect.height - inset * 2)))
+    }
+
     func cancelPanelPresentation() {
         presentationID &+= 1
         settlingPanel = false
     }
 
     func windowDidResignKey(_ notification: Notification) {
+        if notification.object as? NSWindow === settingsWindow {
+            recordingKey = nil
+            return
+        }
         // The settings window shares this delegate. A queued notification from it
         // or a previous presentation must never close a newly requested panel.
         guard notification.object as? NSWindow === panel, !settlingPanel else { return }
@@ -101,11 +114,7 @@ import AppKit
     }
 
     private func show(from origin: NSRunningApplication?) {
-        guard let panel, !screenshot.active else { lockIfHidden(); return }
-        if interfaceLocked {
-            requestAccess { [weak self] in self?.show(from: origin) }
-            return
-        }
+        guard let panel, !screenshot.active else { return }
         cancelPanelPresentation()
         if NSApp.isHidden { NSApp.unhideWithoutActivation() }
         for owner in [panel, settingsWindow].compactMap({ $0 }) {
@@ -119,7 +128,6 @@ import AppKit
         guard let screen = NSScreen.screens.first(where: { $0.frame.contains(pointer) }) ?? NSScreen.main else { return }
         if !panel.isVisible || origin != nil { destination = origin }
         closePreview()
-        refreshPasteAccess()
         poll()
         pruneHistory()
         if !panel.isVisible {
@@ -130,7 +138,7 @@ import AppKit
             note = ""
         }
         if panel.isMiniaturized { panel.deminiaturize(nil) }
-        panel.setFrame(Self.panelFrame(in: screen.visibleFrame, prefs: prefs, pointer: pointer), display: true)
+        panel.setFrame(Self.panelFrame(in: screen.visibleFrame), display: true)
         settlingPanel = true
         let id = presentationID
         monitorOutsidePanelClicks()
@@ -141,7 +149,7 @@ import AppKit
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { [weak self] in
             guard let self, self.presentationID == id else { return }
             self.settlingPanel = false
-            guard !self.interfaceLocked, !self.screenshot.active, panel.attachedSheet == nil,
+            guard !self.screenshot.active, panel.attachedSheet == nil,
                   self.settingsWindow?.isKeyWindow != true, !panel.isMiniaturized,
                   !panel.isKeyWindow || !panel.isVisible || NSApp.isHidden else { return }
             if let origin, let current = self.targetApp, current.processIdentifier != origin.processIdentifier {

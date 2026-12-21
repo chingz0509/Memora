@@ -125,7 +125,7 @@ import CryptoKit
         model.clearHistory()
         model.undoDeletion()
         precondition(model.history.clips.isEmpty)
-        model.setStorage(.session)
+        model.setStorage(.all)
         print("Single and batch undo, duplicate recapture, expiry, clear and favorites-only archive passed")
 
         let missing = folder.appendingPathComponent("absent")
@@ -153,7 +153,8 @@ import CryptoKit
         model.enqueueSelection()
         precondition(board.changeCount == beforeQueue && model.sequenceIDs == [a.id, b.id] && !model.selecting)
         model.advanceSequence()
-        precondition(board.string(forType: .string) == a.content && model.sequenceIDs == [b.id])
+        precondition(board.changeCount == beforeQueue && model.sequenceIDs == [a.id, b.id])
+        model.skipSequence()
         model.startEditing(a)
         model.dismiss()
         let revision = board.changeCount
@@ -162,7 +163,8 @@ import CryptoKit
         precondition(model.feedback.message?.contains("编辑") == true)
         model.draft = nil
         model.advanceSequence()
-        precondition(board.string(forType: .string) == b.content && model.sequenceIDs.isEmpty)
+        precondition(board.changeCount == revision && model.sequenceIDs == [b.id])
+        model.stopSequence()
         model.beginSelection()
         model.mark(link)
         model.mark(b)
@@ -252,7 +254,7 @@ import CryptoKit
         model.clearClipboard(ifUnchanged: stale)
         precondition(board.string(forType: .string) == b.content)
         model.sequenceIDs = [a.id]
-        model.pendingPaste = board.changeCount
+        model.pendingPaste = UUID()
         model.clearClipboard(ifUnchanged: board.changeCount)
         precondition(board.string(forType: .string) == nil && model.lastChange == board.changeCount)
         precondition(model.sequenceIDs.isEmpty && model.pendingPaste == nil && model.history.clips.map(\.id) == prior)
@@ -277,7 +279,7 @@ import CryptoKit
         precondition(model.draft == "fresh")
         model.saveDraft()
         precondition(model.visible.count == 2 && model.draft == nil && model.selected?.content == "fresh")
-        precondition(model.note.contains("包括收藏"))
+        precondition(model.note == "已另存为新记录")
         model.prefs.promoteUsed = true
         let copied = model.visible.last!
         model.choose(copied, copyOnly: true)
@@ -297,7 +299,7 @@ import CryptoKit
         let pair = Clip(kind: .files, content: "available\nmissing", files: [available, missing])
         model.insertClip(pair)
         let rev = board.changeCount
-        precondition(!model.choose(pair) && board.changeCount == rev)
+        precondition(!model.choose(pair, copyOnly: true) && board.changeCount == rev)
         let partial = model.partialFiles!
         precondition(partial.available == [available])
         model.partialFiles = nil
@@ -316,20 +318,15 @@ import CryptoKit
 
         let combo = RecordedKey.make(code: 0, flags: [.command,.control])!
         precondition(RecordedKey.make(code: 0, flags: [.shift]) == nil)
-        model.setCombination(combo, preset: nil, forCapture: false)
-        model.setCombination(combo, preset: nil, forCapture: true)
+        model.setCombination(combo, for: .panel)
+        model.setCombination(combo, for: .screenshot)
         precondition(!model.keyHint.isEmpty && model.prefs.customCaptureKey == nil)
         let prefs = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(model.prefs))
         precondition(prefs.hotkey.0 == "⌃⌘A" && prefs.favoriteSort == FavoriteSort.manual.rawValue)
-        model.prefs.panelWidth = 800
-        model.prefs.panelHeight = 384
-        let screen = NSRect(x: -1500,y: 47,width: 1400,height: 900)
-        for position in PanelPosition.allCases {
-            model.prefs.panelPosition = position.rawValue
-            let frame = Controller.panelFrame(in: screen, prefs: model.prefs, pointer: screen.origin)
-            precondition(screen.contains(frame) && frame.width == 800 && frame.height == 384)
-        }
-        print("Custom shortcut guard, preference round trip, screen positions and dimensions passed")
+        let screen = NSRect(x: -1500, y: 47, width: 1400, height: 900)
+        let frame = Controller.panelFrame(in: screen)
+        precondition(frame == NSRect(x: -1484, y: 63, width: 1368, height: 264))
+        print("Shortcut conflict, persisted key, and bottom panel placement passed")
     }
 
     @MainActor static func checkDeletionAndRetention(_ model: Controller, board: NSPasteboard) {
@@ -393,7 +390,6 @@ import CryptoKit
         model.saveDraft()
         precondition(model.note == "已另存为新记录")
         model.clearHistory()
-        model.setStorage(.session)
 
         model.history.limit = 2
         model.insertClip(a)

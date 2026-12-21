@@ -53,7 +53,7 @@ struct CardDrop: ViewModifier {
 }
 
 @MainActor extension Controller {
-    var canArrange: Bool { !demo && !locked && !interfaceLocked && !selecting && draft == nil && deletion == nil }
+    var canArrange: Bool { !demo && !locked && !selecting && draft == nil && deletion == nil }
 
     func placeCard(_ id: UUID, at destination: DropDestination) {
         guard canArrange, let clip = history.clips.first(where: { $0.id == id && !$0.expired }) else { return }

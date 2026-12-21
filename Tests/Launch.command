@@ -2,14 +2,14 @@
 # Foreground integration tests, deliberately separate from the unattended suite.
 set -euo pipefail
 if [[ "${1:-}" != --interactive || $# -gt 2 ]]; then
-    print -ru2 -- "Usage: zsh Tests/Launch.command --interactive [hidden|fresh|restart|resume|upgrade|conflict|silent]"
+    print -ru2 -- "Usage: zsh Tests/Launch.command --interactive [hidden|fresh|restart|resume|upgrade|conflict]"
     print -ru2 -- "This test opens windows. Run zsh test.command --panel for an offscreen check."
     exit 2
 fi
 case "${2:-all}" in
-    all) modes=(hidden fresh restart resume upgrade conflict silent) ;;
+    all) modes=(hidden fresh restart resume upgrade conflict) ;;
     restart) modes=(fresh restart) ;;
-    hidden|fresh|resume|upgrade|conflict|silent) modes=("$2") ;;
+    hidden|fresh|resume|upgrade|conflict) modes=("$2") ;;
     *) print -ru2 -- "Unknown launch scenario: $2"; exit 2 ;;
 esac
 cd "$(dirname "$0")/.."

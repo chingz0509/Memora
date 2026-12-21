@@ -75,9 +75,6 @@ struct Shelf: View {
             Button("软件更新…", action: model.showUpdates)
             Button("设置…", action: model.openSettings).keyboardShortcut(",")
             Button("顺序粘贴", action: model.openSequence).disabled(model.locked)
-            if model.needsPasteAccess {
-                Button("允许直接粘贴…", action: model.requestPasteAccess)
-            }
             Button(recordLabel, action: model.record)
             if model.recording || model.pauseHint != nil {
                 Menu(model.pauseHint ?? "定时暂停") { PauseOptions(model: model) }
@@ -85,7 +82,6 @@ struct Shelf: View {
             if model.recording {
                 Button(model.skipNext ? "取消跳过下一次复制" : "跳过下一次复制", action: model.toggleSkip)
             }
-            if model.prefs.appLock == true { Button("立即锁定", action: model.lockNow) }
             Toggle("保持面板打开", isOn: $model.keepOpen)
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
             Divider()

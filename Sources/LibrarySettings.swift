@@ -9,7 +9,6 @@ struct FirstRecordingSheet: View {
 
     private func choiceDetail(_ choice: StorageScope) -> String {
         switch choice {
-        case .session: return "历史和收藏只在这次打开时可用。"
         case .favorites: return "下次打开时，只有收藏的记录还在。"
         case .all:
             let days = model.prefs.days
@@ -21,7 +20,7 @@ struct FirstRecordingSheet: View {
         VStack(alignment: .leading, spacing: 12) {
             Text("保存剪贴板历史").font(.title2.weight(.semibold))
             VStack(spacing: 0) {
-                ForEach(StorageScope.savedScopes) { option in
+                ForEach(StorageScope.allCases) { option in
                     Button {
                         scope = option
                     } label: {
@@ -163,18 +162,13 @@ struct StorageControls: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 19) {
             SettingsGroup("保存方式") {
-                if prefs.storage == .session && !model.demo {
-                    Text("当前历史仅在本次运行中可用。").font(.callout).foregroundStyle(.secondary)
-                    Button("保存在这台 Mac") { changeScope(.all) }
-                } else {
-                    Picker("保留内容", selection: Binding(get: { model.demo ? .all : prefs.storage }, set: changeScope)) {
-                        ForEach(StorageScope.savedScopes) { scope in
-                            Text(scope.rawValue).tag(scope)
-                        }
-                    }.disabled(model.locked || model.demo)
-                    Text((model.demo ? StorageScope.all : prefs.storage).hint)
-                        .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
+                Picker("保留内容", selection: Binding(get: { model.demo ? .all : prefs.storage }, set: changeScope)) {
+                    ForEach(StorageScope.allCases) { scope in
+                        Text(scope.rawValue).tag(scope)
+                    }
+                }.disabled(model.locked || model.demo)
+                Text(prefs.storage.hint)
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if prefs.storage == .all {
                     Picker("普通记录保留", selection: Binding(get: { prefs.days }, set: { limits(days: $0) })) {
                         Text("不按天清理").tag(0)

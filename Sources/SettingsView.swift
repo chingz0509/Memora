@@ -38,7 +38,6 @@ struct SettingsView: View {
         #if !PREVIEW
         login = SMAppService.mainApp.status == .enabled
         if login { loginNote = "" }
-        model.refreshPasteAccess()
         if SMAppService.mainApp.status == .requiresApproval {
             loginNote = "请在系统设置的「登录项」中批准 Memora。"
         }
@@ -65,7 +64,6 @@ struct SettingsView: View {
             }
             SettingsGroup("快捷键") {
                 ShortcutControls(model: model)
-                QuickPasteSettings(model: model)
             }
             SettingsGroup("启动") {
                 LabeledContent("登录 Mac 时启动") { Toggle("", isOn: Binding(get: { login }, set: setLogin)).labelsHidden() }
@@ -73,14 +71,8 @@ struct SettingsView: View {
                     Text(loginNote).font(.callout).foregroundStyle(.orange)
                     Button("查看登录项") { SMAppService.openSystemSettingsLoginItems() }
                 }
-                LabeledContent("静默启动") {
-                    Toggle("", isOn: Binding(get: { model.prefs.silentLaunch == true },
-                                             set: { model.prefs.silentLaunch = $0 })).labelsHidden()
-                }
-                Text("启动时只显示菜单栏图标。首次使用或存档无法解锁时仍会打开面板。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             }
-            PanelControls(model: model)
+            systemScreenshots
             SettingsGroup("记录顺序") {
                 Toggle("使用历史记录后移到前面", isOn: Binding(
                     get: { model.prefs.promoteUsed == true }, set: { model.prefs.promoteUsed = $0 }))
@@ -109,16 +101,12 @@ struct SettingsView: View {
             BackupControls(model: model)
             SettingsGroup {
                 Button("清空全部记录…", role: .destructive) { model.prepareClear(); confirmClear = true }
-                    .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil && model.prefs.storage == .session))
+                    .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil && !model.locked))
             }
         }
     }
-    private typealias BoardChange = State<Int?>
-    @BoardChange private var clearRequest: Int?
-
     private var privacy: some View {
         Group {
-            PrivacyControls(model: model, changeScope: requestStorageChange)
             SettingsGroup("暂停与恢复") {
                 HStack {
                     Button(model.locked ? "解锁历史…" : model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)
@@ -127,43 +115,6 @@ struct SettingsView: View {
                     }
                 }
                 if model.recording { CustomPause(model: model) }
-                Text("会跳过部分密码管理器与标为保密的内容。复制密码、验证码等信息前，建议先暂停。")
-                    .font(.callout).foregroundStyle(.secondary)
-            }
-            SettingsGroup("系统剪贴板") {
-                Button("清空系统剪贴板…", role: .destructive) { clearRequest = model.pasteboard.changeCount }
-                    .disabled(model.demo)
-                Text("仅清空当前可粘贴的内容。已收录的历史和收藏仍会保留。").font(.callout).foregroundStyle(.secondary)
-            }
-            SettingsGroup("系统截图") {
-                Toggle("自动收录系统截图", isOn: Binding(
-                    get: { model.prefs.collectScreenshots == true },
-                    set: { model.prefs.collectScreenshots = $0; model.refreshSystemShots() }
-                )).disabled(model.demo)
-                Text(model.demo ? "先在面板上开启记录，再选择是否收录系统截图。" :
-                        "只在记录期间收录新保存的系统截图，自动识别文字。保留原文件，不改变剪贴板。")
-                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                if model.prefs.collectScreenshots == true {
-                    HStack {
-                        let folder = model.screenshotFolder ?? model.systemShotDirectory
-                        Label(folder.path(percentEncoded: false), systemImage: "folder")
-                            .lineLimit(1).truncationMode(.middle).help(folder.path)
-                        Spacer()
-                        Button("选择…", action: model.pickScreenshotDirectory)
-                        if model.prefs.screenshotDirectory != nil {
-                            Button("跟随系统") {
-                                model.prefs.screenshotDirectory = nil
-                                model.refreshSystemShots(restart: true)
-                            }
-                        }
-                    }
-                    if !model.screenshotWarning.isEmpty {
-                        Text(model.screenshotWarning).font(.callout).foregroundStyle(.orange)
-                        Button("重试") { model.refreshSystemShots(restart: true) }
-                    } else if !model.recording {
-                        Text("已暂停，继续记录后生效。").font(.callout).foregroundStyle(.secondary)
-                    }
-                }
             }
             SettingsGroup("不记录这些应用") {
                 ForEach(model.prefs.excluded.keys.sorted(), id: \.self) { id in
@@ -174,11 +125,44 @@ struct SettingsView: View {
                     }
                 }
                 Button("添加应用…") { model.pickExcluded() }
-                Text("按复制时检测到的前台应用判断，快速切换可能导致误判。已有记录不会自动删除。")
+                Text("只影响之后复制的内容。")
                     .font(.callout).foregroundStyle(.secondary)
             }
         }
     }
+    private var systemScreenshots: some View {
+        SettingsGroup("系统截图") {
+            Toggle("自动收录系统截图", isOn: Binding(
+                get: { model.prefs.collectScreenshots == true },
+                set: { model.prefs.collectScreenshots = $0; model.refreshSystemShots() }
+            )).disabled(model.demo)
+            Text(model.demo ? "先在面板上开启记录，再选择是否收录系统截图。" :
+                    "只在记录期间收录新保存的系统截图，自动识别文字。保留原文件，不改变剪贴板。")
+                .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            if model.prefs.collectScreenshots == true {
+                HStack {
+                    let folder = model.screenshotFolder ?? model.systemShotDirectory
+                    Label(folder.path(percentEncoded: false), systemImage: "folder")
+                        .lineLimit(1).truncationMode(.middle).help(folder.path)
+                    Spacer()
+                    Button("选择…", action: model.pickScreenshotDirectory)
+                    if model.prefs.screenshotDirectory != nil {
+                        Button("跟随系统") {
+                            model.prefs.screenshotDirectory = nil
+                            model.refreshSystemShots(restart: true)
+                        }
+                    }
+                }
+                if !model.screenshotWarning.isEmpty {
+                    Text(model.screenshotWarning).font(.callout).foregroundStyle(.orange)
+                    Button("重试") { model.refreshSystemShots(restart: true) }
+                } else if !model.recording {
+                    Text("已暂停，继续记录后生效。").font(.callout).foregroundStyle(.secondary)
+                }
+            }
+        }
+    }
+
     var body: some View {
         HStack(spacing: 0) {
             VStack(alignment: .leading, spacing: 5) {
@@ -221,9 +205,9 @@ struct SettingsView: View {
                     }
             }.frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         }.frame(width: 620, height: 470).background(Color(nsColor: .windowBackgroundColor))
+        .onChange(of: page) { _ in model.recordingKey = nil; model.keyHint = "" }
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
-        .clipboardConfirmation(model, request: $clearRequest)
         .alert("清空所有记录、收藏和自定义分组？", isPresented: $confirmClear) {
             Button("取消", role: .cancel) { model.clearReview = nil }
             Button("清空", role: .destructive) { model.confirmClearHistory() }

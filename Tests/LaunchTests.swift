@@ -29,7 +29,6 @@ import CryptoKit
             precondition(saved.started && saved.customPanelKey?.code == kVK_ANSI_K)
         case "resume":
             var saved = Preferences(started: true)
-            saved.captureShortcut = 3
             saved.customPanelKey = RecordedKey.make(code: kVK_ANSI_K, flags: [.command,.option,.control,.shift])
             saved.save()
         case "upgrade":
@@ -38,10 +37,8 @@ import CryptoKit
             var item = Clip.plain("upgrade sample", from: "Test")
             item.star = true
             try archive.save([item])
-        case "conflict", "silent":
-            var saved = Preferences(started: mode == "silent")
-            saved.captureShortcut = 3
-            saved.silentLaunch = true
+        case "conflict":
+            var saved = Preferences()
             saved.customPanelKey = RecordedKey.make(code: kVK_ANSI_J, flags: [.command,.option,.control,.shift])
             saved.save()
             let key = saved.hotkey
@@ -65,13 +62,8 @@ import CryptoKit
                 precondition(button.sendAction(button.action!, to: button.target))
             }
             await wait(650)
-            if mode == "silent" {
-                precondition(!panel.isVisible && model.feedback.message?.contains("不可用") == true)
-                statusClick()
-                await wait()
-            }
             check("initial panel")
-            let records = ["resume", "restart", "upgrade", "silent"].contains(mode)
+            let records = ["resume", "restart", "upgrade"].contains(mode)
             precondition(model.recording == records && board.changeCount == initial)
             if records { precondition(model.timer != nil) }
             if mode == "resume" {
@@ -95,16 +87,16 @@ import CryptoKit
             }
             if mode == "fresh" || mode == "hidden" {
                 precondition(model.demo && !model.prefs.started && model.timer == nil && model.captureHotKey == nil)
-                precondition(model.prefs.hotkey.0 == "⇧⌘V" && model.quickKeys.isEmpty && model.pauseKeyRef == nil)
+                precondition(model.prefs.hotkey.0 == "⇧⌘V")
                 precondition(!model.choose(model.visible[0]) && board.changeCount == initial)
                 if mode == "fresh" && !model.shortcut {
                     precondition(!model.shortcutWarning.isEmpty)
                     print("Default key occupied, using a test combination")
-                    model.setCombination(RecordedKey.make(code: kVK_ANSI_K, flags:[.control,.option,.command,.shift]), preset: nil, forCapture: false)
+                    model.setCombination(RecordedKey.make(code: kVK_ANSI_K, flags:[.control,.option,.command,.shift]), for: .panel)
                 }
             }
             if mode == "upgrade" {
-                precondition(!model.demo && !model.locked && model.prefs.hotkey.0 == "⌥⌘V")
+                precondition(!model.demo && !model.locked)
                 precondition(model.history.clips.count == 1 && model.history.clips.first?.star == true)
             }
             if mode == "fresh" {
@@ -165,9 +157,8 @@ import CryptoKit
                 await wait()
                 check("reopen after settings")
                 precondition(model.demo && board.changeCount == initial && model.timer == nil)
-                model.setCombination(RecordedKey.make(code: kVK_ANSI_K, flags:[.control,.option,.command,.shift]), preset:nil, forCapture:false)
+                model.setCombination(RecordedKey.make(code: kVK_ANSI_K, flags:[.control,.option,.command,.shift]), for: .panel)
                 precondition(model.shortcut && model.prefs.hotkey.1 == kVK_ANSI_K && model.demo)
-                model.prefs.captureShortcut = 3
                 model.record()
                 precondition(model.firstRecordingPrompt && model.demo && model.timer == nil)
                 model.firstRecordingPrompt = false
@@ -201,7 +192,7 @@ import CryptoKit
             precondition(board.changeCount == initial)
             print(mode, "PASSED")
             board.releaseGlobally()
-            if mode == "silent" || mode == "hidden" { defaults.removePersistentDomain(forName: domain) }
+            if mode == "hidden" { defaults.removePersistentDomain(forName: domain) }
             defaults.synchronize()
             try? FileManager.default.removeItem(at: folder)
             app.terminate(nil)

@@ -4,15 +4,13 @@ import ServiceManagement
 import Carbon.HIToolbox
 
 enum StorageScope: String, CaseIterable, Identifiable {
-    case all = "保存在这台 Mac", favorites = "只保留收藏", session = "退出 Memora 时清空"
-    static let savedScopes: [Self] = [.all, .favorites]
+    case all = "保存在这台 Mac", favorites = "只保留收藏"
     var id: String { rawValue }
     func keepsAfterQuit(starred: Bool) -> Bool {
         self == .all || (self == .favorites && starred)
     }
     var hint: String {
         switch self {
-        case .session: return "退出 Memora 后，历史、收藏和自定义分组都会清空。"
         case .favorites: return "下次打开还能找到收藏。分组会保留，未收藏的记录会在退出时清空。"
         case .all: return "下次打开还能找到历史和收藏。记录只保存在这台 Mac。"
         }
@@ -21,66 +19,43 @@ enum StorageScope: String, CaseIterable, Identifiable {
 
 struct Preferences: Codable {
     var started = false
-    var persist = false
     var days = 7
     var limit = 100
-    var pasteAccessRequested: Bool?
-    var pasteAccessConfirmationPending: Bool?
-    var shortcut = 0
     var excluded: [String: String] = [:]
-    // An absent value in older archives selects the default shortcut.
-    var captureShortcut: Int?
     var collectScreenshots: Bool?
     var screenshotDirectory: String?
-    var silentLaunch: Bool?
     var pauseUntil: Date?
     var favoritesOnly: Bool?
+    var storage: StorageScope {
+        get { favoritesOnly == true ? .favorites : .all }
+        set { favoritesOnly = newValue == .favorites }
+    }
     var capacityMiB: Int?
-    var appLock: Bool?
-    var filterSensitive: Bool?
-    var privacyKeys: Bool?
-    var quickPaste: Bool?
-    var autoClearSeconds: Int?
     var promoteUsed: Bool?
     var plainByDefault: Bool?
     var favoriteSort: String?
-    var panelWidth: Int?
-    var panelHeight: Int?
-    var panelPosition: String?
     var customPanelKey: RecordedKey?
     var customCaptureKey: RecordedKey?
     var mergeOrder: String?
     var mergeSeparator: String?
-    var storage: StorageScope {
-        get { favoritesOnly == true ? .favorites : persist ? .all : .session }
-        set {
-            persist = newValue == .all
-            favoritesOnly = newValue == .favorites
-        }
-    }
     var budget: Int {
         let mb = capacityMiB ?? 64
         return ([32,64,128,256].contains(mb) ? mb : 64) * 1024 * 1024
     }
     var emptyHistory: History { History(limit: limit, budget: budget) }
-    static let captureKeys: [(String, Int, Int)] = [
-        ("⌥⌘A", kVK_ANSI_A, optionKey | cmdKey),
-        ("⇧⌘A", kVK_ANSI_A, shiftKey | cmdKey),
-        ("⌃⌥A", kVK_ANSI_A, controlKey | optionKey),
-        ("关闭", kVK_ANSI_A, 0)
-    ]
-    var captureKey: (String, Int, Int) {
-        if let customCaptureKey { return customCaptureKey.tuple }
-        let index = captureShortcut ?? 0
-        return Self.captureKeys.indices.contains(index) ? Self.captureKeys[index] : Self.captureKeys[0]
+    func key(for action: ShortcutAction) -> RecordedKey {
+        (action == .panel ? customPanelKey : customCaptureKey) ?? action.defaultKey
     }
-    static let keys: [(String, Int, Int)] = [
-        ("⇧⌘V", kVK_ANSI_V, shiftKey | cmdKey),
-        ("⌥⌘V", kVK_ANSI_V, optionKey | cmdKey),
-        ("⌃⌥V", kVK_ANSI_V, controlKey | optionKey),
-        ("⇧⌘C", kVK_ANSI_C, shiftKey | cmdKey)
-    ]
-    var hotkey: (String, Int, Int) { customPanelKey?.tuple ?? (Self.keys.indices.contains(shortcut) ? Self.keys[shortcut] : Self.keys[0]) }
+
+    mutating func setKey(_ key: RecordedKey?, for action: ShortcutAction) {
+        switch action {
+        case .panel: customPanelKey = key
+        case .screenshot: customCaptureKey = key
+        }
+    }
+
+    var hotkey: (String, Int, Int) { key(for: .panel).tuple }
+    var captureKey: (String, Int, Int) { key(for: .screenshot).tuple }
     static let name = "Memora.preferences.v1"
     static func read() -> Preferences {
         guard let data = UserDefaults.standard.data(forKey: name),
@@ -103,20 +78,19 @@ struct Preferences: Codable {
         restore(Preferences.read())
         // Opening the panel never requires clipboard access or recording consent.
         installKey()
-        if !demo { restoreRecording() }
+        if !demo { installCaptureKey(); restoreRecording() }
         #endif
     }
     func restore(_ saved: Preferences) {
         prefs = saved
         guard prefs.started else { return }
         demo = false
-        interfaceLocked = prefs.appLock == true
         history = prefs.emptyHistory
         groups = []
-        if prefs.storage != .session { loadArchive() }
+        loadArchive()
     }
     func startFirstRecording(_ scope: StorageScope = .all) throws {
-        guard demo, !interfaceLocked, StorageScope.savedScopes.contains(scope) else { return }
+        guard demo else { return }
         try archive.prepare()
         let library = try archive.loadLibrary()
         let restored = try restoredHistory(from: library, scope: scope)
@@ -134,7 +108,8 @@ struct Preferences: Codable {
         resetFilters()
         query = ""
         tab = .history
-        if shortcut { installRecordingKeys() } else { installKey() }
+        if !shortcut { installKey() }
+        installCaptureKey()
         setRecording(true)
         recognizeNextImage()
         firstRecordingPrompt = false
@@ -153,7 +128,7 @@ struct Preferences: Codable {
     }
 
     func loadArchive() {
-        guard prefs.storage != .session, !demo, !recording, history.clips.isEmpty else { return }
+        guard !demo, !recording, history.clips.isEmpty else { return }
         do {
             try archive.prepare()
             let library = try archive.loadLibrary()
@@ -176,7 +151,7 @@ struct Preferences: Codable {
     }
 
     func persistHistory() {
-        guard !demo, prefs.storage != .session, !locked else { return }
+        guard !demo, !locked else { return }
         let snapshot = snapshot(for: prefs.storage)
         writer.submit(snapshot.clips, groups: snapshot.groups) { [weak self] ok in
             guard let self else { return }
@@ -215,18 +190,14 @@ struct Preferences: Codable {
         }
         persistHistory()
     }
-    func setPersistence(_ value: Bool) {
-        setStorage(value ? .all : .session)
-    }
     private func snapshot(for scope: StorageScope) -> LibrarySnapshot {
         switch scope {
-        case .session: return LibrarySnapshot(clips: [], groups: [])
         case .favorites: return LibrarySnapshot(clips: history.clips.filter(\.star), groups: groups)
         case .all: return LibrarySnapshot(clips: history.clips, groups: groups)
         }
     }
     func setStorage(_ scope: StorageScope, reviewed: LibraryReview? = nil) {
-        guard !interfaceLocked, scope != prefs.storage, !locked || scope == .session else { return }
+        guard scope != prefs.storage, !locked else { return }
         if let reviewed, !matchesReview(reviewed) { return }
         var updated = history
         if scope == .all && !demo {
@@ -239,7 +210,7 @@ struct Preferences: Codable {
         if !demo {
             let next = scope == .all ? LibrarySnapshot(clips: updated.clips, groups: groups) : snapshot(for: scope)
             do {
-                if scope != .session { try archive.prepare() }
+                try archive.prepare()
                 try writer.replace(with: next)
             } catch {
                 storageMessage = "未能切换保存范围，仍使用原设置。请检查钥匙串或磁盘后重试。"
@@ -255,7 +226,7 @@ struct Preferences: Codable {
         if scope == .all { pruneHistory() }
     }
     func clearClipboard(ifUnchanged expected: Int) {
-        guard !demo, !interfaceLocked else { return }
+        guard !demo else { return }
         let message: String
         if clearClipboardContents(ifUnchanged: expected) {
             stopSequence()
@@ -268,11 +239,10 @@ struct Preferences: Codable {
     }
 
     func clearHistory() {
-        guard !interfaceLocked else { return }
         // Ignore copies made before Clear, even if the timer hasn't seen them yet.
         // Do not touch the system pasteboard in demo or while paused.
         let boundary = recording && !demo ? pasteboard.changeCount : nil
-        if !demo && prefs.storage != .session {
+        if !demo {
             do { try writer.clear() }
             catch { storageMessage = "清空失败，请检查文件权限。"; return }
             saveFailed = false
@@ -314,10 +284,6 @@ struct Preferences: Codable {
         openSettings()
     }
     func openSettings() {
-        if interfaceLocked {
-            requestAccess { [weak self] in self?.openSettings() }
-            return
-        }
         cancelPanelPresentation()
         panel.orderOut(nil)
         endSelection()
@@ -334,19 +300,6 @@ struct Preferences: Codable {
         }
         NSApp.activate(ignoringOtherApps: true)
         settingsWindow?.makeKeyAndOrderFront(nil)
-    }
-
-    func windowDidMiniaturize(_ notification: Notification) {
-        guard let window = notification.object as? NSWindow, window === settingsWindow, prefs.appLock == true else { return }
-        lockNow()
-    }
-
-    func windowWillClose(_ notification: Notification) {
-        if let window = notification.object as? NSWindow, window === settingsWindow, panel?.isVisible != true {
-            authContext?.invalidate()
-            authContext = nil
-            if prefs.appLock == true { interfaceLocked = true }
-        }
     }
 
     func pickExcluded() {

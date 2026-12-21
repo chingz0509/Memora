@@ -5,7 +5,7 @@ import UniformTypeIdentifiers
 @MainActor extension Controller {
     // Only the explicit, confirmed per-link command can initiate a network request.
     func fetchLink(_ clip: Clip) {
-        guard !demo, !locked, !interfaceLocked, let url = clip.webURL, !clip.expired,
+        guard !demo, !locked, let url = clip.webURL, !clip.expired,
               url.user == nil, url.password == nil,
               history.clips.contains(where: { $0.id == clip.id && $0.content == clip.content }),
               fetchingLinks.insert(clip.id).inserted else { note = "无法读取此链接"; return }
@@ -42,7 +42,7 @@ import UniformTypeIdentifiers
     }
 
     func applyLinkMetadata(_ clip: Clip, title: String?, icon: Data?) {
-        guard !demo, !locked, !interfaceLocked,
+        guard !demo, !locked,
               let i = history.clips.firstIndex(where: {
                   $0.id == clip.id && $0.time == clip.time && $0.content == clip.content && !$0.expired
               }) else { return }

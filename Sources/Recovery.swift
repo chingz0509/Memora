@@ -182,7 +182,7 @@ enum PortableBackup {
 
     // A backup never evicts a live entry. Only undo can request explicit cleanup.
     func mergeLibrary(_ snapshot: LibrarySnapshot, undo: UndoBatch? = nil, approved: Set<UUID>? = nil) throws {
-        guard !demo, !locked, !interfaceLocked else { throw RecoveryError.unavailable }
+        guard !demo, !locked else { throw RecoveryError.unavailable }
         var names = groups
         var mapping: [UUID:UUID] = [:]
         for group in snapshot.groups {
@@ -260,13 +260,11 @@ enum PortableBackup {
         updated.limit = prefs.limit
         updated.budget = prefs.budget
         guard updated.replaceExactly(items) else { throw RecoveryError.full }
-        if prefs.storage != .session {
-            let saved = prefs.storage == .favorites ? items.filter(\.star) : items
-            do { try writer.replace(with: LibrarySnapshot(clips: saved, groups: names)) }
-            catch { throw RecoveryError.write }
-            saveFailed = false
-            storageMessage = ""
-        }
+        let saved = prefs.storage == .favorites ? items.filter(\.star) : items
+        do { try writer.replace(with: LibrarySnapshot(clips: saved, groups: names)) }
+        catch { throw RecoveryError.write }
+        saveFailed = false
+        storageMessage = ""
         let previous = selected?.id
         groups = names
         history = updated

@@ -13,8 +13,6 @@ import CryptoKit
         live.history.insert(sample)
         live.favorite(sample)
         live.toggleWork(sample)
-        precondition(!FileManager.default.fileExists(atPath: store.url.path))
-        live.setPersistence(true)
         precondition(live.writer.flush())
         let saved = try JSONDecoder().decode(Preferences.self, from: JSONEncoder().encode(live.prefs))
         let next = Controller(archive: store)
@@ -40,9 +38,7 @@ import CryptoKit
         locked.loadArchive()
         precondition(!locked.locked && locked.storageMessage.isEmpty && !locked.recording)
         precondition(locked.selected?.id == sample.id)
-        next.setPersistence(false)
-        precondition(!next.prefs.persist && !FileManager.default.fileExists(atPath: store.url.path))
-        print("Opt-in, restart, protected restore, locked archive and disable passed")
+        print("Saved history survives a restart and a denied archive unlock")
     }
 
     @MainActor static func main() throws {
@@ -150,7 +146,6 @@ import CryptoKit
         model.accessDenied = false
         model.capacityWarning = ""
         model.discardUndo()
-        model.prefs.persist = true
         for page in 0...4 {
             model.settingsPage = page
             let host = NSHostingView(rootView: SettingsView(model: model))
