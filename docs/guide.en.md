@@ -39,7 +39,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 ## Privacy and retention (0.6.4 build 19 and later)
 
-**Skip once.** Choose 跳过下一次复制 in the panel menu to skip the next eligible clipboard change. Choose it again to cancel.
+**Skip once.** Right-click the recording indicator and choose 跳过下一次复制 to skip the next eligible clipboard change. Choose it again to cancel.
 
 **Retention.** Under History with encrypted storage for all clips, choose 1–3650 days or disable age-based cleanup. Right-click a clip to set, change or cancel its deadline. Explicit expiration overrides normal age limits and protection from stars, pins and groups. Session and capacity limits still apply. Expired clips are skipped on launch and restore. Expiration cannot be undone.
 
@@ -57,7 +57,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 **Highlights and details.** Separate terms with spaces. Cards show matching passages and preview highlights matches without changing the copied content. Right-click a card and choose 内容详情 or use ⓘ in preview to see source, time, estimated history usage and type-specific details. File sizes are read on demand. Folders are never scanned recursively.
 
-**Clear the system clipboard.** In the panel menu or Settings → Privacy, choose 清空系统剪贴板 and confirm. This ends sequential paste and keeps history, favorites and backups. A newer copy during confirmation cancels the action. Delete recorded clips separately.
+**Clear the system clipboard.** In Settings → History, choose 清空系统剪贴板 and confirm. This ends sequential paste and keeps history, favorites and backups. A newer copy during confirmation cancels the action. Delete recorded clips separately.
 
 **Undo at capacity.** Undo preserves the order of recent copies and the original retention period. If space runs out, Memora asks before removing a specified number of eligible regular clips. That cleanup is irreversible. To keep those clips, or if none qualify, raise the limit and retry within the 30-second window.
 
@@ -79,7 +79,7 @@ If the panel shortcut is unavailable, click the menu bar M. Quit the app using t
 
 **Sequential paste.** Place the cursor in your target app and open the panel. Click 顺序粘贴, then click cards to add them to the queue. Drag to reorder. Click 粘贴下一条 or press ⌃⌥⌘V to paste items in order. If you switch apps, return to the original app to continue. Use Skip to remove the next item or End to clear the queue.
 
-**Shortcuts and layout.** Click the menu bar icon or press ⇧⌘V to show or hide the panel at the bottom of the screen. In Settings → General, click the current shortcut to change it. Press Esc to cancel or right-click to restore the default.
+**Shortcuts and layout.** Click the menu bar icon or press ⇧⌘V to show or hide the panel at the bottom of the screen. Right-click the menu bar icon to create a text clip, open settings, pause recording, or quit. In Settings → General, click the current shortcut to change it. Press Esc to cancel or right-click to restore the default.
 
 ## Search and selection (0.6.1 and later)
 

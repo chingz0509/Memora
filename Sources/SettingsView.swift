@@ -24,9 +24,11 @@ struct SettingsView: View {
     @ObservedObject var model: Controller
     private typealias FlagState = State<Bool>
     private typealias NoteState = State<String>
+    private typealias ClipboardRevisionState = State<Int?>
     private typealias StorageChangeState = State<StorageScopeChange?>
     private var page: Int { model.settingsPage }
     @FlagState private var confirmClear = false
+    @ClipboardRevisionState private var clipboardRevision: Int?
     @FlagState private var login = false
     @NoteState private var loginNote = ""
     @StorageChangeState private var storageChange: StorageScopeChange?
@@ -102,6 +104,9 @@ struct SettingsView: View {
             SettingsGroup {
                 Button("清空全部记录…", role: .destructive) { model.prepareClear(); confirmClear = true }
                     .disabled(model.demo || (model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil && !model.locked))
+                Button("清空系统剪贴板…", role: .destructive) {
+                    clipboardRevision = model.pasteboard.changeCount
+                }.disabled(model.demo)
             }
         }
     }
@@ -208,6 +213,14 @@ struct SettingsView: View {
         .onChange(of: page) { _ in model.recordingKey = nil; model.keyHint = "" }
         .onAppear(perform: refresh)
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refresh() }
+        .alert("清空系统剪贴板？", isPresented: Binding(
+            get: { clipboardRevision != nil }, set: { if !$0 { clipboardRevision = nil } }
+        ), presenting: clipboardRevision) { revision in
+            Button("取消", role: .cancel) {}
+            Button("清空剪贴板", role: .destructive) { model.clearClipboard(ifUnchanged: revision) }
+        } message: { _ in
+            Text("当前可粘贴的内容将被清空，顺序粘贴将结束。已保存的历史会保留。")
+        }
         .alert("清空所有记录、收藏和自定义分组？", isPresented: $confirmClear) {
             Button("取消", role: .cancel) { model.clearReview = nil }
             Button("清空", role: .destructive) { model.confirmClearHistory() }

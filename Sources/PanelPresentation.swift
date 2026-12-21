@@ -77,7 +77,16 @@ import AppKit
         return false
     }
 
-    @objc func toggleFromMenuBar(_ sender: NSStatusBarButton) {
+    @objc func handleMenuBarClick(_ sender: NSStatusBarButton) {
+        let event = NSApp.currentEvent
+        if event?.type == .rightMouseUp ||
+            (event?.type == .leftMouseUp && event?.modifierFlags.contains(.control) == true) {
+            guard let window = sender.window else { return }
+            let frame = window.convertToScreen(sender.convert(sender.bounds, to: nil))
+            menuBarMenu().popUp(positioning: nil, at: NSPoint(x: frame.minX, y: frame.minY), in: nil)
+            return
+        }
+
         // Finish tracking the menu bar button before requesting keyboard focus.
         let origin = targetApp
         cancelPanelPresentation()

@@ -60,55 +60,16 @@ private struct PanelToolStyle: ButtonStyle {
 struct Shelf: View {
     @ObservedObject var model: Controller
     @FocusState private var focused: Bool
-    private typealias BoardChange = State<Int?>
-    @BoardChange private var clearRequest: Int?
 
-    private var recordLabel: String {
-        model.locked ? "解锁历史…" : model.demo ? "开启记录" : model.recording ? "暂停记录" : "继续记录"
-    }
-
-    private var options: some View {
+    private func options(compact: Bool = false) -> some View {
         Menu {
-            Button(model.captureKeyAvailable ? "区域截图　" + model.prefs.captureKey.0 : "区域截图",
-                   action: model.captureRegion).disabled(model.demo)
             Button("新建文字记录…", action: model.newDraft).keyboardShortcut("n").disabled(model.demo || model.locked)
-            Button("软件更新…", action: model.showUpdates)
-            Button("设置…", action: model.openSettings).keyboardShortcut(",")
-            Button("顺序粘贴", action: model.openSequence).disabled(model.locked)
-            Button(recordLabel, action: model.record)
-            if model.recording || model.pauseHint != nil {
-                Menu(model.pauseHint ?? "定时暂停") { PauseOptions(model: model) }
+            if compact {
+                Button("区域截图", action: model.captureRegion).disabled(model.demo)
+                Button("设置…", action: model.openSettings).keyboardShortcut(",")
+                Toggle("保持面板打开", isOn: $model.keepOpen)
             }
-            if model.recording {
-                Button(model.skipNext ? "取消跳过下一次复制" : "跳过下一次复制", action: model.toggleSkip)
-            }
-            Toggle("保持面板打开", isOn: $model.keepOpen)
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
-            Divider()
-            if let clip = model.selected {
-                Button("多选…", action: model.beginSelection)
-                Button("内容详情…") { model.detailTarget = clip }
-                Button("预览") { model.togglePreview() }.keyboardShortcut("y")
-                if !model.demo && clip.editableText != nil {
-                    Button("编辑后复制…") { model.startEditing(clip) }.keyboardShortcut("e")
-                }
-                Button(clip.star ? "取消收藏" : "收藏") { model.favorite(clip) }.keyboardShortcut("d")
-                Button(clip.work ? "移出工作" : "加入工作") { model.toggleWork(clip) }
-                    .keyboardShortcut("d", modifiers: [.command, .shift])
-                if !model.demo {
-                    Button(clip.pinnedAt == nil ? "置顶" : "取消置顶") { model.togglePin(clip) }
-                    MembershipMenu(model: model, ids: [clip.id])
-                }
-            }
-            if let undo = model.undoBatch, undo.deadline > Date() {
-                Button("撤销删除 \(undo.clips.count) 条记录  ⌘Z", action: model.undoDeletion)
-            }
-            Button("清空系统剪贴板…") { clearRequest = model.pasteboard.changeCount }.disabled(model.demo)
-            Button("清空全部记录…") { model.prepareClear(); model.clear = true }.disabled(model.history.clips.isEmpty && model.groups.isEmpty && model.draft == nil && model.undoBatch == nil)
-            Divider()
-            Text(model.retentionHint)
-            Text(model.shortcut ? model.prefs.hotkey.0 + " 唤出　↩ 粘贴　⌘C 复制" : "快捷键不可用，请点菜单栏图标")
-            Button("退出 Memora") { NSApp.terminate(nil) }.keyboardShortcut("q")
         } label: {
             Image(systemName: "ellipsis")
         }
@@ -180,7 +141,7 @@ struct Shelf: View {
     private var sequenceButton: some View {
         Button("顺序粘贴", action: model.openSequence)
             .buttonStyle(.bordered).fixedSize().disabled(model.locked)
-            .help("把多条记录按顺序复制或粘贴")
+            .help("按顺序粘贴多条记录")
     }
 
     private var panelTools: some View {
@@ -221,7 +182,7 @@ struct Shelf: View {
                     if model.sequenceSession == nil { sequenceButton }
                     panelTools
                     recordingButton
-                    options.buttonStyle(PanelToolStyle()).fixedSize()
+                    options().buttonStyle(PanelToolStyle()).fixedSize()
                 }
             } else {
                 VStack(spacing: 5) {
@@ -230,7 +191,7 @@ struct Shelf: View {
                         Spacer(minLength: 0)
                         if model.sequenceSession == nil { sequenceButton }
                         recordingButton
-                        options.buttonStyle(PanelToolStyle()).fixedSize()
+                        options(compact: compact).buttonStyle(PanelToolStyle()).fixedSize()
                     }
                     HStack(spacing: 10) {
                         GroupTabs(model: model, compact: true, mini: compact)
@@ -275,18 +236,22 @@ struct Shelf: View {
                 if model.recording {
                     Circle().fill(Color.green).frame(width: 6, height: 6)
                 }
-                Text(model.recording ? "记录中" : recordLabel)
+                Text(model.recording ? "记录中" : model.recordingActionTitle)
                     .font(.system(size: 13, weight: .medium))
             }.padding(.horizontal, 8)
         }
         .buttonStyle(PanelToolStyle(active: model.demo))
         .fixedSize()
-        .accessibilityLabel(recordLabel)
+        .accessibilityLabel(model.recordingActionTitle)
         .accessibilityValue(model.recording ? "记录中" : "")
-        .help([model.pauseHint, recordLabel].compactMap { $0 }.joined(separator: " · "))
+        .help([model.pauseHint, model.recordingActionTitle].compactMap { $0 }.joined(separator: " · "))
         .contextMenu {
-            Button(recordLabel, action: model.record)
+            Button(model.recordingActionTitle, action: model.record)
             PauseOptions(model: model)
+            if model.recording {
+                Divider()
+                Button(model.skipNext ? "取消跳过" : "跳过下一次复制", action: model.toggleSkip)
+            }
         }
     }
 
@@ -323,11 +288,11 @@ struct Shelf: View {
                     .accessibilityHidden(true)
                 Text(emptyHint).font(.headline)
                 if pausedHistory {
-                    Button(recordLabel, action: model.record).buttonStyle(.borderedProminent)
+                    Button(model.recordingActionTitle, action: model.record).buttonStyle(.borderedProminent)
                 } else if model.hasFilters {
                     Button("清除筛选", action: model.resetFilters).buttonStyle(.link)
                 } else if model.locked && model.tab == .history && model.query.isEmpty {
-                    Button(recordLabel, action: model.record).buttonStyle(.borderedProminent)
+                    Button(model.recordingActionTitle, action: model.record).buttonStyle(.borderedProminent)
                 }
             }.padding(.horizontal, 12).frame(maxWidth: .infinity, maxHeight: .infinity)
         } else {
@@ -502,7 +467,7 @@ struct Shelf: View {
                     }.padding(.bottom, 10)
                     if !model.previewing && model.note.isEmpty && !model.skipNext && model.sequenceSession == nil &&
                         model.undoBatch == nil && warningHeight == 0 {
-                        UpdateReminder(checker: model.updates, show: model.showUpdates)
+                        UpdateReminder(checker: model.updates, show: model.showAbout)
                     }
                 }
             }
@@ -546,7 +511,6 @@ struct Shelf: View {
         .sheet(item: $model.groupDrop) { GroupDropSheet(model: model, clip: $0) }
         .sheet(item: $model.expiryTarget) { ExpirySheet(model: model, clip: $0) }
         .sheet(item: $model.detailTarget) { ClipDetails(model: model, clip: $0) }
-        .clipboardConfirmation(model, request: $clearRequest)
         .sheet(item: $model.memoTarget) { MemoSheet(model: model, clip: $0) }
         .sheet(isPresented: $model.datePickerOpen) { DayRangeSheet(model: model) }
         .sheet(isPresented: $model.newGroupPrompt, onDismiss: {
@@ -565,10 +529,6 @@ struct Shelf: View {
         } message: {
             Text("请在「隐私与安全性」的屏幕录制权限中允许 Memora，然后重新尝试截图。Memora 仅在你主动框选时截图。")
         }
-        .alert("清空所有记录、收藏和自定义分组？", isPresented: $model.clear) {
-            Button("取消", role: .cancel) { model.clearReview = nil }
-            Button("清空", role: .destructive) { model.confirmClearHistory() }
-        } message: { Text(model.clearReview?.clearMessage ?? "") }
     }
 }
 

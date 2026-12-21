@@ -275,7 +275,7 @@ struct Preferences: Codable {
         // Drop pending file callbacks along with the cleared history.
         if systemShots != nil { refreshSystemShots(restart: true) }
     }
-    func showUpdates() {
+    @objc func showAbout() {
         settingsPage = 3
         openSettings()
     }
@@ -283,7 +283,7 @@ struct Preferences: Codable {
         settingsPage = 1
         openSettings()
     }
-    func openSettings() {
+    @objc func openSettings() {
         cancelPanelPresentation()
         panel.orderOut(nil)
         endSelection()

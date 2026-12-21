@@ -92,7 +92,6 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     @Published var discardPrompt = false
     @Published var groupDrop: Clip?
     @Published var recoverySummary = ""
-    @Published var clear = false
     @Published var recording = false
     @Published var focus = 0
     @Published var note = ""
@@ -159,7 +158,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
     func applicationDidFinishLaunching(_ notification: Notification) {
         status = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         status.button?.target = self
-        status.button?.action = #selector(toggleFromMenuBar(_:))
+        status.button?.action = #selector(handleMenuBarClick(_:))
         status.button?.sendAction(on: [.leftMouseUp,.rightMouseUp])
         refreshStatus()
         panel = Tray(contentRect: NSRect(x:0,y:0,width:960,height:324), styleMask:[.borderless,.fullSizeContentView], backing:.buffered, defer:false)
@@ -385,6 +384,12 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         captureKeyAvailable = RegisterEventHotKey(UInt32(key.1), UInt32(key.2),
             EventHotKeyID(signature: 0x4D454D4F, id: 2), GetApplicationEventTarget(), 0, &captureHotKey) == noErr
     }
+    var recordingActionTitle: String {
+        if locked { return "解锁历史…" }
+        if demo { return "开启记录…" }
+        return recording ? "暂停记录" : "继续记录"
+    }
+
     func record() {
         guard !locked else {
             if panel != nil { showHistorySettings() }
