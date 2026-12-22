@@ -11,23 +11,11 @@ extension Clip {
     }
 }
 
-enum SensitiveText {
-    // Conservative opt-in patterns. No matching content is retained in the UI or logs.
-    private static let patterns = [
-        #"^\s*[0-9]{4,8}\s*$"#,
-        #"(?:验证码|动态码|校验码|一次性密码|verification\s*code|\botp\b|one.time\s*(?:code|password))[\s:：为是-]{0,12}[0-9]{4,8}\b"#,
-        #"\b[0-9]{4,8}\s+(?:is (?:your|the)|为|是).{0,32}(?:code|验证码)"#,
-        #"(?i)(?:password|passwd|密码|api[_-]?key|access[_-]?token|secret|token)["']?\s*[:=：]\s*\S+"#,
-        #"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----|\bBearer\s+\S{8,}|\b(?:gh[pousr]_|github_pat_|sk-)[A-Za-z0-9_-]{16,}"#
-    ].compactMap { try? NSRegularExpression(pattern: $0, options: .caseInsensitive) }
-
-    static func matches(_ text: String) -> Bool {
-        let range = NSRange(text.startIndex..., in: text)
-        return patterns.contains { $0.firstMatch(in: text, range: range) != nil }
-    }
-}
-
 @MainActor extension Controller {
+    func masksPreview(_ clip: Clip) -> Bool {
+        !demo && prefs.hideSensitivePreviews != false && clip.hasSensitivePreview
+    }
+
     func toggleSkip() {
         guard !demo, recording, !locked else {
             feedback.display("当前未记录", success: false)

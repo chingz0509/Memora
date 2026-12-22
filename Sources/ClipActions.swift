@@ -312,7 +312,7 @@ extension Clip {
         guard !demo, panel.attachedSheet == nil else { return }
         let dialog = NSSavePanel()
         dialog.allowedContentTypes = [.png]
-        dialog.nameFieldStringValue = "Memora.png"
+        dialog.nameFieldStringValue = item.suggestedPNG
         dialog.canCreateDirectories = true
         dialog.beginSheetModal(for: panel) { [weak self] response in
             guard let self, response == .OK, let url = dialog.url else { return }

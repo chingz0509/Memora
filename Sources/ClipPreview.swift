@@ -24,6 +24,10 @@ struct ClipPreview: View {
     private typealias ZoomState = State<Bool>
     @ZoomState private var zoomed = false
 
+    private typealias Reveal = State<Bool>
+    @Reveal private var revealed = false
+    private var masked: Bool { model.masksPreview(clip) && !revealed }
+
     private var header: some View {
         HStack(spacing: 12) {
             Button(action: model.closePreview) {
@@ -32,7 +36,7 @@ struct ClipPreview: View {
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: 12) {
                     Label(clip.kind.rawValue, systemImage: clip.kind.icon).font(.headline)
-                    SearchText.label(clip.source, query: model.query).foregroundStyle(.secondary)
+                    SearchText.label(clip.source, query: model.matchQuery).foregroundStyle(.secondary)
                 }.fixedSize()
                 Text(clip.kind.rawValue).font(.headline).fixedSize()
                 EmptyView()
@@ -40,7 +44,11 @@ struct ClipPreview: View {
             Spacer(minLength: 0)
             Button { model.detailTarget = clip } label: { Image(systemName: "info.circle") }
                 .help("内容详情").accessibilityLabel("内容详情")
-            if clip.kind == .link && !model.demo {
+            if revealed {
+                Button { revealed = false } label: { Image(systemName: "eye.slash") }
+                    .help("重新隐藏").accessibilityLabel("重新隐藏")
+            }
+            if !masked && clip.kind == .link && !model.demo {
                 Menu("链接") { LinkCommands(model: model, clip: clip) }.fixedSize()
             }
             if clip.canPasteRichText {
@@ -49,7 +57,7 @@ struct ClipPreview: View {
                     Button("纯文本  ⇧↩") { model.choose(clip, plainOnly: true) }
                 }.fixedSize()
             }
-            if !model.demo, clip.editableText != nil {
+            if !model.demo, !masked, clip.editableText != nil {
                 Button { model.startEditing(clip) } label: { Image(systemName: "square.and.pencil") }
                     .help("编辑后复制  ⌘E").accessibilityLabel("编辑后复制")
             }
@@ -70,11 +78,11 @@ struct ClipPreview: View {
 
     private func textContent(_ text: String) -> some View {
         Group {
-            if !model.query.isEmpty && !model.demo {
-                MatchNavigator(text: text, query: model.query)
+            if !model.matchQuery.isEmpty && !model.demo {
+                MatchNavigator(text: text, query: model.matchQuery)
             } else {
                 ScrollView {
-                    SearchText.label(text, query: model.query).font(.system(size: 16)).lineSpacing(5)
+                    SearchText.label(text, query: model.matchQuery).font(.system(size: 16)).lineSpacing(5)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .fixedSize(horizontal: false, vertical: true)
                         .padding(20)
@@ -85,59 +93,10 @@ struct ClipPreview: View {
         .background(.background, in: RoundedRectangle(cornerRadius: 12))
     }
 
-    private var recognition: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack {
-                Label("图片文字", systemImage: "text.viewfinder").font(.headline)
-                Spacer()
-                if clip.recognizedText != nil {
-                    Button("复制文字") { model.copyRecognizedText(clip) }
-                }
-            }
-            switch clip.recognition {
-            case .pending:
-                HStack { ProgressView().controlSize(.small); Text("正在本机识别…") }
-            case .failed:
-                Text("图片文字识别失败").foregroundStyle(.secondary)
-                Button("重试") { model.retryRecognition(clip) }
-            case .finished(let text, _):
-                textContent(text).textSelection(.enabled)
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-    }
-
     @ViewBuilder private var picture: some View {
         if let data = clip.image, let image = NSImage(data: data) {
-            let picture = SearchPicture(image: image, boxes: clip.recognition.highlightBoxes(for: model.query))
-            GeometryReader { proxy in
-                let wide = proxy.size.width >= 680
-                let layout = wide ? AnyLayout(HStackLayout(spacing: 20)) : AnyLayout(VStackLayout(spacing: 16))
-                layout {
-                    if zoomed {
-                        ScrollView([.horizontal, .vertical]) {
-                            picture
-                                .frame(width: max(image.size.width, proxy.size.width * 1.5))
-                                .accessibilityLabel(clip.content)
-                        }
-                    } else {
-                        picture
-                            .frame(maxWidth: .infinity, maxHeight: .infinity)
-                            .accessibilityLabel(clip.content)
-                    }
-                    if !model.demo && clip.recognition != .finished("") {
-                        recognition.frame(width: wide ? proxy.size.width * 0.35 : nil,
-                                          height: wide ? nil : proxy.size.height * 0.4)
-                    }
-                }
-                .overlay(alignment: .bottomTrailing) {
-                    if clip.recognition == .finished("") {
-                        Text("未识别到文字").font(.callout).padding(8)
-                            .background(.regularMaterial, in: Capsule()).padding(8)
-                    }
-                }
-            }
+            ImageMatches(model: model, clip: clip, image: image, zoomed: zoomed)
+                .id(model.matchQuery)
         } else {
             Text("无法显示这张图片")
         }
@@ -163,7 +122,7 @@ struct ClipPreview: View {
                     Text("找不到原文件，可能已被移动或删除。")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
-                SearchText.label(url.path, query: model.query).lineLimit(2).truncationMode(.middle).foregroundStyle(.secondary)
+                SearchText.label(url.path, query: model.matchQuery).lineLimit(2).truncationMode(.middle).foregroundStyle(.secondary)
             }
         } else {
             Label(clip.content, systemImage: "doc").font(.title2)
@@ -174,7 +133,7 @@ struct ClipPreview: View {
         switch clip.kind {
         case .picture: picture
         case .files: files
-        case .color: Swatch(hex: clip.content.trimmingCharacters(in: .whitespacesAndNewlines), query: model.query)
+        case .color: Swatch(hex: clip.content.trimmingCharacters(in: .whitespacesAndNewlines), query: model.matchQuery)
                 .clipShape(RoundedRectangle(cornerRadius: 12))
         case .text, .link:
             if model.demo { textContent(clip.content) }
@@ -186,12 +145,59 @@ struct ClipPreview: View {
         VStack(spacing: 0) {
             header
             Divider()
-            content.frame(maxWidth: .infinity, maxHeight: .infinity).padding(20)
-        }.onAppear {
-            if clip.kind == .files, !model.query.isEmpty,
-               let hit = clip.files.firstIndex(where: { SearchText.matches($0.path, query: model.query) }) {
+            if masked {
+                VStack(spacing: 12) {
+                    Image(systemName: "eye.slash").font(.largeTitle).foregroundStyle(.secondary)
+                    Text(clip.maskReason).font(.headline)
+                    Button("临时显示") { revealed = true }
+                    Text("切换记录或关闭预览后会自动隐藏").font(.callout).foregroundStyle(.secondary)
+                }.frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                content.frame(maxWidth: .infinity, maxHeight: .infinity).padding(20)
+                if !model.demo { FieldStrip(model: model, clip: clip) }
+            }
+        }.onChange(of: model.interfaceLocked) { if $0 { revealed = false } }
+        .onAppear {
+            if clip.kind == .files, !model.matchQuery.isEmpty,
+               let hit = clip.files.firstIndex(where: { SearchText.matches($0.path, query: model.matchQuery) }) {
                 fileIndex = hit
             }
         }
+    }
+}
+
+extension ExtractedField {
+    var label: String {
+        kind.rawValue + " · " + String(value.prefix(72)).replacingOccurrences(of: "\n", with: " ") + (value.count > 72 ? "…" : "")
+    }
+}
+
+private struct FieldStrip: View {
+    @ObservedObject var model: Controller
+    let clip: Clip
+    private typealias Fields = State<[ExtractedField]>
+    @Fields private var fields = [ExtractedField]()
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if !fields.isEmpty {
+                Divider()
+                HStack(spacing: 12) {
+                    Label("提取并复制", systemImage: "doc.on.doc").font(.callout).foregroundStyle(.secondary)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack {
+                            ForEach(fields, id: \.self) { field in
+                                Button { model.copyField(field, from: clip) } label: {
+                                    Text(field.label).lineLimit(1).truncationMode(.middle).frame(maxWidth: 280)
+                                }.help("复制" + field.kind.rawValue + "\n" + String(field.value.prefix(500)))
+                            }
+                        }
+                    }
+                }.padding(.horizontal, 20).frame(height: 48)
+            }
+        }
+        .onAppear { fields = ExtractedField.items(in: clip) }
+        .onChange(of: clip.recognition) { _ in fields = ExtractedField.items(in: clip) }
+        .onChange(of: clip.content) { _ in fields = ExtractedField.items(in: clip) }
     }
 }

@@ -35,6 +35,67 @@ enum FavoriteSort: String, CaseIterable {
     case recent = "最近复制", added = "最近收藏", oldest = "最早复制", manual = "手动排序"
 }
 
+// Keep the original field intact for editing. Quoted input searches literal date words.
+struct SearchIntent {
+    var text: String
+    var date: String?
+    var kind: Kind?
+    var screenshotsOnly = false
+
+    init(_ raw: String) {
+        let value = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        text = value
+        if value.count > 1, value.first == "\"", value.last == "\"" {
+            text = String(value.dropFirst().dropLast())
+            return
+        }
+        let dates = ["今天","今日","昨天","昨日","前天","本周","这周","上周","本月","这个月","上个月","上月",
+                     "近7天","最近7天","最近一周","近30天","最近30天","最近三天","最近3天","近3天"]
+        let types: [String: Kind] = ["截图": .picture, "图片": .picture, "照片": .picture, "文本": .text,
+                                     "文字": .text, "文件": .files, "链接": .link, "颜色": .color]
+        guard let token = dates.first(where: { value.hasPrefix($0) }) else { return }
+        let tail = value.dropFirst(token.count)
+        let connectors = ["复制的", "保存的", "收录的", "的"]
+        guard tail.isEmpty || tail.first?.isWhitespace == true ||
+                connectors.contains(where: { tail.hasPrefix($0) }) || types.keys.contains(where: { tail.hasPrefix($0) }) else { return }
+        date = token
+        var rest = tail.trimmingCharacters(in: .whitespaces)
+        if let connector = connectors.first(where: { rest.hasPrefix($0) }) { rest.removeFirst(connector.count) }
+        var terms = rest.split(whereSeparator: \.isWhitespace).map(String.init)
+        if let first = terms.first, let type = types[first] {
+            kind = type
+            screenshotsOnly = first == "截图"
+            terms.removeFirst()
+        } else if let last = terms.last, let type = types[last] {
+            kind = type
+            screenshotsOnly = last == "截图"
+            terms.removeLast()
+        }
+        text = terms.joined(separator: " ")
+    }
+
+    func interval(now: Date = Date(), calendar: Calendar = .current) -> Range<Date>? {
+        guard let date else { return nil }
+        let today = calendar.startOfDay(for: now)
+        func shift(_ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: today) ?? today }
+        switch date {
+        case "今天", "今日": return today..<shift(1)
+        case "昨天", "昨日": return shift(-1)..<today
+        case "前天": return shift(-2)..<shift(-1)
+        case "本周", "这周", "上周":
+            let monday = -((calendar.component(.weekday, from: today) + 5) % 7)
+            return date == "上周" ? shift(monday - 7)..<shift(monday) : shift(monday)..<shift(1)
+        case "本月", "这个月", "上个月", "上月":
+            let start = shift(1 - calendar.component(.day, from: today))
+            if date == "本月" || date == "这个月" { return start..<shift(1) }
+            return (calendar.date(byAdding: .month, value: -1, to: start) ?? start)..<start
+        case "最近3天", "近3天", "最近三天": return shift(-2)..<shift(1)
+        case "最近30天", "近30天": return shift(-29)..<shift(1)
+        default: return shift(-6)..<shift(1)
+        }
+    }
+}
+
 struct ResultKey: Equatable {
     let query: String
     let tab: ShelfTab
@@ -71,9 +132,16 @@ struct ResultKey: Equatable {
 
     func filteredCards() -> [Clip] {
         let sort = tab == .favorites ? favoriteSort : .recent
-        let key = ResultKey(query: query, tab: tab, kind: kind, source: sourceFilter, interval: dateFilter.interval(), sort: sort, promote: prefs.promoteUsed == true)
+        if let type = searchIntent.kind, let kind, type != kind { return [] }
+        let now = Date()
+        var interval = dateFilter.interval(now: now)
+        if let dates = searchIntent.interval(now: now) {
+            interval = interval?.clamped(to: dates) ?? dates
+        }
+        let key = ResultKey(query: query, tab: tab, kind: kind ?? searchIntent.kind, source: sourceFilter, interval: interval, sort: sort, promote: prefs.promoteUsed == true)
         if let cached = resultCache, cached.key == key { return cached.items }
-        let results = history.search(query, tab: tab, kind: kind, groups: groups, source: sourceFilter, interval: key.interval) {
+        let results = history.search(matchQuery, tab: tab, kind: key.kind, groups: groups, source: sourceFilter,
+                                     interval: key.interval, screenshotsOnly: searchIntent.screenshotsOnly) {
             self.sortedCards($0, sort: sort)
         }
         resultCache = (key, results)
@@ -82,7 +150,14 @@ struct ResultKey: Equatable {
 
     private func sortedCards(_ items: [Clip], sort: FavoriteSort) -> [Clip] {
         let promote = prefs.promoteUsed == true && tab != .favorites
-        if tab == .history { return promote ? items.sorted { ($0.usedAt ?? $0.time) > ($1.usedAt ?? $1.time) } : items }
+        if tab == .history {
+            guard promote else { return items }
+            let searching = !query.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+            return items.sorted { a,b in
+                if searching, a.sessionUses != b.sessionUses { return a.sessionUses > b.sessionUses }
+                return (a.usedAt ?? a.time) > (b.usedAt ?? b.time)
+            }
+        }
         if !promote && sort == .recent && !items.contains(where: { $0.pinnedAt != nil }) { return items }
         return items.sorted { a,b in
             if (a.pinnedAt != nil) != (b.pinnedAt != nil) { return a.pinnedAt != nil }

@@ -117,9 +117,9 @@ private struct TextPreview: View {
         let firstLine = parts.first.map(String.init) ?? ""
         let unbroken = firstLine.count > 14 && !firstLine.contains(where: \.isWhitespace) && (firstLine.contains("@") || firstLine.contains("/"))
         let shortFirstLine = firstLine.count <= 21 && !unbroken
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 9) {
             if shortFirstLine, let first = parts.first {
-                SearchText.label(String(first), query: query).font(.system(size: 21, weight: .bold)).lineLimit(2)
+                SearchText.label(String(first), query: query).font(.system(size: 18, weight: .semibold)).lineLimit(2)
                 if parts.count > 1 {
                     SearchText.label(String(parts[1]), query: query).font(.system(size: 16)).lineSpacing(7).lineLimit(4)
                 }
@@ -128,7 +128,7 @@ private struct TextPreview: View {
             } else {
                 SearchText.label(text, query: query).font(.system(size: 15)).lineSpacing(4).lineLimit(7)
             }
-        }.padding(10).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        }.padding(8).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
 }
 
@@ -145,12 +145,16 @@ struct Tile: View {
     var cardHeight: CGFloat = 236
     var dragModel: Controller?
     var query = ""
+    var masked = false
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.colorSchemeContrast) private var contrast
     var groupNames: [String] = []
     var sequencePicker = false
 
     private var annotation: String? {
         if !query.isEmpty {
-            for (label, field) in [("备注", item.memo), ("图片文字", item.recognizedText)] {
+            for (label, field) in [("备注", item.memo), ("图片文字", item.recognizedText), ("二维码", item.qrCodes.first { SearchText.matches($0, query: query) })] {
                 if let field, SearchText.matches(field, query: query) {
                     return label + " · " + SearchText.snippet(field, query: query, context: 3)
                 }
@@ -168,7 +172,9 @@ struct Tile: View {
     }
 
     private var header: some View {
-        HStack(spacing: 6) {
+        let name = !masked ? (item.title ?? item.screenshotTitle) : nil
+        let label = item.kind == .picture ? name ?? "图片" : (item.canPasteRichText && item.kind == .text ? "富文本" : item.kind.rawValue)
+        return HStack(spacing: 5) {
             Group {
                 if let icon = item.sourceIcon {
                     Image(nsImage: icon).resizable().scaledToFit()
@@ -177,9 +183,9 @@ struct Tile: View {
                         .font(.system(size: 19)).foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 30, height: 30).help(item.source)
-            SearchText.label(item.canPasteRichText && item.kind == .text ? "富文本" : item.kind.rawValue, query: query)
-                .font(.system(size: 16, weight: .semibold)).lineLimit(1)
+            .frame(width: 25, height: 25).help(item.source)
+            SearchText.label(label, query: query)
+                .font(.system(size: 14, weight: .semibold)).lineLimit(1).help(label)
             if let shortcut {
                 Text("⌘\(shortcut)").font(.system(size: 11, weight: .medium).monospacedDigit())
                     .foregroundStyle(active ? Color.accentColor : .secondary)
@@ -214,11 +220,11 @@ struct Tile: View {
             if let dragModel, hovering {
                 ClipDragHandle(clip: item, model: dragModel).frame(width: 18, height: 22)
             }
-            if !sequencePicker {
-                ClipTime(time: item.time).font(.system(size: 12)).opacity(0.63).lineLimit(1)
+            if !sequencePicker && !hovering && !selecting && !(item.isScreenshot && name != nil) {
+                ClipTime(time: item.time).font(.system(size: 11)).opacity(0.7).lineLimit(1)
             }
         }
-        .padding(.leading, 10).padding(.trailing, 14).frame(height: 48)
+        .padding(.leading, 10).padding(.trailing, 12).frame(height: 41)
     }
 
     @ViewBuilder private var preview: some View {
@@ -226,13 +232,13 @@ struct Tile: View {
         case .picture:
             if let data = item.image, let image = NSImage(data: data) {
                 Color.clear.overlay {
-                    SearchPicture(image: image, boxes: item.recognition.highlightBoxes(for: query), thumbnail: true)
+                    SearchPicture(image: image, boxes: item.recognition.highlightBoxes(for: query), thumbnail: item.qrCodes.isEmpty)
                 }.overlay(alignment: .bottomTrailing) {
-                    if item.recognizedText != nil {
-                        Image(systemName: "text.viewfinder")
+                    if item.recognizedText != nil || !item.qrCodes.isEmpty {
+                        Image(systemName: item.qrCodes.isEmpty ? "text.viewfinder" : "qrcode")
                             .font(.system(size: 15, weight: .medium)).padding(6)
                             .background(.regularMaterial, in: Circle()).padding(7)
-                            .help("已识别图片文字，按 ⌘↩ 复制")
+                            .help(item.qrCodes.isEmpty ? "已识别图片文字，按 ⌘↩ 复制" : "已识别二维码，预览后可复制")
                     }
                 }.accessibilityLabel(item.content)
             } else {
@@ -246,7 +252,12 @@ struct Tile: View {
     }
 
     @ViewBuilder private var cardPreview: some View {
-        if sequencePicker && [.text, .link, .files].contains(item.kind) {
+        if masked {
+            VStack(spacing: 7) {
+                Image(systemName: "eye.slash").font(.title3)
+                Text(item.maskReason).font(.callout).lineLimit(1)
+            }.foregroundStyle(.secondary)
+        } else if sequencePicker && [.text, .link, .files].contains(item.kind) {
             let text = item.title ?? item.files.first?.lastPathComponent ?? item.content
             SearchText.label(SearchText.snippet(text, query: query, context: 8), query: query)
                 .font(.system(size: 16, weight: .medium))
@@ -259,7 +270,7 @@ struct Tile: View {
     }
 
     private var compactCard: some View {
-        let caption = item.title ?? item.files.first?.lastPathComponent ?? item.content
+        let caption = masked ? item.maskReason : item.title ?? item.screenshotTitle ?? item.files.first?.lastPathComponent ?? item.content
         let match = query.isEmpty ? caption : SearchText.snippet(caption, query: query, context: 3)
         let excerpt = match.split(whereSeparator: \.isNewline).first.map(String.init) ?? item.kind.rawValue
         return HStack(spacing: 8) {
@@ -303,19 +314,19 @@ struct Tile: View {
                 VStack(spacing: 0) {
                     header
                         .layoutPriority(1)
-                    if !sequencePicker, let annotation {
+                    if !masked, !sequencePicker, let annotation {
                         HStack(spacing: 5) {
                             if item.pinnedAt != nil { Image(systemName: "pin.fill").foregroundStyle(Color.accentColor) }
                             SearchText.label(annotation, query: query).lineLimit(1).help(annotation)
                             Spacer(minLength: 0)
                         }.font(.callout).padding(.horizontal, 13).padding(.bottom, 6)
                     }
-                    Divider().padding(.horizontal, 10).opacity(0.45)
+                    if item.kind != .picture { Divider().padding(.horizontal, 12).opacity(0.33) }
                     cardPreview.frame(maxWidth: .infinity, maxHeight: .infinity)
                         .clipShape(RoundedRectangle(cornerRadius: 8))
-                        .padding(7)
+                        .padding(item.kind == .picture ? 4 : 6)
                         .overlay(alignment: .bottomTrailing) {
-                            if item.canPasteRichText && item.companionImage != nil {
+                            if !masked && item.canPasteRichText && item.companionImage != nil {
                                 Label("图文", systemImage: "photo").font(.caption).padding(5)
                                     .background(.regularMaterial, in: Capsule()).padding(6)
                             }
@@ -326,11 +337,22 @@ struct Tile: View {
         }
         .frame(width: 224, height: cardHeight)
         .foregroundStyle(scheme == .dark ? Color(white: 0.96) : Color(red: 0.06, green: 0.07, blue: 0.11))
-        .background(scheme == .dark ? Color(white: 0.18).opacity(0.96) : Color.white.opacity(0.93), in: shape)
+        .background {
+            let fill = scheme == .dark ? Color(white: 0.17) : Color.white
+            shape.fill(fill.opacity(solid || contrast == .increased ? 1 : active ? 0.94 : hovering ? 0.88 : 0.73))
+                .animation(still ? nil : .easeOut(duration: 0.13), value: hovering)
+                .animation(still ? nil : .easeOut(duration: 0.13), value: active)
+        }
         .clipShape(shape)
         .compositingGroup()
-        .overlay(shape.strokeBorder(active ? Color.accentColor : Color.primary.opacity(hovering ? 0.23 : 0.13),
-                                    lineWidth: active && !sequencePicker ? 2 : 1))
+        .shadow(color: active ? Color.accentColor.opacity(0.15) : Color.black.opacity(hovering ? 0.105 : 0.055),
+                radius: active || hovering ? 4 : 2, y: 2)
+        .overlay {
+            let edge = contrast == .increased ? Color.primary.opacity(0.6) : Color.white.opacity(scheme == .dark ? 0.14 : 0.65)
+            shape.strokeBorder(active ? Color.accentColor : edge, lineWidth: active ? (contrast == .increased ? 2.5 : 1.5) : 0.75)
+                .animation(still ? nil : .easeOut(duration: 0.12), value: active)
+                .allowsHitTesting(false)
+        }
         .onHover { hovering = $0 }
         .help(sequencePicker ? (active ? "点击从顺序队列移出" : "点击加入顺序队列")
               : "\(item.source) · \(item.kind.rawValue)\(item.work ? " · 工作" : "")\n空格预览，双击使用，拖到收藏或分组，右键查看更多操作")

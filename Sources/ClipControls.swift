@@ -69,6 +69,16 @@ struct ClipMenu: View {
             Button("内容详情…") { model.detailTarget = clip }
             Button("复制到剪贴板") { model.choose(clip, copyOnly: true) }.disabled(model.demo)
             if !model.demo {
+                if !model.masksPreview(clip) {
+                    let fields = ExtractedField.items(in: clip)
+                    if !fields.isEmpty {
+                        Menu("提取并复制") {
+                            ForEach(fields, id: \.self) { field in
+                                Button(field.label) { model.copyField(field, from: clip) }
+                            }
+                        }
+                    }
+                }
                 Button("加入顺序队列") { model.appendToSequence([clip.id]) }
                     .disabled(model.sequenceIDs.contains(clip.id))
                 Button(clip.pinnedAt == nil ? "置顶  ⌘P" : "取消置顶  ⌘P") { model.togglePin(clip) }
@@ -105,6 +115,9 @@ struct ClipMenu: View {
                 }
                 if clip.kind == .picture {
                     Divider()
+                    if !model.masksPreview(clip), let hit = clip.recognition.matches(for: model.matchQuery, limit: 1, locate: false).first {
+                        Button("复制首个命中行") { model.copyMatchedLine(clip, hit: hit) }
+                    }
                     if clip.recognizedText != nil {
                         Button("复制图片文字") { model.copyRecognizedText(clip) }
                     }

@@ -12,6 +12,9 @@ import CryptoKit
         let key = SymmetricKey(size: .bits256)
         let archive = Archive(url: folder.appendingPathComponent("test.enc")) { _ in key }
         searchExcerpts()
+        mixedSearchAndOCR(board, archive)
+        smartContent(board, archive)
+        pasteHandoff()
         permissionFallback(board, archive)
         try collectionAndQueueRegressions(board, archive, folder)
         try migration(board, folder, key)
@@ -302,6 +305,131 @@ import CryptoKit
         precondition(model.sequenceSession == nil && board.string(forType: .string) == exact.content)
         model.feedback.hideMessage()
         print("Pinned and manual search order, partial-file queue confirmation and stale sessions passed")
+    }
+
+    @MainActor static func mixedSearchAndOCR(_ board: NSPasteboard, _ archive: Archive) {
+        let model = Controller(archive: archive)
+        model.demo = false
+        model.keepOpen = true
+        model.pasteboard = board
+        model.history = History()
+        model.prefs.storage = .session
+        precondition(model.storageSummary.contains("内存"))
+        model.locked = true
+        precondition(model.storageSummary.contains("未解锁"))
+        model.locked = false
+        let body = "🙂 北京大学通知"
+        model.history.insert(.plain(body, from: "示例"))
+        model.history.insert(.plain("北京\n大学", from: "示例"))
+        for key in ["bjdx", "beijing大学", "北京dx", "bei京d学", "beijingdx", "北jing大x", "bei jing dx"] {
+            model.query = key
+            precondition(model.visible.contains { $0.content == body }, key)
+            if !key.contains(" ") {
+                precondition(model.visible.count == 1, key)
+                let hits = SearchText.ranges(body, query: key)
+                precondition(hits.count == 1 && (body as NSString).substring(with: hits[0]) == "北京大学", key)
+            }
+        }
+        model.query = "bjdx"
+        model.history.insert(.plain("bjdx", from: "示例"))
+        model.history.insert(.plain("前缀 bjdx", from: "示例"))
+        precondition(model.visible.map(\.content) == ["bjdx", "前缀 bjdx", body])
+        model.query = "订单bh"
+        let text = "截图示例\n订单编号 1188\n无关内容\n订单编号 2299"
+        let image = Clip(kind: .picture, content: "截图", recognition: .finished(text))
+        model.history.insert(image)
+        let hits = image.recognition.matches(for: model.query)
+        precondition(model.selected?.id == image.id && hits.map(\.line) == ["订单编号 1188", "订单编号 2299"])
+        model.copyMatchedLine(image, hit: hits[1])
+        precondition(board.string(forType: .string) == "订单编号 2299" && board.data(forType: .html) == nil)
+        let revision = board.changeCount
+        model.query = "示例"
+        model.copyMatchedLine(image, hit: hits[0])
+        precondition(board.changeCount == revision)
+        model.query = "订单bh"
+        model.history.remove(image.id)
+        model.copyMatchedLine(image, hit: hits[0])
+        precondition(board.changeCount == revision)
+        model.feedback.hideMessage()
+        print("Mixed search, ranking, privacy status, OCR line picking and stale actions passed")
+    }
+
+    @MainActor static func smartContent(_ board: NSPasteboard, _ archive: Archive) {
+        let model = Controller(archive: archive)
+        model.demo = false
+        model.keepOpen = true
+        model.pasteboard = board
+        model.history = History()
+        model.prefs.storage = .session
+        let calendar = Calendar.current
+        let start = calendar.startOfDay(for: Date())
+        let yesterday = calendar.date(byAdding: .day, value: -1, to: start)!
+        let image = Clip(kind: .picture, content: "480 × 320", source: "区域截图", time: yesterday,
+                         recognition: .finished("重庆银行/音乐会\n费用 ￥1,280.00", codes: ["https://example.org/receipt"]))
+        model.history.insert(image)
+        model.history.insert(.plain("昨天的截图说明", from: "测试"))
+        model.history.insert(Clip(kind: .picture, content: "照片", source: "照片", time: yesterday))
+        for query in ["昨天的截图", "昨天复制的截图", "昨天 图片 cqyh", "昨日 重庆银行", "昨天的截图 yin行", "二维码", "receipt"] {
+            model.query = query
+            precondition(model.visible.map(\.id) == [image.id], query)
+        }
+        model.query = "昨天的截图 cqyh"
+        precondition(image.recognition.matches(for: model.matchQuery).first?.line == "重庆银行/音乐会")
+        model.kind = .text
+        precondition(model.visible.isEmpty)
+        model.kind = nil
+        model.dateFilter = .today
+        precondition(model.visible.isEmpty)
+        model.dateFilter = .all
+        model.query = "\"昨天\""
+        precondition(model.visible.count == 1 && model.selected?.kind == .text)
+        let january = calendar.date(from: DateComponents(year: 2026, month: 1, day: 1))!
+        let lastMonth = SearchIntent("上个月").interval(now: january)!
+        precondition(lastMonth.upperBound == january && calendar.component(.month, from: lastMonth.lowerBound) == 12)
+        precondition(SearchIntent("上周").interval(now: january)!.upperBound == SearchIntent("本周").interval(now: january)!.lowerBound)
+        for (text, query) in [("重庆银行", "chongqingyinhang"), ("长沙音乐", "csyy"), ("银行行长", "yh行zhang"), ("重新调研", "chongxin调yan")] {
+            let matches = SearchText.ranges("🌿" + text, query: query)
+            precondition(matches.first == NSRange(location: 2, length: text.utf16.count), query)
+        }
+        precondition(image.screenshotTitle == "重庆银行/音乐会" && image.suggestedPNG == "重庆银行-音乐会.png")
+        let data = try! JSONEncoder().encode(image)
+        let restored = try! JSONDecoder().decode(Clip.self, from: data)
+        precondition(restored.qrCodes.isEmpty && restored.recognition == .pending && !String(decoding: data, as: UTF8.self).contains("receipt"))
+        let contact = Clip.plain("电话 +86 138 0013 8000，邮箱 info@example.org，https://example.org/pay?id=13800138000。共 12.50 元。info@example.org", from: "测试")
+        let fields = ExtractedField.items(in: contact)
+        precondition(Set(fields.map(\.value)) == ["+86 138 0013 8000", "info@example.org", "https://example.org/pay?id=13800138000", "12.50 元"])
+        let values = ExtractedField.items(in: image)
+        precondition(values.map(\.value) == ["https://example.org/receipt", "￥1,280.00"])
+        model.copyField(values[0], from: image)
+        precondition(board.string(forType: .string) == values[0].value)
+        let revision = board.changeCount
+        model.history.remove(image.id)
+        model.copyField(values[1], from: image)
+        precondition(board.changeCount == revision)
+        var secret = Clip(kind: .picture, content: "200 × 50", source: "系统截图")
+        precondition(model.masksPreview(secret))
+        secret.recognition = .finished("验证码 123456")
+        precondition(model.masksPreview(secret) && !secret.suggestedPNG.contains("123456"))
+        secret.recognition = .finished("公开活动")
+        precondition(!model.masksPreview(secret))
+        secret.recognition = .finished("", codes: ["WIFI:T:WPA;S:Example;P:sample;;"])
+        precondition(model.masksPreview(secret))
+        model.prefs.hideSensitivePreviews = false
+        precondition(!model.masksPreview(secret))
+        model.feedback.hideMessage()
+        print("Phrase search, calendar filters, fields, QR copy, transient names and masking passed")
+    }
+
+    static func pasteHandoff() {
+        var stable = PasteHandoff(target: 2, now: 1)
+        precondition(stable.step(front: 1, owner: 1, now: 1.1) == .wait)
+        precondition(stable.step(front: 2, owner: 1, now: 1.2) == .wait)
+        var interrupted = stable
+        precondition(interrupted.step(front: 3, owner: 1, now: 1.21) == .cancel)
+        precondition(stable.step(front: 2, owner: 1, now: 1.22) == .send)
+        var late = PasteHandoff(target: 2, now: 0)
+        precondition(late.step(front: 2, owner: 1, now: 1) == .cancel)
+        print("Stable target, focus interruption and timeout passed")
     }
 
     static func searchExcerpts() {

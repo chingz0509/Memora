@@ -10,6 +10,29 @@ struct PasteFallback {
     let session: UUID?
 }
 
+struct PasteHandoff {
+    enum Step { case wait, send, cancel }
+    let target: pid_t
+    let deadline: TimeInterval
+    private var observed = false
+
+    init(target: pid_t, now: TimeInterval) {
+        self.target = target
+        deadline = now + 0.6
+    }
+
+    // Activation can precede a ready editor. Require two consecutive foreground samples.
+    mutating func step(front: pid_t?, owner: pid_t, now: TimeInterval) -> Step {
+        guard now < deadline else { return .cancel }
+        if front == target {
+            if observed { return .send }
+            observed = true
+            return .wait
+        }
+        return !observed && (front == owner || front == nil) ? .wait : .cancel
+    }
+}
+
 @MainActor extension Controller {
     func writeClipToClipboard(_ clip: Clip, plainOnly: Bool) -> Bool {
         guard Clipboard.write(clip, to: pasteboard, plainOnly: plainOnly) else { return false }
@@ -59,15 +82,24 @@ struct PasteFallback {
         let attempt = UUID()
         pendingPaste = attempt
         Task { @MainActor [weak self] in
-            let deadline = ProcessInfo.processInfo.systemUptime + 0.6
+            let process = ProcessInfo.processInfo
+            var handoff = PasteHandoff(target: target.processIdentifier, now: process.systemUptime)
             while let self, self.pendingPaste == attempt {
                 guard self.presentationID == presentation, !target.isTerminated, !self.screenshot.active,
                       sequenceID == nil || (self.sequenceSession == queueSession && self.sequenceIDs.first == sequenceID) else {
                     self.pendingPaste = nil
                     return
                 }
-                if self.targetApp?.processIdentifier == target.processIdentifier {
+                switch handoff.step(front: NSWorkspace.shared.frontmostApplication?.processIdentifier,
+                                    owner: process.processIdentifier, now: process.systemUptime) {
+                case .send:
                     self.pendingPaste = nil
+                    guard let current = self.history.clips.first(where: { $0.id == clip.id }),
+                          !current.expired, current.identity == clip.identity,
+                          current.files.isEmpty || current.availableFiles == current.files else {
+                        self.reportPasteFailure("记录已变化或原文件不可用，请重新选择")
+                        return
+                    }
                     guard self.pasteboard.changeCount == revision else {
                         self.reportPasteFailure("剪贴板已变化，已取消粘贴")
                         return
@@ -76,7 +108,8 @@ struct PasteFallback {
                         self.requestPastePermission(clip, plainOnly: plainOnly, revision: revision, session: queueSession)
                         return
                     }
-                    guard !clip.expired, let keys = Self.pasteEvents(),
+                    guard !clip.expired, !target.isTerminated, self.targetApp == target,
+                          let keys = Self.pasteEvents(), self.pasteboard.changeCount == revision,
                           self.writeClipToClipboard(clip, plainOnly: plainOnly) else {
                         self.reportPasteFailure("无法粘贴这条记录")
                         return
@@ -85,13 +118,13 @@ struct PasteFallback {
                     self.recordUse(clip.id)
                     if sequenceID != nil { self.skipSequence() }
                     return
-                }
-                guard self.ownsForeground, ProcessInfo.processInfo.systemUptime < deadline else {
+                case .cancel:
                     self.pendingPaste = nil
                     self.reportPasteFailure("未能返回目标应用，请重试")
                     return
+                case .wait:
+                    try? await Task.sleep(nanoseconds: 20_000_000)
                 }
-                try? await Task.sleep(nanoseconds: 20_000_000)
             }
         }
         return true

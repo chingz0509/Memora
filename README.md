@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.2/Memora-0.7.2-Build27-Universal.zip">免费下载 Memora 0.7.2 通用测试版</a></strong> · 构建 27 · ZIP · 9.0 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.8.0/Memora-0.8.0-Build29-Universal.zip">免费下载 Memora 0.8.0 通用测试版</a></strong> · 构建 29 · ZIP · 9.2 MB<br>
   macOS 13 及以上 · Apple 芯片与 Intel Mac · 简体中文界面<br>
   <a href="https://chingz0509.github.io/Memora/">官网</a> ·
-  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.2">本版说明与校验值</a> ·
+  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.8.0">本版说明与校验值</a> ·
   <a href="https://github.com/chingz0509/Memora/releases">全部版本</a>
 </p>
 
@@ -48,9 +48,12 @@
 
 | 想做什么 | 怎么操作 |
 | --- | --- |
-| 查找记录 | 按 <kbd>⌘F</kbd>，可以搜拼音或首字母，用空格分隔多个关键词。还可以按来源应用、日期或类型筛选。 |
+| 查找记录 | 按 <kbd>⌘F</kbd>，输入 bei京dx 找到「北京大学」，也可搜「昨天的截图 订单」。 |
 | 预览内容 | 按 <kbd>⌘Y</kbd> 查看完整文字、图片或文件。按 <kbd>⌘1–9</kbd> 快速使用对应编号的结果。 |
 | 搜索截图里的文字 | 按 <kbd>⌥⌘A</kbd> 框选截图，按 <kbd>⌘↩</kbd> 复制识别结果。首次截图需要屏幕录制权限。 |
+| 复制命中行 | 搜到图片后按 <kbd>⌘Y</kbd> 在原图定位，点「复制命中行」。 |
+| 提取信息 | 预览文字或图片，点选电话、邮箱、链接、金额或二维码内容即可复制。 |
+| 隐藏敏感预览 | 打开「… → 隐私中心」管理。默认开启，仍可能漏判。 |
 | 整理常用内容 | 按 <kbd>⌘P</kbd> 置顶、<kbd>⌘D</kbd> 收藏，也可以添加可搜索的备注，按项目分组。 |
 | 编辑文字与切换格式 | 按 <kbd>⌘E</kbd> 编辑。在列表中按 <kbd>⇧ 回车</kbd> 使用纯文本，按 <kbd>⌥ 回车</kbd> 保留原格式。 |
 | 一次使用多条 | 按住 ⌘ 点选多条，按 <kbd>⌘C</kbd> 合并复制文字。也可以启动顺序粘贴，按 <kbd>⌃⌥⌘V</kbd> 逐条继续。 |

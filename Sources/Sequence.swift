@@ -233,7 +233,7 @@ struct SequenceControls: View {
 
     private func preview(_ clip: Clip?) -> String {
         guard let clip, !clip.expired else { return "记录已移除" }
-        return clip.sequenceTitle
+        return model.masksPreview(clip) ? "预览已隐藏" : clip.sequenceTitle
     }
 }
 

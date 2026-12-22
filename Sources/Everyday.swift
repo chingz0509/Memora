@@ -26,6 +26,7 @@ extension Clip {
               let i = history.clips.firstIndex(where: { $0.id == id }) else { return }
         let prior = selected?.id
         history.clips[i].usedAt = Date()
+        history.clips[i].sessionUses += 1
         refreshResults(keeping: prior)
         persistHistory()
     }

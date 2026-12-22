@@ -6,7 +6,7 @@
 
 ## First launch
 
-Memora 0.7.2 (build 27) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/en/#security). Developers can [build from source](development.en.md).
+Memora 0.8.0 (build 29) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/en/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording), choose how to store clips and confirm. Login, automatic recording and direct paste are separate choices. Cancel to keep exploring the demo. If macOS requests paste permission, Memora needs it to read new clips.
@@ -15,12 +15,18 @@ Memora 0.7.2 (build 27) is a universal beta targeting Apple silicon and Intel Ma
 
 If the panel shortcut is unavailable, click the menu bar M. Quit the app using that shortcut and click **重试** (Retry), or click **更换快捷键…** (Change shortcut) to choose another combination. Both options work before you start recording.
 
-## Everyday use in 0.7.2 (build 27)
+## Everyday use in 0.8.0 (build 29)
+
+- **Mix Chinese and pinyin.** Try bei京dx for 北京大学 or cqyh for 重庆银行. Common phrases have custom readings. The panel uses a translucent background and respects Reduce Transparency and Reduce Motion.
+- **Filter by date.** Try 昨天的截图 订单 for yesterday’s screenshots containing 订单, or 上周 链接 for last week’s links. Weeks start on Monday. 截图 covers region captures and collected system screenshots. 图片 includes other images too. Type "昨天" with straight quotes to search for the word itself.
+- **Use part of an image.** Press ⌘Y to step through matches and click 复制命中行 to copy one line. Memora suggests a title for region and system screenshots, also used when saving a PNG. Original files keep their names.
+- **Extract and copy.** In a text or image preview, click a phone number, email, URL, amount or QR payload in 提取并复制. Text extraction scans the first 32,768 characters. Check the result before use. QR destinations never open automatically.
+- **Control previews.** Go to … → 隐私中心 to check permissions, retention and recording. Suspected sensitive previews are hidden by default. Click 临时显示 to reveal one until you switch clips or close the preview.
 
 - History is encrypted on this Mac by default. Regular clips stay for up to seven days by default and may be removed sooner at 100 clips or 64 MiB. Favorites have separate limits. Choose **只保留收藏** to keep favorites or **退出时清空** to clear everything on quit. Turn off direct paste to copy with Return, double-click, ⌘1–9 or the queue, then press ⌘V in the destination app.
 - Search for 文案定稿 with wenan, wa or 文稿. Literal matches rank above phonetic and nearby-character matches. Use full type names such as 文本 for category searches. Search terms still combine with AND. Phonetic and loose matching cover the first 512 characters of the main text and another 512 across notes, titles and recognized text. Literal search covers the full content. Characters with multiple readings can be ambiguous.
 - Type dongjing or dj to see 东京 highlighted in context. Open the preview to navigate matches. The Return action appears in the footer or next to active filters. On an image with recognized text, press ⌘↩ to copy the text or Return to use the original image. In the editor, ⌘↩ still copies your edits.
-- Under **设置 → 隐私 → 收录类型**, select text, links, images, files or colors. Mixed groups containing a disabled type are skipped. Disabling images stops recording screenshots. You can still capture a region to the system clipboard.
+- Under **设置 → 隐私中心 → 收录类型**, select text, links, images, files or colors. Mixed groups containing a disabled type are skipped. Disabling images stops recording screenshots. You can still capture a region to the system clipboard.
 - Original format preserves the order of multiple text, link and image items. A group of images previews and recognizes the first image. Plain text joins the text portions with newlines. Links can store both their original display text and URL. Use **复制网址** for the address alone.
 - A group allows up to 100 items, 512 KiB of text including URLs and 16 MiB of images in total. Details show when format data was dropped. File groups are supported separately. Independent files mixed with other items are skipped with a warning.
 
@@ -189,7 +195,7 @@ With recording on, press Control + Shift + Command + 4 and drag over some sample
 
 Recording starts automatically by default after setup. Change this in General settings. Existing preferences and previously saved pauses are respected. Click the green dot to pause for this run or **继续记录** to resume. Launch at login is off by default.
 
-Right-click the green dot or open **设置 → 隐私** to pause for 5, 30 or 60 minutes. Recording and screenshot collection stop until the deadline. Click **继续记录** to resume early, or cancel the timer to stay paused until you quit. A timed pause keeps its deadline when Memora restarts.
+Right-click the green dot or open **设置 → 隐私中心** to pause for 5, 30 or 60 minutes. Recording and screenshot collection stop until the deadline. Click **继续记录** to resume early, or cancel the timer to stay paused until you quit. A timed pause keeps its deadline when Memora restarts.
 
 Memora saves history locally by default. See [privacy and storage](privacy.en.md) for details.
 

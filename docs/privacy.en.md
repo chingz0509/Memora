@@ -20,13 +20,15 @@ Memora stores your update preference, last successful check time, latest release
 
 App Lock is opt-in and uses [Mac authentication](https://developer.apple.com/documentation/localauthentication/lapolicy/deviceownerauthentication). Memora receives no fingerprint or system password. The lock gates history and settings in the interface. Archive encryption, the system clipboard and other apps are separate. Turning the lock off also requires authentication. Recording and timers continue while locked.
 
+**Preview masking is on by default.** Under **… → 隐私中心**, you can hide previews that may contain passwords, verification codes or keys. Images stay hidden during analysis. This changes what is visible, not what is stored, searchable or copied. Detection can miss sensitive data. Pause before copying private information.
+
 Optional sensitive filtering checks newly copied external text. It can make mistakes and does not inspect images or past history. Skipping, filtering and timed clearing are independent. Clipboard timers run while the app is running and may be delayed during sleep. An old timer cannot clear a new copy.
 
 Type filters affect new clips. Memora can read representations to identify a type. If you enable automatic clearing, it also applies to skipped, filtered or type-excluded copies.
 
 ## When Memora reads the clipboard
 
-On first launch, the panel shows built-in samples. Recording starts only when you opt in. You can exclude apps under **设置 → 隐私** (Settings → Privacy). Memora estimates the source by checking the foreground app. Switching apps quickly can lead to mistakes. Adding an exclusion does not remove existing clips.
+On first launch, the panel shows built-in samples. Recording starts only when you opt in. You can exclude apps under **设置 → 隐私中心** (Settings → Privacy Center). Memora estimates the source by checking the foreground app. Switching apps quickly can lead to mistakes. Adding an exclusion does not remove existing clips.
 
 Memora skips some password managers and entries marked confidential or temporary. Passwords and verification codes copied from websites, chats or documents can still be captured. **Click the green dot to pause before copying sensitive information.**
 
@@ -46,7 +48,7 @@ App exclusions use the foreground app when the file event arrives. Delayed saves
 
 ## Image text
 
-Memora uses Apple Vision on the Mac to recognize text in recorded images. The results are available for search and copying and stay in memory. The archive contains no separate OCR text. Memora processes images again when restoring the encrypted archive. Sensitive text in screenshots can appear in searches.
+Memora uses Apple Vision on the Mac to recognize text and QR codes in recorded images. Memora does not open QR destinations automatically. The results are available for search and copying and stay in memory. The archive contains no separate OCR text. Memora processes images again when restoring the encrypted archive. Sensitive text in screenshots can appear in searches.
 
 ## Retention
 

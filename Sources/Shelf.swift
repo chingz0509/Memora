@@ -60,6 +60,10 @@ private struct PanelToolStyle: ButtonStyle {
 struct Shelf: View {
     @ObservedObject var model: Controller
     @FocusState private var focused: Bool
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.accessibilityReduceTransparency) private var solid
+    @Environment(\.accessibilityReduceMotion) private var still
+    @Environment(\.colorSchemeContrast) private var contrast
 
     private func options(compact: Bool = false) -> some View {
         Menu {
@@ -71,6 +75,10 @@ struct Shelf: View {
                 Toggle("保持面板打开", isOn: $model.keepOpen)
             }
             Divider()
+            Button("隐私中心…") {
+                model.settingsPage = 2
+                model.openSettings()
+            }
             Button("设置…", action: model.openSettings).keyboardShortcut(",")
             if model.prefs.appLock == true { Button("立即锁定", action: model.lockNow) }
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
@@ -211,6 +219,10 @@ struct Shelf: View {
     private var searchField: some View {
         HStack(spacing: 4) {
             filterMenu
+            if let date = model.searchIntent.date {
+                Image(systemName: "calendar").foregroundStyle(Color.accentColor)
+                    .help("按复制日期筛选 · " + date).accessibilityLabel("复制日期" + date)
+            }
             TextField("搜索复制过的内容", text: $model.query).textFieldStyle(.plain)
                 .focused($focused)
                 .frame(minWidth: 92)
@@ -228,8 +240,12 @@ struct Shelf: View {
         .font(.system(size: 14))
         .padding(.leading, 3).padding(.trailing, model.query.isEmpty ? 10 : 3)
         .frame(minHeight: 32)
-        .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 8))
-        .help("搜索复制过的内容  ⌘F")
+        .background(.primary.opacity(0.055), in: RoundedRectangle(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10)
+            .strokeBorder(model.query.isEmpty ? Color.primary.opacity(0.06) : Color.accentColor.opacity(0.58))
+            .animation(still ? nil : .easeOut(duration: 0.14), value: model.query.isEmpty)
+            .allowsHitTesting(false))
+        .help("搜索复制过的内容  ⌘F\n试试「昨天的截图」「上周 链接」或「重庆银行」的拼音首字母 cqyh。用英文双引号搜索日期原文。")
         .layoutPriority(1)
     }
 
@@ -311,7 +327,7 @@ struct Shelf: View {
                                  selecting: model.selecting, mergeNumber: numbers[clip.id],
                                  cardHeight: height,
                                  dragModel: model.demo || model.selecting ? nil : model,
-                                 query: model.query, groupNames: model.groups.filter { clip.groupIDs?.contains($0.id) == true }.map(\.name))
+                                 query: model.matchQuery, masked: model.masksPreview(clip), groupNames: model.groups.filter { clip.groupIDs?.contains($0.id) == true }.map(\.name))
                                 .overlay {
                                     if model.selecting && model.index == i {
                                         RoundedRectangle(cornerRadius: 14).strokeBorder(Color.accentColor, style: StrokeStyle(lineWidth: 1, dash: [4]))
@@ -346,7 +362,7 @@ struct Shelf: View {
         } label: {
             Tile(item: clip, active: position != nil, pin: {}, mergeNumber: position,
                  cardHeight: height,
-                 query: model.query, sequencePicker: true)
+                 query: model.matchQuery, masked: model.masksPreview(clip), sequencePicker: true)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -421,7 +437,7 @@ struct Shelf: View {
                         toolbar(width: geometry.size.width)
                         if model.hasFilters && model.sequenceSession == nil { activeFilters }
                     }
-                    Divider().padding(.horizontal, 14).opacity(0.55)
+                    Divider().padding(.horizontal, 14).opacity(0.32)
                     warnings
                     HStack(spacing: 0) {
                         let pins = model.history.clips.filter { $0.pinnedAt != nil }.count
@@ -451,8 +467,16 @@ struct Shelf: View {
                 }
             }
         }
-        .background(Color(nsColor: .windowBackgroundColor), in: shape)
-        .overlay(shape.strokeBorder(.primary.opacity(0.09)))
+        .background {
+            if solid || contrast == .increased {
+                shape.fill(Color(nsColor: .windowBackgroundColor))
+            } else {
+                shape.fill(LinearGradient(colors: [.indigo.opacity(0.105), .white.opacity(0.045), .pink.opacity(0.075)],
+                                          startPoint: .topLeading, endPoint: .bottomTrailing))
+            }
+        }
+        .overlay(shape.strokeBorder(contrast == .increased ? Color.primary.opacity(0.6) :
+                                    Color.white.opacity(scheme == .dark ? 0.24 : 0.78), lineWidth: 1))
         .overlay(alignment: .bottom) {
             VStack(spacing: 0) {
                 if !model.note.isEmpty {

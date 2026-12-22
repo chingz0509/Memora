@@ -144,6 +144,15 @@ import AppKit
         poll()
         pruneHistory()
         if !panel.isVisible {
+            // Only fade the rendered shelf. Keep the window and its hit targets in place.
+            if !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion {
+                let fade = CABasicAnimation(keyPath: "opacity")
+                fade.fromValue = 0.72
+                fade.toValue = 1
+                fade.duration = 0.14
+                fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+                panel.contentView?.layer?.add(fade, forKey: "shelfAppearance")
+            }
             query = ""
             resetFilters()
             tab = .history

@@ -65,12 +65,16 @@ struct CardActions: View {
         GeometryReader { bounds in
             HStack(spacing: bounds.size.width < 560 ? 8 : 14) {
                 ReturnAction(model: model, clip: clip)
+                if bounds.size.width >= 560, !model.masksPreview(clip), let hit = clip.recognition.matches(for: model.matchQuery, limit: 1, locate: false).first {
+                    Button("复制命中行") { model.copyMatchedLine(clip, hit: hit) }
+                        .buttonStyle(.link).fixedSize().help(hit.line)
+                }
                 if clip.recognizedText != nil {
                     Button("复制图片文字  ⌘↩") { model.copyRecognizedText(clip) }
                         .buttonStyle(.link).fixedSize()
                 }
                 Spacer(minLength: 0)
-                if bounds.size.width >= (clip.recognizedText == nil ? 540 : 680) {
+                if bounds.size.width >= (clip.recognizedText == nil ? 540 : 800) {
                     HStack(spacing: 14) {
                         if !model.query.isEmpty { Text("↑↓ 选卡") }
                         Text(model.query.isEmpty ? "空格 预览" : "⌘Y 预览")

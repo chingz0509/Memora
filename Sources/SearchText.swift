@@ -19,10 +19,11 @@ enum SearchText {
                 count += 1
             }
             guard count == 0 else { continue }
-            let key = SearchIndex.fold(term)
-            if SearchIndex.Phonetics.accepts(key) {
+            let token = SearchIndex.Query(term)
+            let key = token.folded
+            if !token.symbols.isEmpty {
                 // Short initials can also match adjacent words. Keep cards focused on the first hit.
-                let hits = phonetics.ranges(key, limit: excerpt ? 1 : perTerm)
+                let hits = phonetics.resolve(token, limit: excerpt ? 1 : perTerm).hits
                 if !hits.isEmpty {
                     matches += hits
                     continue

@@ -75,10 +75,13 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         set { prefs.mergeOrder = newValue.rawValue }
     }
     @Published var selectionOrder: [UUID] = []
+    private(set) var searchIntent = SearchIntent("")
+    var matchQuery: String { searchIntent.text }
     @Published var query = "" {
         didSet {
             // Reattaching the field after preview may write back the same string.
             guard query != oldValue else { return }
+            searchIntent = SearchIntent(query)
             endSelection()
             index = 0
             note = ""
@@ -188,7 +191,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         panel.isReleasedWhenClosed = false
         panel.delegate = self
         let backdrop = NSVisualEffectView(frame: panel.contentRect(forFrameRect: panel.frame))
-        backdrop.material = .underWindowBackground
+        backdrop.material = .popover
         backdrop.blendingMode = .behindWindow
         backdrop.state = .active
         backdrop.wantsLayer = true

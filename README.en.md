@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.2/Memora-0.7.2-Build27-Universal.zip">Download Memora 0.7.2 beta for Mac</a></strong> · Build 27 · ZIP · 9.0 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.8.0/Memora-0.8.0-Build29-Universal.zip">Download Memora 0.8.0 beta for Mac</a></strong> · Build 29 · ZIP · 9.2 MB<br>
   macOS 13+ · Apple silicon and Intel · Simplified Chinese interface<br>
   <a href="https://chingz0509.github.io/Memora/en/">Website</a> ·
-  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.2">Release notes and checksum</a> ·
+  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.8.0">Release notes and checksum</a> ·
   <a href="https://github.com/chingz0509/Memora/releases">All releases</a>
 </p>
 
@@ -48,9 +48,12 @@ When prompted, allow direct paste and press Return again, or choose **这次仅�
 
 | Task | How it works |
 | --- | --- |
-| Find a clip | Press <kbd>⌘F</kbd> and search by keyword, pinyin or initials. Filter by app, date or content type. |
+| Find a clip | Press <kbd>⌘F</kbd> and try bei京dx for 北京大学 or 昨天的截图 for yesterday’s screenshots. |
 | Preview a result | Press <kbd>⌘Y</kbd> to read the full text or inspect an image or file. Use <kbd>⌘1–9</kbd> to pick a numbered result. |
 | Search a screenshot | Capture a region with <kbd>⌥⌘A</kbd>. Press <kbd>⌘↩</kbd> to copy recognized text. The first capture requires Screen Recording access. |
+| Copy one matching line | Press <kbd>⌘Y</kbd> to locate the match in an image and choose 复制命中行. |
+| Extract details | Preview text or an image to copy a phone number, email, URL, amount or QR payload. |
+| Hide sensitive previews | Open **… → 隐私中心**. Masking is on by default and can miss sensitive data. |
 | Keep clips handy | Press <kbd>⌘P</kbd> to pin or <kbd>⌘D</kbd> to star a clip. Add searchable notes and organize clips into groups. |
 | Edit and reuse text | Press <kbd>⌘E</kbd> to edit. From the list, use <kbd>⇧ Return</kbd> for plain text or <kbd>⌥ Return</kbd> for the original formatting. |
 | Use several clips | Command-click to select clips. Press <kbd>⌘C</kbd> to combine text, or start a paste queue and advance with <kbd>⌃⌥⌘V</kbd>. |

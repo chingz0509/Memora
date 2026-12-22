@@ -31,12 +31,12 @@ struct MatchNavigator: View {
     }
 }
 
-private struct MatchView: NSViewRepresentable {
+struct MatchView: NSViewRepresentable {
     let text: String
     let hits: [NSRange]
     let position: Int
 
-    final class Coordinator { var selected: NSRange? }
+    final class Coordinator { var selected: NSRange?; var ranges = [NSRange]() }
     func makeCoordinator() -> Coordinator { Coordinator() }
     func makeNSView(context: Context) -> NSScrollView {
         let scroll = NSTextView.scrollableTextView()
@@ -51,11 +51,14 @@ private struct MatchView: NSViewRepresentable {
 
     func updateNSView(_ scroll: NSScrollView, context: Context) {
         guard let view = scroll.documentView as? NSTextView, let storage = view.textStorage else { return }
-        let hit = hits.indices.contains(position) ? hits[position] : nil
-        guard view.string != text || context.coordinator.selected != hit else { return }
-        if view.string != text || context.coordinator.selected == nil {
+        let length = text.utf16.count
+        let hit = hits.indices.contains(position) && NSMaxRange(hits[position]) <= length ? hits[position] : nil
+        let refresh = view.string != text || context.coordinator.ranges != hits
+        guard refresh || context.coordinator.selected != hit else { return }
+        if refresh {
+            context.coordinator.ranges = hits
             let styled = NSMutableAttributedString(string: text, attributes: [.font: NSFont.systemFont(ofSize: 16), .foregroundColor: NSColor.labelColor])
-            for range in hits.prefix(256) {
+            for range in hits.prefix(256) where NSMaxRange(range) <= length {
                 styled.addAttributes([.backgroundColor: NSColor.systemYellow, .foregroundColor: NSColor.black], range: range)
             }
             storage.setAttributedString(styled)

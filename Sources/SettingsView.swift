@@ -33,7 +33,7 @@ struct SettingsView: View {
     @NoteState private var loginNote = ""
     @StorageChangeState private var storageChange: StorageScopeChange?
     private var version: String { AppVersion.current.version }
-    private let sections = ["通用", "历史记录", "隐私", "关于", "分组"]
+    private let sections = ["通用", "历史记录", "隐私中心", "关于", "分组"]
     private let symbols = ["gearshape", "clock.arrow.circlepath", "hand.raised", "info.circle", "folder"]
 
     private func refresh() {
@@ -120,14 +120,8 @@ struct SettingsView: View {
     }
     private var privacy: some View {
         Group {
-            SettingsGroup("暂停与恢复") {
-                HStack {
-                    Button(model.locked ? "解锁历史…" : model.recording ? "暂停记录" : "继续记录") { model.record() }.disabled(model.demo)
-                    if model.recording || model.pauseHint != nil {
-                        Menu(model.pauseHint ?? "定时暂停") { PauseOptions(model: model) }.fixedSize()
-                    }
-                }
-                if model.recording { CustomPause(model: model) }
+            PrivacyOverview(model: model, updates: model.updates) {
+                clipboardRevision = model.pasteboard.changeCount
             }
             CaptureTypes(model: model)
             SettingsGroup("隐私保护") {

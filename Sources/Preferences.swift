@@ -34,6 +34,7 @@ struct Preferences: Codable {
     var manuallyPaused: Bool?
     var appLock: Bool?
     var filterSensitive: Bool?
+    var hideSensitivePreviews: Bool?
     var autoClearSeconds: Int?
     var silentLaunch: Bool?
     var shortcut: Int? = 0
