@@ -621,13 +621,14 @@ private let pressed: EventHandlerUPP = { _, event, _ in
             }
             return paste(clip, plainOnly: plain, to: target, sequenceID: sequenceID)
         }
-        if !clip.files.isEmpty, offerAvailableFiles(clip, reveal: false) { return false }
+        if !clip.files.isEmpty, offerAvailableFiles(clip, reveal: false, session: sequenceID == nil ? nil : sequenceSession) { return false }
         poll()
         guard writeClipToClipboard(clip, plainOnly: plain) else {
             note = clip.files.isEmpty ? "复制失败，请重试" : "复制失败，请检查原文件是否还在"
             return false
         }
         recordUse(clip.id)
+        if let sequenceID, sequenceIDs.first == sequenceID { skipSequence() }
         if keepOpen { endSelection() }
         else { dismiss() }
         feedback.display("已复制")

@@ -11,6 +11,7 @@ import CryptoKit
         defer { board.releaseGlobally() }
         let key = SymmetricKey(size: .bits256)
         let archive = Archive(url: folder.appendingPathComponent("test.enc")) { _ in key }
+        try collectionAndQueueRegressions(board, archive, folder)
         try migration(board, folder, key)
         try basics(board, archive)
         let model = Controller(archive: archive)
@@ -243,6 +244,64 @@ import CryptoKit
         print("Old mixed clipboard records paste their preview as plain text")
     }
 
+    @MainActor static func collectionAndQueueRegressions(_ board: NSPasteboard, _ archive: Archive, _ folder: URL) throws {
+        let model = Controller(archive: archive)
+        model.pasteboard = board
+        model.demo = false
+        model.prefs.storage = .session
+        model.prefs.paste = false
+        model.keepOpen = true
+        model.history = History()
+        let group = ClipGroup(name: "Work")
+        model.groups = [group]
+        var pinned = Clip.plain("会议记录", from: "Test")
+        pinned.pinnedAt = Date()
+        var manual = Clip.plain("会议安排", from: "Test")
+        manual.favoriteRank = 0
+        var exact = Clip.plain("huiyi", from: "Test")
+        exact.favoriteRank = 1
+        for var clip in [pinned,manual,exact] {
+            clip.star = true
+            clip.groupIDs = [group.id]
+            model.history.insert(clip)
+        }
+        model.query = "huiyi"
+        precondition(model.visible.first?.id == exact.id)
+        model.tab = .group(group.id)
+        precondition(model.visible.first?.id == pinned.id)
+        model.tab = .favorites
+        precondition(model.visible.first?.id == pinned.id)
+        model.favoriteSort = .manual
+        precondition(model.visible.map(\.id) == [pinned.id,manual.id,exact.id])
+        model.tab = .history
+        model.query = ""
+
+        let file = folder.appendingPathComponent("available.txt")
+        try Data("fixture".utf8).write(to: file)
+        let pair = Clip(kind: .files, content: "pair", files: [file,folder.appendingPathComponent("missing.txt")])
+        model.history.insert(pair)
+        let revision = board.changeCount
+        model.appendToSequence([pair.id, exact.id])
+        model.advanceSequence()
+        let stale = model.partialFiles!
+        model.partialFiles = nil
+        precondition(model.sequenceIDs.first == pair.id && board.changeCount == revision)
+        model.stopSequence()
+        model.appendToSequence([pair.id, exact.id])
+        model.confirmPartial(stale)
+        precondition(model.sequenceIDs.first == pair.id && board.changeCount == revision)
+        model.advanceSequence()
+        let current = model.partialFiles!
+        model.partialFiles = nil
+        model.confirmPartial(current)
+        precondition(Clipboard.read(board, app: "", name: "test")?.files == [file])
+        precondition(model.sequenceIDs == [exact.id])
+        model.advanceSequence()
+        precondition(model.sequenceSession == nil && board.string(forType: .string) == exact.content)
+        model.feedback.hideMessage()
+        print("Pinned and manual search order, partial-file queue confirmation and stale sessions passed")
+    }
+
     @MainActor static func basics(_ board: NSPasteboard, _ archive: Archive) throws {
         var history = History()
         for text in ["文案定稿", "今晚六点", "周一开会"] { history.insert(.plain(text, from: "Notes")) }
@@ -274,6 +333,31 @@ import CryptoKit
             precondition(board.writeObjects(items))
         }
         let url = "https://example.org/doc"
+        let longURL = url + String(repeating: "a", count: 524288 - url.utf8.count)
+        put([(longURL, nil)])
+        precondition(Clipboard.read(board, app: "", name: "test")?.content == longURL)
+        let shorter = String(longURL.prefix(307200))
+        put([(shorter, shorter), ("next", nil)])
+        let links = Clipboard.read(board, app: "", name: "test")!
+        precondition(links.validPayload && Clipboard.write(links, to: board))
+        precondition(board.pasteboardItems?.first?.string(forType: .URL) == shorter)
+        put([(String(repeating: "b", count: 250000), shorter)])
+        precondition(Clipboard.read(board, app: "", name: "test") == nil)
+        for first in [true,false] {
+            let image = NSPasteboardItem()
+            let text = NSPasteboardItem()
+            precondition(image.setData(Data([0,1,2]), forType: .png))
+            precondition(text.setString("Keep me", forType: .string))
+            board.clearContents()
+            precondition(board.writeObjects(first ? [image,text] : [text,image]))
+            var warning = ""
+            let clip = Clipboard.read(board, app: "", name: "test", partial: { warning = $0 })
+            precondition(clip?.content == "Keep me" && clip?.companionImage == nil && !warning.isEmpty)
+        }
+        board.clearContents()
+        precondition(board.setData(Data([0,1,2]), forType: .png))
+        precondition(Clipboard.read(board, app: "", name: "test") == nil)
+        print("Shared URL budget, distinct labels and text fallback for either image order passed")
         put([("项目文档", url)])
         let link = Clipboard.read(board, app: "", name: "test")!
         precondition(link.content == url && link.linkLabel == "项目文档" && Clipboard.write(link, to: board))

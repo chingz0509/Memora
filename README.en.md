@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.0/Memora-0.7.0-Build25-Universal.zip">Download Memora 0.7.0 beta for Mac</a></strong> · Build 25 · ZIP · 8.9 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.1/Memora-0.7.1-Build26-Universal.zip">Download Memora 0.7.1 beta for Mac</a></strong> · Build 26 · ZIP · 8.9 MB<br>
   macOS 13+ · Apple silicon and Intel · Simplified Chinese interface<br>
   <a href="https://chingz0509.github.io/Memora/en/">Website</a> ·
-  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.0">Release notes and checksum</a> ·
+  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.1">Release notes and checksum</a> ·
   <a href="https://github.com/chingz0509/Memora/releases">All releases</a>
 </p>
 

@@ -34,9 +34,16 @@ struct PastePart: Codable {
     var image: Data?
 
     var kind: Kind { Clip.plain(url ?? text ?? "", from: "").kind }
-    var textBytes: Int { (text?.utf8.count ?? 0) + (url?.utf8.count ?? 0) + (title?.utf8.count ?? 0) }
+    private var storedTextBytes: Int { (text?.utf8.count ?? 0) + (url?.utf8.count ?? 0) + (title?.utf8.count ?? 0) }
+    var textBytes: Int {
+        // The same URL may be offered as both text and a URL on the pasteboard.
+        guard let url, let text, url == text || url == text.trimmingCharacters(in: .whitespacesAndNewlines) else {
+            return storedTextBytes
+        }
+        return storedTextBytes - url.utf8.count
+    }
     var richBytes: Int { (rtf?.count ?? 0) + (html?.count ?? 0) }
-    var bytes: Int { textBytes + richBytes + (image?.count ?? 0) }
+    var bytes: Int { storedTextBytes + richBytes + (image?.count ?? 0) }
 }
 
 struct Clip: Identifiable, Codable {
@@ -471,7 +478,8 @@ struct History {
             return true
         }
         let ordered = order?(matches) ?? matches
-        guard !terms.isEmpty else { return ordered }
+        // In collections a search filters the user's existing order, including pins and manual ranks.
+        guard tab == .history, !terms.isEmpty else { return ordered }
         return ordered.sorted { scores[$0.id, default: 0] > scores[$1.id, default: 0] }
     }
 }

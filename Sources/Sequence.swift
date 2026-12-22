@@ -108,7 +108,7 @@ import Carbon.HIToolbox
             note = sequenceIDs.isEmpty ? "示例已完成。开启记录后，就能用自己的内容。" : "已试用「" + item.sequenceTitle + "」。"
             return
         }
-        if choose(item, sequenceID: id), !prefs.directPaste { skipSequence() }
+        choose(item, sequenceID: id)
     }
 
     private var sequenceBlocker: String? {

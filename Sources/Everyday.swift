@@ -5,6 +5,7 @@ struct PartialFiles: Identifiable {
     let original: Clip
     let available: [URL]
     let reveal: Bool
+    let sequenceSession: UUID?
 }
 
 extension Clip {
@@ -54,14 +55,26 @@ extension Clip {
                       : "已取消所选记录的置顶"
     }
 
-    func offerAvailableFiles(_ item: Clip, reveal: Bool) -> Bool {
+    func offerAvailableFiles(_ item: Clip, reveal: Bool, session: UUID? = nil) -> Bool {
         let available = item.availableFiles
         guard available.count < item.files.count else { return false }
-        if available.isEmpty { note = "操作失败，找不到原文件，请重新定位或复制路径" }
-        else { partialFiles = PartialFiles(original: item, available: available, reveal: reveal) }
+        if available.isEmpty {
+            let message = "操作失败，找不到原文件，请重新定位或复制路径"
+            if session != nil { reportPasteFailure(message) }
+            else { note = message }
+        } else {
+            if session != nil, panel?.isVisible == false { show() }
+            partialFiles = PartialFiles(original: item, available: available, reveal: reveal, sequenceSession: session)
+        }
         return true
     }
     func confirmPartial(_ request: PartialFiles) {
+        if let session = request.sequenceSession {
+            guard sequenceSession == session, sequenceIDs.first == request.original.id, pendingPaste == nil else {
+                note = "队列已变化，请重试"
+                return
+            }
+        }
         guard !demo, !locked, history.clips.contains(where: {
             $0.id == request.original.id && $0.files == request.original.files
         }), request.original.availableFiles == request.available else {
@@ -72,7 +85,7 @@ extension Clip {
         subset.files = request.available
         subset.content = subset.files.map(\.lastPathComponent).joined(separator: "\n")
         if request.reveal { accessFiles(subset, reveal: true) }
-        else { choose(subset, copyOnly: true) }
+        else { choose(subset, copyOnly: true, sequenceID: request.sequenceSession == nil ? nil : subset.id) }
     }
 }
 

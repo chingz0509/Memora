@@ -43,6 +43,7 @@ enum Clipboard {
         var imageLeft = 16 * 1024 * 1024
         var textLeft = 524288
         var limited = false
+        var droppedImage = false
         var parts: [PastePart] = []
         var dimensions = ""
         for entry in entries {
@@ -85,10 +86,10 @@ enum Clipboard {
                     if dimensions.isEmpty { dimensions = "\(rep.pixelsWide) × \(rep.pixelsHigh)" }
                     part.image = data
                     imageLeft -= data.count
-                } else if text != nil {
-                    partial("附带图片过大或无法读取，仅收录文字部分")
                 } else {
-                    rejected("图片无法读取、合计超过 16 MiB 或单张超过 2400 万像素"); return nil
+                    droppedImage = true
+                    // A separate image can precede its text. Decide after reading the whole copy.
+                    if text == nil { continue }
                 }
             }
             if text == nil && part.image == nil {
@@ -100,6 +101,13 @@ enum Clipboard {
         }
         let texts = parts.compactMap(\.text)
         let pictures = parts.compactMap(\.image)
+        if droppedImage {
+            guard texts.contains(where: { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }) else {
+                rejected("图片无法读取、合计超过 16 MiB 或单张超过 2400 万像素")
+                return nil
+            }
+            partial("附带图片过大或无法读取，已保留可用内容")
+        }
         var clip: Clip
         if texts.count == 1, pictures.count <= 1, let part = parts.first(where: { $0.text != nil }), let raw = part.text {
             let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)

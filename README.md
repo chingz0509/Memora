@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.0/Memora-0.7.0-Build25-Universal.zip">免费下载 Memora 0.7.0 通用测试版</a></strong> · 构建 25 · ZIP · 8.9 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.1/Memora-0.7.1-Build26-Universal.zip">免费下载 Memora 0.7.1 通用测试版</a></strong> · 构建 26 · ZIP · 8.9 MB<br>
   macOS 13 及以上 · Apple 芯片与 Intel Mac · 简体中文界面<br>
   <a href="https://chingz0509.github.io/Memora/">官网</a> ·
-  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.0">本版说明与校验值</a> ·
+  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.1">本版说明与校验值</a> ·
   <a href="https://github.com/chingz0509/Memora/releases">全部版本</a>
 </p>
 

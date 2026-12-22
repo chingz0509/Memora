@@ -6,7 +6,7 @@
 
 ## First launch
 
-Memora 0.7.0 (build 25) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/en/#security). Developers can [build from source](development.en.md).
+Memora 0.7.1 (build 26) is a universal beta targeting Apple silicon and Intel Macs running macOS 13 or later. Testing on macOS 13 and physical Intel Macs is pending. This build has an ad hoc signature and has not been notarized by Apple. If macOS blocks it, stop and check the [installation notes](https://chingz0509.github.io/Memora/en/#security). Developers can [build from source](development.en.md).
 
 1. Unzip the beta, drag Memora.app to Applications and open it. Even in demo mode, you can bring the panel back with ⇧⌘V, the menu bar M or by opening the app again.
 2. Explore the sample clips. Demo mode does not read or write the system clipboard. Click **开启记录** (Start recording), choose how to store clips and confirm. Login, automatic recording and direct paste are separate choices. Cancel to keep exploring the demo. If macOS requests paste permission, Memora needs it to read new clips.
@@ -15,7 +15,7 @@ Memora 0.7.0 (build 25) is a universal beta targeting Apple silicon and Intel Ma
 
 If the panel shortcut is unavailable, click the menu bar M. Quit the app using that shortcut and click **重试** (Retry), or click **更换快捷键…** (Change shortcut) to choose another combination. Both options work before you start recording.
 
-## Everyday use in 0.7.0 (build 25)
+## Everyday use in 0.7.1 (build 26)
 
 - History is encrypted on this Mac by default. Choose **只保留收藏** to keep favorites or **退出时清空** to clear everything on quit. Turn off direct paste to copy with Return, double-click, ⌘1–9 or the queue, then press ⌘V in the destination app.
 - Search for 文案定稿 with wenan, wa or 文稿. Literal matches rank above phonetic and nearby-character matches. Use full type names such as 文本 for category searches. Search terms still combine with AND. Phonetic and loose matching cover the first 512 characters of the main text and another 512 across notes, titles and recognized text. Literal search covers the full content. Characters with multiple readings can be ambiguous.
