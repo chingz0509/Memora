@@ -11,6 +11,8 @@ import CryptoKit
         defer { board.releaseGlobally() }
         let key = SymmetricKey(size: .bits256)
         let archive = Archive(url: folder.appendingPathComponent("test.enc")) { _ in key }
+        searchExcerpts()
+        permissionFallback(board, archive)
         try collectionAndQueueRegressions(board, archive, folder)
         try migration(board, folder, key)
         try basics(board, archive)
@@ -300,6 +302,77 @@ import CryptoKit
         precondition(model.sequenceSession == nil && board.string(forType: .string) == exact.content)
         model.feedback.hideMessage()
         print("Pinned and manual search order, partial-file queue confirmation and stale sessions passed")
+    }
+
+    static func searchExcerpts() {
+        let prefix = "🙂 Straße Cafe\u{301} " + String(repeating: "出行前确认事项", count: 12) + "\n"
+        let variants = ["东京站旁的酒店", "东京塔", "东京市内交通卡"]
+        var history = History()
+        for text in variants { history.insert(.plain(prefix + text, from: "示例")) }
+        for query in ["东京", "dongjing", "DJ"] {
+            let results = history.search(query, tab: .history)
+            precondition(results.count == variants.count)
+            for item in results {
+                let snippet = SearchText.snippet(item.content, query: query)
+                precondition(snippet == "…" + String(item.content.dropFirst(prefix.count)))
+                let hits = MatchNavigator.ranges(item.content, query)
+                let expected = query == "DJ" && item.content.hasSuffix("酒店") ? ["东京", "的酒"] : ["东京"]
+                precondition(hits.map { (item.content as NSString).substring(with: $0) } == expected)
+                let styled = SearchText.highlight(snippet, query: query)
+                let highlights = styled.runs.filter { $0.backgroundColor != nil }
+                precondition(highlights.count == 1 && String(styled[highlights[0].range].characters) == "东京")
+            }
+        }
+        let repeated = "🙂东京，东京"
+        precondition(MatchNavigator.ranges(repeated, "dj").map(\.location) == [2, 5])
+        precondition(MatchNavigator.ranges("东\n京", "dj").isEmpty)
+        precondition(MatchNavigator.ranges("东京 dj", "dj") == [NSRange(location: 3, length: 2)])
+        precondition(SearchText.snippet(prefix + "文案定稿", query: "文稿").contains("文案定稿"))
+        let long = String(repeating: "a", count: 520) + "东京"
+        precondition(MatchNavigator.ranges(long, "dj").isEmpty && SearchText.snippet(long, query: "东京").contains("东京"))
+        print("Pinyin, initials, Unicode offsets, repeated hits and excerpt bounds passed")
+    }
+
+    @MainActor static func permissionFallback(_ board: NSPasteboard, _ archive: Archive) {
+        let model = Controller(archive: archive)
+        model.pasteboard = board
+        model.demo = false
+        model.keepOpen = true
+        model.prefs.storage = .session
+        model.prefs.paste = true
+        model.history = History()
+        var clip = Clip.plain("测试文本", from: "示例")
+        clip.html = Data("<b>测试文本</b>".utf8)
+        clip.pasteFormatsCapturedTogether = true
+        let other = Clip.plain("第二条", from: "示例")
+        model.history.insert(clip)
+        model.history.insert(other)
+        func request() -> PasteFallback {
+            PasteFallback(id: clip.id, identity: clip.identity, plainOnly: true,
+                          revision: board.changeCount, session: model.sequenceSession)
+        }
+        let stale = request()
+        board.clearContents()
+        board.setString("保留新内容", forType: .string)
+        let before = board.changeCount
+        model.copyAfterPermissionPrompt(stale)
+        precondition(board.changeCount == before)
+        model.appendToSequence([clip.id, other.id])
+        let queued = request()
+        model.stopSequence()
+        model.appendToSequence([clip.id, other.id])
+        model.copyAfterPermissionPrompt(queued)
+        precondition(board.changeCount == before && model.sequenceIDs == [clip.id, other.id])
+        model.copyAfterPermissionPrompt(request())
+        precondition(board.string(forType: .string) == clip.content && board.data(forType: .html) == nil)
+        precondition(model.prefs.directPaste && model.sequenceIDs == [other.id])
+        model.stopSequence()
+        let removed = request()
+        model.history = History()
+        model.copyAfterPermissionPrompt(removed)
+        precondition(board.changeCount == removed.revision)
+        model.feedback.hideMessage()
+        print("Explicit one-time copy, format, changed clipboard, deleted clip and stale queue passed")
     }
 
     @MainActor static func basics(_ board: NSPasteboard, _ archive: Archive) throws {

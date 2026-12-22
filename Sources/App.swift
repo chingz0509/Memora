@@ -604,7 +604,8 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         panel.setFrame(shelfFrame, display: panel.isVisible)
         focus += 1
     }
-    @discardableResult func choose(_ clip: Clip, copyOnly: Bool = false, plainOnly: Bool? = nil, sequenceID: UUID? = nil) -> Bool {
+    @discardableResult func choose(_ clip: Clip, copyOnly: Bool = false, plainOnly: Bool? = nil,
+                                   sequenceID: UUID? = nil, copyFeedback: String = "已复制") -> Bool {
         guard !interfaceLocked, !locked, !clip.expired else { return false }
         if demo { note = "示例不会写入剪贴板。点「开启记录」开始使用。"; return false }
         let plain = plainOnly ?? prefs.plainByDefault ?? false
@@ -631,7 +632,7 @@ private let pressed: EventHandlerUPP = { _, event, _ in
         if let sequenceID, sequenceIDs.first == sequenceID { skipSequence() }
         if keepOpen { endSelection() }
         else { dismiss() }
-        feedback.display("已复制")
+        feedback.display(copyFeedback)
         return true
     }
     func toggleWork(_ item: Clip) {

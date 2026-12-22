@@ -38,6 +38,17 @@ struct CaptureTypes: View {
     }
 }
 
+struct ReturnAction: View {
+    @ObservedObject var model: Controller
+    let clip: Clip
+
+    var body: some View {
+        Button { model.choose(clip, copyOnly: model.destination?.isTerminated != false) } label: {
+            Text(model.returnHint).lineLimit(1).truncationMode(.middle)
+        }.buttonStyle(.plain).fontWeight(.medium).help(model.returnHint)
+    }
+}
+
 struct CardActions: View {
     @ObservedObject var model: Controller
     let clip: Clip
@@ -53,9 +64,7 @@ struct CardActions: View {
     var body: some View {
         GeometryReader { bounds in
             HStack(spacing: bounds.size.width < 560 ? 8 : 14) {
-                Button { model.choose(clip, copyOnly: model.destination?.isTerminated != false) } label: {
-                    Text(model.returnHint).lineLimit(1).truncationMode(.middle)
-                }.buttonStyle(.plain).fontWeight(.medium)
+                ReturnAction(model: model, clip: clip)
                 if clip.recognizedText != nil {
                     Button("复制图片文字  ⌘↩") { model.copyRecognizedText(clip) }
                         .buttonStyle(.link).fixedSize()
@@ -69,7 +78,7 @@ struct CardActions: View {
                     }.foregroundStyle(.secondary).fixedSize()
                 }
                 Button(storage, action: model.showHistorySettings).buttonStyle(.link)
-                    .help(model.retentionHint).fixedSize()
+                    .help(model.prefs.storage == .all ? model.prefs.regularRetention : model.retentionHint).fixedSize()
             }
             .font(.callout).padding(.horizontal, bounds.size.width < 560 ? 14 : 22)
             .frame(height: 28)

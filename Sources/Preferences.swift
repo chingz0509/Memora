@@ -70,6 +70,10 @@ struct Preferences: Codable {
         let mb = capacityMiB ?? 64
         return ([32,64,128,256].contains(mb) ? mb : 64) * 1024 * 1024
     }
+    var regularRetention: String {
+        let period = days > 0 ? "普通记录最多保留 \(days) 天" : "普通记录不按天清理"
+        return "\(period)。历史达到 \(limit) 条或 \(budget / 1_048_576) MiB 时可能提前清理。收藏单独保存。"
+    }
     var emptyHistory: History { History(limit: limit, budget: budget) }
     func key(for action: ShortcutAction) -> RecordedKey {
         if let custom = action == .panel ? customPanelKey : customCaptureKey { return custom }
@@ -115,7 +119,7 @@ struct Preferences: Codable {
     var retentionHint: String {
         if locked { return "存档未解锁，记录已暂停" }
         if !storageMessage.isEmpty { return "本机保存异常，请检查历史记录设置" }
-        return prefs.storage.rawValue
+        return prefs.storage.hint
     }
     func loadState() {
         #if !PREVIEW

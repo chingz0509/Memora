@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.1/Memora-0.7.1-Build26-Universal.zip">Download Memora 0.7.1 beta for Mac</a></strong> · Build 26 · ZIP · 8.9 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.2/Memora-0.7.2-Build27-Universal.zip">Download Memora 0.7.2 beta for Mac</a></strong> · Build 27 · ZIP · 9.0 MB<br>
   macOS 13+ · Apple silicon and Intel · Simplified Chinese interface<br>
   <a href="https://chingz0509.github.io/Memora/en/">Website</a> ·
-  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.1">Release notes and checksum</a> ·
+  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.2">Release notes and checksum</a> ·
   <a href="https://github.com/chingz0509/Memora/releases">All releases</a>
 </p>
 
@@ -42,7 +42,7 @@
 2. Click **开启记录** (Start recording). Copy “Saturday exhibition”, wait a second, then copy “3 PM”.
 3. Press <kbd>⇧⌘V</kbd> or click **M** in the menu bar. Search for “exhibition”, select the first clip and press <kbd>Return</kbd> to paste it into the previous app.
 
-Allow direct paste in macOS when prompted, then press Return again. Use <kbd>⌘C</kbd> to copy only. With direct paste off, press Return to copy and <kbd>⌘V</kbd> in the destination app to paste.
+When prompted, allow direct paste and press Return again, or choose **这次仅复制** (Copy this time) and press <kbd>⌘V</kbd> in the original app. Use <kbd>⌘C</kbd> to copy only. With direct paste off, press Return to copy and <kbd>⌘V</kbd> in the destination app to paste.
 
 ## Everyday shortcuts
 

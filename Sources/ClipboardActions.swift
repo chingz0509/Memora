@@ -2,6 +2,14 @@ import AppKit
 import Carbon.HIToolbox
 import IOKit.hidsystem
 
+struct PasteFallback {
+    let id: UUID
+    let identity: Data
+    let plainOnly: Bool
+    let revision: Int
+    let session: UUID?
+}
+
 @MainActor extension Controller {
     func writeClipToClipboard(_ clip: Clip, plainOnly: Bool) -> Bool {
         guard Clipboard.write(clip, to: pasteboard, plainOnly: plainOnly) else { return false }
@@ -29,13 +37,13 @@ import IOKit.hidsystem
         #if PREVIEW
         guard pasteTestTargets.contains(target) else { return false }
         #endif
+        let revision = pasteboard.changeCount
+        let queueSession = sequenceID == nil ? nil : sequenceSession
         guard CGPreflightPostEventAccess() else {
-            requestPastePermission()
+            requestPastePermission(clip, plainOnly: plainOnly, revision: revision, session: queueSession)
             return false
         }
 
-        let revision = pasteboard.changeCount
-        let queueSession = sequenceSession
         if keepOpen {
             endSelection()
             cancelPanelPresentation()
@@ -64,7 +72,10 @@ import IOKit.hidsystem
                         self.reportPasteFailure("剪贴板已变化，已取消粘贴")
                         return
                     }
-                    guard CGPreflightPostEventAccess() else { self.requestPastePermission(); return }
+                    guard CGPreflightPostEventAccess() else {
+                        self.requestPastePermission(clip, plainOnly: plainOnly, revision: revision, session: queueSession)
+                        return
+                    }
                     guard !clip.expired, let keys = Self.pasteEvents(),
                           self.writeClipToClipboard(clip, plainOnly: plainOnly) else {
                         self.reportPasteFailure("无法粘贴这条记录")
@@ -103,17 +114,41 @@ import IOKit.hidsystem
         else { feedback.display(message, success: false) }
     }
 
-    private func requestPastePermission() {
-        #if PREVIEW
+    func copyAfterPermissionPrompt(_ request: PasteFallback) {
+        guard !interfaceLocked, !locked, !demo, pendingPaste == nil, !screenshot.active else { return }
+        guard request.session == nil || (request.session == sequenceSession && sequenceIDs.first == request.id),
+              let clip = history.clips.first(where: { $0.id == request.id }),
+              !clip.expired, clip.identity == request.identity else {
+            reportPasteFailure("记录或队列已变化，请重新选择")
+            return
+        }
+        guard pasteboard.changeCount == request.revision else {
+            reportPasteFailure("剪贴板已变化，已取消复制")
+            return
+        }
+        choose(clip, copyOnly: true, plainOnly: request.plainOnly, sequenceID: request.session == nil ? nil : request.id,
+               copyFeedback: "已复制，请在目标应用按 ⌘V")
+    }
+
+    private func requestPastePermission(_ clip: Clip, plainOnly: Bool, revision: Int, session: UUID?) {
+        #if PREVIEW && !PASTE_FOCUS_TESTS
         reportPasteFailure("直接粘贴需要系统授权")
         #else
+        let request = PasteFallback(id: clip.id, identity: clip.identity, plainOnly: plainOnly, revision: revision, session: session)
         let approved = AXIsProcessTrusted()
         let alert = NSAlert()
         alert.messageText = approved ? "请重新打开 Memora" : "允许 Memora 直接粘贴"
-        alert.informativeText = approved ? "重开后，系统授权才会生效。" : "在系统设置中允许 Memora 粘贴到其他应用。"
-        alert.addButton(withTitle: approved ? "好" : "打开系统设置")
-        if !approved { alert.addButton(withTitle: "取消") }
-        let finish: (NSApplication.ModalResponse) -> Void = { response in
+        alert.informativeText = (approved ? "重新打开后，辅助功能授权才会生效。" : "直接粘贴需要在系统设置的「辅助功能」中允许 Memora。")
+            + "也可以先复制，回到目标应用按 ⌘V。"
+        if !approved { alert.addButton(withTitle: "打开系统设置") }
+        alert.addButton(withTitle: "这次仅复制")
+        alert.addButton(withTitle: "取消").keyEquivalent = "\u{1b}"
+        let finish: (NSApplication.ModalResponse) -> Void = { [weak self] response in
+            if response == (approved ? .alertFirstButtonReturn : .alertSecondButtonReturn) {
+                // AppKit returns key status to the panel after the sheet completion.
+                DispatchQueue.main.async { [weak self] in self?.copyAfterPermissionPrompt(request) }
+                return
+            }
             guard !approved, response == .alertFirstButtonReturn, !CGRequestPostEventAccess(),
                   let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility") else { return }
             NSWorkspace.shared.open(url)

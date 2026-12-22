@@ -22,9 +22,7 @@ struct FirstRecordingSheet: View {
         switch choice {
         case .session: return choice.hint
         case .favorites: return "下次打开时，只有收藏的记录还在。"
-        case .all:
-            let days = model.prefs.days
-            return days == 0 ? "下次打开还能找回复制过的内容。" : "下次打开还能找到历史和收藏，普通历史保留 \(days) 天。"
+        case .all: return model.prefs.regularRetention
         }
     }
 
@@ -58,6 +56,10 @@ struct FirstRecordingSheet: View {
             .background(.primary.opacity(0.045), in: RoundedRectangle(cornerRadius: 10))
             Toggle("下次启动时自动记录", isOn: $resume)
             Toggle("按回车或双击直接粘贴", isOn: $direct)
+            if direct {
+                Text("首次直接粘贴需要辅助功能权限，也可以选择「这次仅复制」。")
+                    .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
             #if !PREVIEW && !LAUNCH_TESTS
             if SMAppService.mainApp.status != .enabled {
                 Toggle("登录 Mac 时启动 Memora", isOn: $login)
@@ -196,7 +198,7 @@ struct StorageControls: View {
                         Text(scope.rawValue).tag(scope)
                     }
                 }.disabled(model.locked || model.demo)
-                Text(prefs.storage.hint)
+                Text(prefs.storage == .all ? prefs.regularRetention : prefs.storage.hint)
                     .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 if prefs.storage == .all {
                     Picker("普通记录保留", selection: Binding(get: { prefs.days }, set: { limits(days: $0) })) {
@@ -210,7 +212,7 @@ struct StorageControls: View {
                             if let d = Int(customDays) { limits(days: d); customDays = "" }
                         }.disabled(!(1...3650).contains(Int(customDays) ?? 0))
                     }.disabled(model.locked)
-                    Text("不按天清理仍受容量限制。单条到期时间优先于普通保留天数和保护标记。")
+                    Text("单条到期时间优先于普通保留天数和保护标记。")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                     Text("取消最后一个收藏、置顶或分组标记后，保留期从移出时重新计算。")
                         .font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

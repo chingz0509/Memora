@@ -9,19 +9,7 @@ struct MatchNavigator: View {
     @Position private var position = 0
 
     static func ranges(_ text: String, _ query: String) -> [NSRange] {
-        let value = text as NSString
-        var matches = [NSRange]()
-        for term in Set(query.split(whereSeparator: \.isWhitespace)) {
-            var offset = 0
-            while offset < value.length {
-                let hit = value.range(of: String(term), options: .caseInsensitive,
-                                      range: NSRange(location: offset, length: value.length - offset))
-                guard hit.location != NSNotFound, hit.length > 0 else { break }
-                matches.append(hit)
-                offset = NSMaxRange(hit)
-            }
-        }
-        return matches.sorted { $0.location < $1.location }
+        SearchText.ranges(text, query: query)
     }
 
     var body: some View {
@@ -39,7 +27,7 @@ struct MatchNavigator: View {
                 }.padding(.horizontal, 12).padding(.top, 8)
             }
             MatchView(text: text, hits: hits, position: position)
-        }.onAppear { hits = Self.ranges(text, query) }.id(text)
+        }.onAppear { hits = Self.ranges(text, query) }.id(text).id(query)
     }
 }
 

@@ -64,11 +64,14 @@ struct Shelf: View {
     private func options(compact: Bool = false) -> some View {
         Menu {
             Button("新建文字记录…", action: model.newDraft).keyboardShortcut("n").disabled(model.demo || model.locked)
+            Button("区域截图", action: model.captureRegion).disabled(model.demo).help(model.captureHint)
             if compact {
-                Button("区域截图", action: model.captureRegion).disabled(model.demo)
-                Button("设置…", action: model.openSettings).keyboardShortcut(",")
+                if !model.demo, model.selected != nil { Button("预览选中卡片", action: model.togglePreview) }
+                if !model.visible.isEmpty, model.sequenceSession == nil { Button("多选", action: model.beginSelection) }
                 Toggle("保持面板打开", isOn: $model.keepOpen)
             }
+            Divider()
+            Button("设置…", action: model.openSettings).keyboardShortcut(",")
             if model.prefs.appLock == true { Button("立即锁定", action: model.lockNow) }
             Button("收起面板", action: model.dismiss).keyboardShortcut("w")
         } label: {
@@ -135,6 +138,11 @@ struct Shelf: View {
             }
             if model.dateFilter != .all { filterChip(model.dateFilter.title) { model.dateFilter = .all } }
             Button("清除筛选", action: model.resetFilters).buttonStyle(.link).fixedSize()
+            if showsActions, let clip = model.selected {
+                Spacer(minLength: 0)
+                ReturnAction(model: model, clip: clip)
+                    .frame(maxWidth: 164, alignment: .trailing).layoutPriority(1)
+            }
         }.font(.callout).frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 14).padding(.bottom, 6)
     }
@@ -161,12 +169,6 @@ struct Shelf: View {
             if !model.visible.isEmpty, model.sequenceSession == nil {
                 Button("多选", action: model.beginSelection).help("⌘ 点选或 ⇧ 连选")
             }
-            Button(action: model.captureRegion) {
-                Image(systemName: "camera.viewfinder")
-            }.disabled(model.demo).accessibilityLabel("区域截图").help(model.captureHint)
-            Button(action: model.openSettings) {
-                Image(systemName: "gearshape")
-            }.accessibilityLabel("设置").help("设置  ⌘,")
         }
         .buttonStyle(PanelToolStyle()).fixedSize()
     }

@@ -93,7 +93,7 @@ struct Clip: Identifiable, Codable {
     private(set) var extraSearch: SearchIndex?
     mutating func refreshExtraSearch() {
         let values = [memo, title, recognizedText].compactMap { $0 }
-        extraSearch = values.isEmpty ? nil : SearchIndex(values.map { String($0.prefix(512)) }.joined(separator: "\n"))
+        extraSearch = values.isEmpty ? nil : SearchIndex(values.map { String($0.prefix(SearchIndex.sampleLimit)) }.joined(separator: "\n"))
     }
     var recognizedText: String? {
         guard case let .finished(text, _) = recognition, !text.isEmpty else { return nil }
@@ -174,27 +174,70 @@ struct SearchIndex {
     // phonetic and loose matching to the piece users can reasonably scan.
     let folded: String
     let sample: String
-    let syllables: String
-    let initials: String
+    let phonetics: Phonetics
+    static let sampleLimit = 512
 
     init(_ value: String) {
         folded = Self.fold(value)
-        sample = String(folded.prefix(512))
-        guard sample.unicodeScalars.contains(where: { $0.properties.isIdeographic }) else {
-            syllables = ""; initials = ""; return
-        }
-        var full = "", short = ""
-        for scalar in sample.unicodeScalars {
-            guard scalar.properties.isIdeographic else {
-                if full.last != " " { full.append(" "); short.append(" ") }
-                continue
+        sample = String(folded.prefix(Self.sampleLimit))
+        phonetics = Phonetics(sample)
+    }
+
+    // Only visible text needs offsets. Always map from the original, never the folded index.
+    struct Phonetics {
+        private var full = "", short = ""
+        private var fullMap = [NSRange](), shortMap = [NSRange]()
+
+        init(_ value: String, mapping: Bool = false) {
+            guard value.unicodeScalars.contains(where: { $0.properties.isIdeographic }) else { return }
+            var offset = 0
+            for character in value {
+                let length = character.utf16.count
+                let span = NSRange(location: offset, length: length)
+                offset += length
+                guard let scalar = character.unicodeScalars.first, scalar.properties.isIdeographic else {
+                    if full.last != " " {
+                        full.append(" "); short.append(" ")
+                        if mapping { fullMap.append(span); shortMap.append(span) }
+                    }
+                    continue
+                }
+                let reading = SearchIndex.reading(scalar)
+                guard let first = reading.first else { continue }
+                full += reading
+                short.append(first)
+                if mapping {
+                    fullMap.append(contentsOf: repeatElement(span, count: reading.utf16.count))
+                    shortMap.append(contentsOf: repeatElement(span, count: first.utf16.count))
+                }
             }
-            let reading = Self.reading(scalar)
-            full += reading
-            if let first = reading.first { short.append(first) }
         }
-        syllables = full
-        initials = short
+
+        static func accepts(_ key: String) -> Bool {
+            (2...64).contains(key.utf8.count) && key.utf8.allSatisfy { (97...122).contains($0) }
+        }
+
+        func score(_ key: String) -> Int? {
+            guard Self.accepts(key) else { return nil }
+            if short.contains(key) { return 4 }
+            return full.contains(key) ? 3 : nil
+        }
+
+        func ranges(_ key: String, limit: Int) -> [NSRange] {
+            guard let score = score(key) else { return [] }
+            let value = (score == 4 ? short : full) as NSString
+            let map = score == 4 ? shortMap : fullMap
+            guard !map.isEmpty else { return [] }
+            var hits = [NSRange](), start = 0
+            while start < value.length, hits.count < limit {
+                let hit = value.range(of: key, options: .literal, range: NSRange(location: start, length: value.length - start))
+                guard hit.location != NSNotFound else { break }
+                start = NSMaxRange(hit)
+                let span = NSUnionRange(map[hit.location], map[start - 1])
+                if hits.last != span { hits.append(span) }
+            }
+            return hits
+        }
     }
 
     // Reuse only single-character readings, never snippets or clipboard entries.
@@ -214,23 +257,27 @@ struct SearchIndex {
     }
 
     func approximate(_ term: String) -> Int? {
+        if let score = phonetics.score(term) { return score }
+        return Self.nearby(term, in: sample) == nil ? nil : 2
+    }
+
+    static func nearby(_ term: String, in sample: String) -> Range<String.Index>? {
         guard (2...64).contains(term.count) else { return nil }
-        if term.utf8.allSatisfy({ (97...122).contains($0) }) {
-            if initials.contains(term) { return 4 }
-            if syllables.contains(term) { return 3 }
-        }
         // Ordered, nearby characters. Don't match scattered letters across paragraphs.
         guard term.count >= 3 || term.unicodeScalars.allSatisfy({ $0.properties.isIdeographic }) else { return nil }
         let needle = Array(term)
         var matched = 0, gaps = 0
-        for ch in sample {
+        var start = sample.startIndex
+        for i in sample.indices {
+            let ch = sample[i]
             if ch.isNewline { matched = 0; gaps = 0; continue }
             if ch == needle[matched] {
+                if matched == 0 { start = i }
                 matched += 1
-                if matched == needle.count { return 2 }
+                if matched == needle.count { return start..<sample.index(after: i) }
             } else if matched > 0 {
                 gaps += 1
-                if gaps > 3 { matched = ch == needle[0] ? 1 : 0; gaps = 0 }
+                if gaps > 3 { start = i; matched = ch == needle[0] ? 1 : 0; gaps = 0 }
             }
         }
         return nil

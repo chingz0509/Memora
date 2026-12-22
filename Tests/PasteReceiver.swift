@@ -46,6 +46,11 @@ final class TestEditor: NSTextView {
                 let key = app.isActive && window.isKeyWindow && window.firstResponder === text
                 let state = (key ? "ready" : "inactive") + " " + text.result
                 if state != last {
+                    // The test opens the panel from a background task, without a user hotkey.
+                    if #available(macOS 14.0, *), key,
+                       let driver = NSRunningApplication.runningApplications(withBundleIdentifier: "local.memora.paste-test.MemoraPasteTest").first {
+                        app.yieldActivation(to: driver)
+                    }
                     try? state.write(to: dir.appendingPathComponent(args[1]), atomically: true, encoding: .utf8)
                     last = state
                 }

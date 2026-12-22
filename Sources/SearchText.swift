@@ -1,18 +1,52 @@
 import SwiftUI
 
 enum SearchText {
-    private static func terms(_ query: String) -> [String] {
-        query.split(whereSeparator: \.isWhitespace).map(String.init)
+    // Rank with the cached index, then resolve ranges only for the displayed text.
+    static func ranges(_ text: String, query: String, perTerm: Int = .max, excerpt: Bool = false) -> [NSRange] {
+        guard !query.isEmpty, !text.isEmpty else { return [] }
+        let value = text as NSString
+        var matches = [NSRange]()
+        lazy var sample = String(text.prefix(SearchIndex.sampleLimit))
+        lazy var phonetics = SearchIndex.Phonetics(sample, mapping: true)
+        for term in Set(query.split(whereSeparator: \.isWhitespace).map(String.init)) {
+            var offset = 0, count = 0
+            while offset < value.length, count < perTerm {
+                let hit = value.range(of: term, options: .caseInsensitive,
+                                      range: NSRange(location: offset, length: value.length - offset))
+                guard hit.location != NSNotFound, hit.length > 0 else { break }
+                matches.append(hit)
+                offset = NSMaxRange(hit)
+                count += 1
+            }
+            guard count == 0 else { continue }
+            let key = SearchIndex.fold(term)
+            if SearchIndex.Phonetics.accepts(key) {
+                // Short initials can also match adjacent words. Keep cards focused on the first hit.
+                let hits = phonetics.ranges(key, limit: excerpt ? 1 : perTerm)
+                if !hits.isEmpty {
+                    matches += hits
+                    continue
+                }
+            }
+            // Do not transfer indices from a case fold that expands a character.
+            guard (2...64).contains(key.count) else { continue }
+            let folded = SearchIndex.fold(sample)
+            if let span = SearchIndex.nearby(key, in: folded), folded.count == sample.count {
+                let start = sample.index(sample.startIndex, offsetBy: folded.distance(from: folded.startIndex, to: span.lowerBound))
+                let end = sample.index(start, offsetBy: folded.distance(from: span.lowerBound, to: span.upperBound))
+                matches.append(NSRange(start..<end, in: sample))
+            }
+        }
+        return matches.sorted { $0.location < $1.location }
     }
 
     static func matches(_ value: String, query: String) -> Bool {
-        terms(query).contains { value.range(of: $0, options: .caseInsensitive) != nil }
+        !ranges(value, query: query, perTerm: 1).isEmpty
     }
 
-    // Never use offsets from the folded index. Case folding can change the length.
-    static func snippet(_ text: String, query: String, context: Int = 14) -> String {
-        let first = terms(query).compactMap { text.range(of: $0, options: .caseInsensitive)?.lowerBound }.min()
-        guard let first else { return String(text.prefix(400)) }
+    static func snippet(_ text: String, query: String, context: Int = 6) -> String {
+        guard let hit = ranges(text, query: query, perTerm: 1).first,
+              let first = Range(hit, in: text)?.lowerBound else { return String(text.prefix(400)) }
         let start = text.index(first, offsetBy: -context, limitedBy: text.startIndex) ?? text.startIndex
         let newline = text[start..<first].lastIndex(where: \.isNewline)
         let offset = newline.map { text.index(after: $0) } ?? start
@@ -21,18 +55,10 @@ enum SearchText {
 
     static func highlight(_ text: String, query: String) -> AttributedString {
         var result = AttributedString(text)
-        for term in Set(terms(query)) {
-            var from = text.startIndex
-            // Bound the number of styled runs for very repetitive full-text previews.
-            for _ in 0..<256 {
-                guard from < text.endIndex,
-                      let hit = text.range(of: term, options: .caseInsensitive, range: from..<text.endIndex),
-                      hit.upperBound > from,
-                      let range = Range(hit, in: result) else { break }
-                result[range].backgroundColor = Color(red: 1, green: 0.85, blue: 0.37)
-                result[range].foregroundColor = Color(white: 0.09)
-                from = hit.upperBound
-            }
+        for hit in ranges(text, query: query, perTerm: 256, excerpt: true).prefix(256) {
+            guard let span = Range(hit, in: text), let range = Range(span, in: result) else { continue }
+            result[range].backgroundColor = Color(red: 1, green: 0.85, blue: 0.37)
+            result[range].foregroundColor = Color(white: 0.09)
         }
         return result
     }

@@ -96,8 +96,8 @@ import AppKit
         func openPanel(_ app: NSRunningApplication) async throws {
             try check(workspace.frontmostApplication == app, "target changed before opening")
             model.show()
-            try check(await wait { panel.isKeyWindow && panel.isVisible && !model.settlingPanel },
-                      "panel did not obtain key focus")
+            let focused = await wait { panel.isKeyWindow && panel.isVisible && !model.settlingPanel }
+            try check(focused, "panel focus failed (visible \(panel.isVisible), key \(panel.isKeyWindow), active \(NSApp.isActive), receiver active \(workspace.frontmostApplication == app), settling \(model.settlingPanel))")
             try check(model.destination == app && model.ownsForeground, "panel lost original target")
         }
         func useReturn(_ app: NSRunningApplication, _ name: String, keep: Bool) async throws {
@@ -115,9 +115,31 @@ import AppKit
                   "editor", result, "feedback", model.feedback.message ?? "-")
             if !trusted {
                 try check(board.changeCount == before && panel.isVisible, "blocked paste modified clipboard or dismissed panel")
-                try check(model.note.contains("授权"), "missing permission notice")
-                model.dismiss()
-                try check(await wait { workspace.frontmostApplication == app }, "focus after dismissal")
+                guard let sheet = panel.attachedSheet else { throw Failure(reason: "no permission sheet") }
+                func button(_ view: NSView, title: String) -> NSButton? {
+                    if let b = view as? NSButton, b.title == title { return b }
+                    for child in view.subviews {
+                        if let b = button(child, title: title) { return b }
+                    }
+                    return nil
+                }
+                let title = keep ? "取消" : "这次仅复制"
+                guard let root = sheet.contentView, let action = button(root, title: title) else {
+                    throw Failure(reason: "missing action " + title)
+                }
+                action.performClick(nil)
+                try check(await wait { panel.attachedSheet == nil }, "sheet did not close")
+                if keep {
+                    try check(await wait { panel.isKeyWindow }, "cancel did not return focus to the panel")
+                    try check(board.changeCount == before && panel.isVisible, "cancel changed clipboard or dismissed panel")
+                    model.dismiss()
+                } else {
+                    try check(await wait { board.string(forType: .string) == "Memora 测试 42" && !panel.isVisible }, "copy once failed")
+                }
+                print("PASS", title)
+                let returned = await wait { workspace.frontmostApplication == app && state(name) == "ready empty" }
+                try check(returned, "after dismissal: \(state(name)), driver active \(NSApp.isActive)")
+                try check(model.prefs.directPaste, "fallback changed preferences")
                 return
             }
             try check(board.string(forType: .string) == "Memora 测试 42", "private board contents")

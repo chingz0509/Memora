@@ -15,10 +15,10 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.1/Memora-0.7.1-Build26-Universal.zip">免费下载 Memora 0.7.1 通用测试版</a></strong> · 构建 26 · ZIP · 8.9 MB<br>
+  <strong><a href="https://github.com/chingz0509/Memora/releases/download/v0.7.2/Memora-0.7.2-Build27-Universal.zip">免费下载 Memora 0.7.2 通用测试版</a></strong> · 构建 27 · ZIP · 9.0 MB<br>
   macOS 13 及以上 · Apple 芯片与 Intel Mac · 简体中文界面<br>
   <a href="https://chingz0509.github.io/Memora/">官网</a> ·
-  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.1">本版说明与校验值</a> ·
+  <a href="https://github.com/chingz0509/Memora/releases/tag/v0.7.2">本版说明与校验值</a> ·
   <a href="https://github.com/chingz0509/Memora/releases">全部版本</a>
 </p>
 
@@ -42,7 +42,7 @@
 2. 点「开启记录」，复制「周六看展」，等一秒，再复制「下午三点」。
 3. 按 <kbd>⇧⌘V</kbd> 或点菜单栏的 **M**，搜「看展」。选中「周六看展」，按 <kbd>回车</kbd> 粘贴到刚才的应用。
 
-首次直接粘贴时按提示在 macOS 中授权，再按回车。只想复制可按 <kbd>⌘C</kbd>。如果已关闭直接粘贴，按回车复制后再到目标位置按 <kbd>⌘V</kbd>。
+首次直接粘贴时，可授权后再按回车，也可选「这次仅复制」，回到原应用按 <kbd>⌘V</kbd>。只想复制可按 <kbd>⌘C</kbd>。如果已关闭直接粘贴，按回车复制后再到目标位置按 <kbd>⌘V</kbd>。
 
 ## 常用操作与快捷键
 

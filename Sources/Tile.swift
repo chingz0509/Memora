@@ -150,7 +150,12 @@ struct Tile: View {
 
     private var annotation: String? {
         if !query.isEmpty {
-            let metadata = [item.memo, item.recognizedText, item.source, item.work ? "工作" : nil,
+            for (label, field) in [("备注", item.memo), ("图片文字", item.recognizedText)] {
+                if let field, SearchText.matches(field, query: query) {
+                    return label + " · " + SearchText.snippet(field, query: query, context: 3)
+                }
+            }
+            let metadata = [item.source, item.work ? "工作" : nil,
                             item.star ? "收藏" : nil, item.pinnedAt == nil ? nil : "置顶"].compactMap { $0 } + groupNames
             if let match = metadata.first(where: { SearchText.matches($0, query: query) }) {
                 return SearchText.snippet(match, query: query, context: 4)
@@ -255,7 +260,8 @@ struct Tile: View {
 
     private var compactCard: some View {
         let caption = item.title ?? item.files.first?.lastPathComponent ?? item.content
-        let excerpt = caption.split(whereSeparator: \.isNewline).first.map(String.init) ?? item.kind.rawValue
+        let match = query.isEmpty ? caption : SearchText.snippet(caption, query: query, context: 3)
+        let excerpt = match.split(whereSeparator: \.isNewline).first.map(String.init) ?? item.kind.rawValue
         return HStack(spacing: 8) {
             Image(systemName: item.kind.icon).foregroundStyle(.secondary).frame(width: 16)
             VStack(alignment: .leading, spacing: 4) {
